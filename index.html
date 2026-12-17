@@ -1955,6 +1955,17 @@
           });
         }
 
+        function getConfiguredApiUrl() {
+          try {
+            var params = new URLSearchParams(window.location.search);
+            var paramApi = params.get('api');
+            if (paramApi && /^https?:\/\//i.test(paramApi.trim())) {
+              return paramApi.trim().replace(/\/+$/, '') + '/api/shein-cart';
+            }
+          } catch (e) {}
+          return FALLBACK_API_URL;
+        }
+
         function fetchCart(targetUrl) {
           var cleaned = extractCleanLink(targetUrl);
           if (!cleaned) {
@@ -1974,6 +1985,7 @@
           render();
 
           var sameOriginEndpoint = './api/shein-cart';
+          var fallbackEndpoint = getConfiguredApiUrl();
           var isStaticFile = window.location.protocol === 'file:';
           var isGitHubPages = /\.github\.io$/i.test(
             window.location.hostname || ''
@@ -1981,16 +1993,16 @@
 
           var requestPromise;
           if (isStaticFile || isGitHubPages) {
-            requestPromise = postCartEndpoint(FALLBACK_API_URL, cleaned);
+            requestPromise = postCartEndpoint(fallbackEndpoint, cleaned);
           } else {
             requestPromise = postCartEndpoint(sameOriginEndpoint, cleaned).catch(
               function (err) {
                 if (
                   err &&
                   err.message === 'NON_JSON_ENDPOINT' &&
-                  FALLBACK_API_URL
+                  fallbackEndpoint
                 ) {
-                  return postCartEndpoint(FALLBACK_API_URL, cleaned);
+                  return postCartEndpoint(fallbackEndpoint, cleaned);
                 }
                 throw err;
               }
@@ -2022,7 +2034,9 @@
             })
             .catch(function () {
               state.error =
-                'حدث خطأ في الاتصال بالخادم. يرجى المحاولة مرة أخرى.';
+                isGitHubPages || isStaticFile
+                  ? 'لا يمكن جلب روابط شي إن من استضافة ثابتة (GitHub Pages) بدون خادم Node.js. يرجى نشر الموقع على استضافة تدعم الخادم (مثل Render أو Cloud Run).'
+                  : 'حدث خطأ في الاتصال بالخادم. يرجى المحاولة مرة أخرى.';
               state.hasLoaded = false;
             })
             .finally(function () {
