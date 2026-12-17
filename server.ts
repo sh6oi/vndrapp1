@@ -587,7 +587,18 @@ async function startServer() {
   app.disable('x-powered-by');
   app.use(express.json({ limit: '16kb' }));
 
+  app.options('/api/shein-cart', (_req: Request, res: Response) => {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    res.status(204).end();
+  });
+
   app.post('/api/shein-cart', async (req: Request, res: Response) => {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+
     const rawUrl = typeof req.body?.url === 'string' ? req.body.url : '';
     const validatedUrl = extractSheinUrl(rawUrl);
 
