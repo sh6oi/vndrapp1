@@ -3622,15 +3622,15 @@
         cursor: not-allowed;
       }
 
-      /* Order Cartographic Route Map & Timeline */
+      /* Order Cartographic Route Atlas & Timeline */
       .order-route-card {
-        background: linear-gradient(145deg, #fbfaf4 0%, #f4f1e6 100%);
-        border: 1px solid #e3dfc8;
-        border-radius: 14px;
+        background: #faf9f4;
+        border: 1px solid #e4e0ce;
+        border-radius: 16px;
         padding: 14px;
         display: flex;
         flex-direction: column;
-        gap: 10px;
+        gap: 12px;
       }
 
       .order-route-header {
@@ -3646,9 +3646,9 @@
         font-weight: 700;
         color: #0d0d0d;
         background: #fef9c3;
-        border: 1px solid #fde047;
-        border-radius: 7px;
-        padding: 3px 9px;
+        border: 1px solid #facc15;
+        border-radius: 8px;
+        padding: 3px 10px;
       }
 
       .route-progress-row {
@@ -3659,35 +3659,35 @@
 
       .route-progress-bar {
         flex: 1;
-        height: 6px;
+        height: 7px;
         border-radius: 999px;
-        background: #e5e1cf;
+        background: #e6e2d0;
         overflow: hidden;
       }
 
       .route-progress-fill {
         height: 100%;
         border-radius: 999px;
-        background: linear-gradient(90deg, #0d0d0d 0%, #eab308 100%);
-        transition: width 0.3s ease;
+        background: linear-gradient(90deg, #166534 0%, #eab308 100%);
+        transition: width 0.3s cubic-bezier(0.16, 1, 0.3, 1);
       }
 
       .route-map-canvas {
-        background: #ffffff;
-        border: 1px solid #ebe8da;
-        border-radius: 12px;
-        padding: 8px 6px;
+        background: #10110f;
+        border: 1px solid #26251f;
+        border-radius: 14px;
+        padding: 6px;
         overflow: hidden;
       }
 
-      .route-steps-grid {
+      .route-timeline-strip {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 8px;
       }
 
       @media (min-width: 640px) {
-        .route-steps-grid {
+        .route-timeline-strip {
           grid-template-columns: repeat(4, minmax(0, 1fr));
         }
       }
@@ -3695,16 +3695,16 @@
       .route-step {
         background: #ffffff;
         border: 1px solid #e7e4d8;
-        border-radius: 10px;
-        padding: 9px 10px;
+        border-radius: 12px;
+        padding: 10px 11px;
         display: flex;
         flex-direction: column;
-        gap: 4px;
+        gap: 5px;
         transition: border-color 0.15s ease, background-color 0.15s ease;
       }
 
       .route-step.is-done {
-        background: #f5fbf6;
+        background: #f2fbf5;
         border-color: #bbf7d0;
       }
 
@@ -3720,8 +3720,30 @@
         justify-content: space-between;
         gap: 6px;
         font-size: 10.5px;
-        font-weight: 600;
+        font-weight: 700;
         color: #6e6e65;
+      }
+
+      .route-step-icon {
+        width: 24px;
+        height: 24px;
+        border-radius: 7px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background: #f4f3ec;
+        color: #4b4b43;
+        flex-shrink: 0;
+      }
+
+      .route-step.is-done .route-step-icon {
+        background: #dcfce7;
+        color: #166534;
+      }
+
+      .route-step.is-active .route-step-icon {
+        background: #facc15;
+        color: #0d0d0d;
       }
 
       .route-step.is-done .route-step-top {
@@ -3733,13 +3755,13 @@
       }
 
       .route-step-title {
-        font-size: 11.5px;
+        font-size: 12px;
         font-weight: 700;
         line-height: 1.4;
       }
 
       .route-step-state {
-        font-size: 10px;
+        font-size: 10.5px;
         font-weight: 600;
         color: #7a7a72;
       }
@@ -3750,6 +3772,185 @@
 
       .route-step.is-active .route-step-state {
         color: #facc15;
+      }
+
+      .route-atlas-footer {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        padding-top: 8px;
+        border-top: 1px solid #e7e3d1;
+        font-size: 11.5px;
+        color: #4e4e46;
+        line-height: 1.6;
+      }
+
+      .route-atlas-dates {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px 14px;
+        font-size: 11px;
+        color: #272722;
+      }
+
+      /* Clean Organized Customer Order Card */
+      .cust-order-card {
+        background: #ffffff;
+        border: 1px solid #e5e5dd;
+        border-radius: 16px;
+        padding: 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+
+      .cust-order-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding-bottom: 12px;
+        border-bottom: 1px solid #efefe8;
+      }
+
+      .cust-order-id-row {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      .cust-order-split {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 14px;
+        padding-top: 4px;
+      }
+
+      @media (min-width: 680px) {
+        .cust-order-split {
+          grid-template-columns: 1fr 1fr;
+          gap: 18px;
+        }
+      }
+
+      .cust-order-section {
+        display: flex;
+        flex-direction: column;
+        gap: 9px;
+      }
+
+      .cust-section-heading {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        font-size: 12.5px;
+        font-weight: 800;
+        color: #0d0d0d;
+        padding-bottom: 6px;
+        border-bottom: 1px solid #f0f0e8;
+      }
+
+      .cust-info-rows {
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+        font-size: 12px;
+      }
+
+      .cust-info-row {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 12px;
+        line-height: 1.5;
+      }
+
+      .cust-info-label {
+        color: #6f6f67;
+        font-size: 11.5px;
+        flex-shrink: 0;
+      }
+
+      .cust-info-val {
+        color: #0d0d0d;
+        font-weight: 600;
+        text-align: left;
+        word-break: break-word;
+      }
+
+      .cust-payment-highlight {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        margin-top: 4px;
+      }
+
+      .cust-pay-box {
+        border-radius: 11px;
+        padding: 9px 11px;
+        border: 1px solid #e7e7df;
+        background: #fafaf6;
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+      }
+
+      .cust-pay-box.cod {
+        background: #f2fbf5;
+        border-color: #bbf7d0;
+      }
+
+      .cust-items-block {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding-top: 12px;
+        border-top: 1px solid #efefe8;
+      }
+
+      .cust-item-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 7px 9px;
+        border-radius: 10px;
+        background: #fafaf7;
+        border: 1px solid #ecece4;
+      }
+
+      .cust-item-thumb {
+        width: 42px;
+        height: 48px;
+        border-radius: 8px;
+        object-fit: cover;
+        background: #ffffff;
+        border: 1px solid #e5e5dd;
+        flex-shrink: 0;
+      }
+
+      .cust-item-fallback {
+        width: 42px;
+        height: 48px;
+        border-radius: 8px;
+        background: #f0efe8;
+        border: 1px solid #e2e0d4;
+        color: #7a796e;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+      }
+
+      @media (max-width: 639px) {
+        .cust-order-card {
+          padding: 13px;
+        }
+        .cust-payment-highlight {
+          grid-template-columns: 1fr;
+        }
       }
 
       /* Sleek Admin Orders & Customer Dossier */
@@ -6047,6 +6248,7 @@
           editingOrderId: null,
           editOrderSaving: false,
           editOrderError: null,
+          expandedCustomerOrderItems: {},
         };
 
         var els = {
@@ -8208,6 +8410,7 @@
               badgeLabel: 'طلب ملغي',
               dayLabel: 'ملغي',
               confirmedDateStr: '',
+              etaWindowStr: '',
               hint: 'تم إلغاء هذا الطلب.',
             };
           }
@@ -8219,7 +8422,8 @@
               badgeLabel: 'قيد مراجعة العربون',
               dayLabel: 'بانتظار تأكيد العربون',
               confirmedDateStr: '',
-              hint: 'فور تأكيد استلام العربون يبدأ مسار الشحن تلقائياً (من 1 إلى 18 يوماً).',
+              etaWindowStr: '16–18 يوماً بعد التأكيد',
+              hint: 'فور تأكيد استلام العربون يبدأ مسار الشحن الجوي تلقائياً (المدة التقديرية 16 إلى 18 يوماً).',
             };
           }
           var confirmedMs =
@@ -8228,6 +8432,12 @@
             toOrderMillis(ord && ord.createdAt) ||
             Date.now();
           var confirmedDateStr = formatOrderDate(confirmedMs, false);
+          var etaStartStr = formatOrderDate(confirmedMs + 15 * 86400000, false);
+          var etaEndStr = formatOrderDate(confirmedMs + 17 * 86400000, false);
+          var etaWindowStr =
+            etaStartStr && etaEndStr
+              ? etaStartStr + ' — ' + etaEndStr
+              : '16–18 يوماً من بدء الشحن';
 
           if (status === 'delivered') {
             return {
@@ -8235,31 +8445,32 @@
               activeStep: 5,
               badgeCls: 'order-status-delivered',
               badgeLabel: 'تم التوصيل بنجاح',
-              dayLabel: 'مكتمل',
+              dayLabel: 'مكتمل 100%',
               confirmedDateStr: confirmedDateStr,
-              hint: 'تم تسليم الشحنة بنجاح إلى عنوان الزبون.',
+              etaWindowStr: 'تم التسليم',
+              hint: 'تم تسليم الشحنة بنجاح إلى عنوانك في العراق.',
             };
           }
 
           var elapsedDays = Math.floor(Math.max(0, Date.now() - confirmedMs) / 86400000) + 1;
           var activeStep = 1;
           var badgeLabel = ORDER_ROUTE_STAGES[0].title;
-          var hint = 'طلبك قيد الفحص والتجهيز تمهيداً للشحن الجوي (الأيام 1 إلى 5).';
+          var hint = 'طلبك قيد الفحص والتجهيز في مستودعاتنا تمهيداً للشحن الجوي (الأيام 1 إلى 5).';
           var badgeCls = 'order-status-verified';
 
           if (elapsedDays >= 16) {
             activeStep = 4;
             badgeLabel = ORDER_ROUTE_STAGES[3].title;
-            hint = 'طلبك في مرحلة التوصيل الأخيرة — يرجى إبقاء هاتفك متاحاً لاستلام الشحنة (الأيام 16 إلى 18).';
+            hint = 'الشحنة وصلت لمحافظتك وهي الآن مع المندوب في طريقها إليك — يرجى إبقاء هاتفك متاحاً.';
             badgeCls = 'order-status-confirmed';
           } else if (elapsedDays >= 11) {
             activeStep = 3;
             badgeLabel = ORDER_ROUTE_STAGES[2].title;
-            hint = 'الشحنة في طريقها إلى مطار بغداد الدولي وإجراءات التخليص (الأيام 11 إلى 15).';
+            hint = 'الشحنة وصلت الأجواء العراقية باتجاه مطار بغداد الدولي وإجراءات التخليص (الأيام 11 إلى 15).';
           } else if (elapsedDays >= 6) {
             activeStep = 2;
             badgeLabel = ORDER_ROUTE_STAGES[1].title;
-            hint = 'الشحنة متجهة جواً إلى مطار أبو ظبي تمهيداً للرحلة نحو العراق (الأيام 6 إلى 10).';
+            hint = 'الشحنة غادرت مستودعاتنا وهي متجهة جواً إلى مطار أبو ظبي الدولي (الأيام 6 إلى 10).';
           }
 
           return {
@@ -8268,8 +8479,9 @@
             elapsedDays: elapsedDays,
             badgeCls: badgeCls,
             badgeLabel: badgeLabel,
-            dayLabel: 'اليوم ' + elapsedDays + ' بعد تأكيد العربون',
+            dayLabel: 'اليوم ' + Math.min(18, elapsedDays) + ' من 18',
             confirmedDateStr: confirmedDateStr,
+            etaWindowStr: etaWindowStr,
             hint: hint,
           };
         }
@@ -8284,7 +8496,7 @@
           var govName = escapeHtml((ord && ord.governorate) || 'محافظتك');
           var progressPct =
             activeStep <= 0
-              ? 8
+              ? 6
               : activeStep >= 5
                 ? 100
                 : activeStep === 1
@@ -8295,64 +8507,99 @@
                       ? 75
                       : 92;
 
-          // Coordinates flow Right -> Left to match Arabic RTL reading order
+          // Cartographic coordinates flowing East -> Northwest (RTL natural reading flow)
+          // 1: Fulfillment Center (East/Right) -> 2: Abu Dhabi Airport (UAE/Gulf) -> 3: Baghdad Airport (Central Iraq) -> 4: Customer Governorate (Destination)
           var nodes = [
-            { step: 1, x: 585, y: 86, label: 'التجهيز', sub: '1–5 أيام', badge: '1' },
-            { step: 2, x: 420, y: 54, label: 'مطار أبو ظبي', sub: '6–10 أيام', badge: '2' },
-            { step: 3, x: 255, y: 98, label: 'مطار بغداد', sub: '11–15 يوماً', badge: '3' },
-            { step: 4, x: 95, y: 62, label: govName, sub: '16–18 يوماً', badge: '4' },
+            { step: 1, x: 610, y: 142, label: 'مركز التجهيز', sub: '1–5 أيام', badge: '1', labelPos: 'above' },
+            { step: 2, x: 454, y: 158, label: 'مطار أبو ظبي', sub: '6–10 أيام', badge: '2', labelPos: 'below' },
+            { step: 3, x: 278, y: 102, label: 'مطار بغداد', sub: '11–15 يوماً', badge: '3', labelPos: 'above' },
+            { step: 4, x: 118, y: 68, label: govName, sub: '16–18 يوماً', badge: '4', labelPos: 'below' },
           ];
           var segPaths = [
-            { d: 'M585 86 C 525 48, 472 46, 420 54', ax: 502, ay: 52, rot: -10 },
-            { d: 'M420 54 C 360 64, 315 108, 255 98', ax: 337, ay: 82, rot: 14 },
-            { d: 'M255 98 C 195 88, 150 58, 95 62', ax: 175, ay: 74, rot: -12 },
+            { d: 'M610 142 C 556 122, 506 130, 454 158', mx: 531, my: 135, rot: 168 },
+            { d: 'M454 158 C 392 128, 338 92, 278 102', mx: 364, my: 115, rot: -156 },
+            { d: 'M278 102 C 220 90, 168 62, 118 68', mx: 196, my: 78, rot: -168 },
           ];
 
           var svgSegments = segPaths
             .map(function (seg, idx) {
               var segStep = idx + 2;
               var isReached = activeStep >= segStep;
+              var isNextLeg = activeStep === segStep - 1 && activeStep > 0;
+              var strokeColor = isReached ? '#22C55E' : isNextLeg ? '#FACC15' : '#3E3D35';
+              var strokeW = isReached ? '3.5' : isNextLeg ? '2.6' : '2';
+              var dash = isReached ? '0' : '6 6';
               return (
+                (isReached
+                  ? '<path d="' +
+                    seg.d +
+                    '" fill="none" stroke="#22C55E" stroke-opacity="0.24" stroke-width="10" stroke-linecap="round"/>'
+                  : '') +
                 '<path d="' +
                 seg.d +
                 '" fill="none" stroke="' +
-                (isReached ? '#0D0D0D' : '#D5D0BE') +
+                strokeColor +
                 '" stroke-width="' +
-                (isReached ? '3.4' : '2.2') +
+                strokeW +
                 '" stroke-dasharray="' +
-                (isReached ? '0' : '6 5') +
+                dash +
                 '" stroke-linecap="round"/>' +
                 '<g transform="translate(' +
-                seg.ax +
+                seg.mx +
                 ',' +
-                seg.ay +
+                seg.my +
                 ') rotate(' +
                 seg.rot +
                 ')">' +
-                '<path d="M4 -4 L-4 0 L4 4" fill="none" stroke="' +
-                (isReached ? '#CA8A04' : '#B7B19D') +
-                '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>' +
+                '<path d="M-4 -4 L4 0 L-4 4 Z" fill="' +
+                (isReached ? '#4ADE80' : isNextLeg ? '#FACC15' : '#57554B') +
+                '"/>' +
                 '</g>'
               );
             })
             .join('');
 
+          var activeVehicleSvg = '';
+          if (activeStep >= 1 && activeStep <= 4) {
+            var actNode = nodes[activeStep - 1];
+            var vx = actNode.x;
+            var vy = actNode.y - 26;
+            var vehicleShape =
+              activeStep === 1
+                ? '<path d="M-5 -2 L0 -5 L5 -2 L5 3 L0 6 L-5 3 Z M-5 -2 L0 1 L5 -2 M0 1 L0 6" fill="none" stroke="#0D0D0D" stroke-width="1.5" stroke-linejoin="round"/>'
+                : activeStep === 2 || activeStep === 3
+                  ? '<path d="M-6 1 L0 -1 L4 -6 L6 -6 L3 -1 L7 -1 L9 -3 L10 -3 L9 0 L10 3 L9 3 L7 1 L3 1 L6 6 L4 6 L0 1 Z" fill="#0D0D0D" transform="scale(-0.85,0.85)"/>'
+                  : '<path d="M-6 -3 H1 V3 H-6 Z M1 -1 H5 L7 1 V3 H1 Z" fill="none" stroke="#0D0D0D" stroke-width="1.5" stroke-linejoin="round"/><circle cx="-4" cy="4" r="1.4" fill="#0D0D0D"/><circle cx="4" cy="4" r="1.4" fill="#0D0D0D"/>';
+            activeVehicleSvg =
+              '<g transform="translate(' +
+              vx +
+              ',' +
+              vy +
+              ')">' +
+              '<rect x="-14" y="-11" width="28" height="20" rx="7" fill="#FACC15" stroke="#0D0D0D" stroke-width="1.5"/>' +
+              '<polygon points="-4,9 4,9 0,14" fill="#FACC15"/>' +
+              vehicleShape +
+              '</g>';
+          }
+
           var svgNodes = nodes
             .map(function (n) {
               var isDone = activeStep > n.step;
               var isActive = activeStep === n.step;
-              var labelY = n.step === 2 || n.step === 4 ? n.y + 32 : n.y - 24;
-              var subY = n.step === 2 || n.step === 4 ? n.y + 47 : n.y - 38;
+              var labelY = n.labelPos === 'below' ? n.y + 30 : n.y - 26;
+              var subY = n.labelPos === 'below' ? n.y + 44 : n.y - 40;
               var circleFill = isActive
-                ? '#0D0D0D'
+                ? '#FACC15'
                 : isDone
-                  ? '#166534'
-                  : '#FFFFFF';
+                  ? '#16A34A'
+                  : '#1B1C18';
               var circleStroke = isActive
-                ? '#EAB308'
+                ? '#FEF08A'
                 : isDone
-                  ? '#166534'
-                  : '#C8C3AE';
+                  ? '#86EFAC'
+                  : '#57554B';
+              var textColor = isActive ? '#FACC15' : isDone ? '#86EFAC' : '#D6D3C7';
+              var subColor = isActive ? '#FEF08A' : isDone ? '#BBF7D0' : '#8A877B';
 
               return (
                 '<g>' +
@@ -8361,22 +8608,22 @@
                     n.x +
                     '" cy="' +
                     n.y +
-                    '" r="24" fill="#FEF08A" fill-opacity="0.32"/>' +
+                    '" r="23" fill="#FACC15" fill-opacity="0.14" stroke="#FACC15" stroke-opacity="0.45" stroke-width="1.2"/>' +
                     '<circle cx="' +
                     n.x +
                     '" cy="' +
                     n.y +
-                    '" r="18" fill="#FEF08A" fill-opacity="0.58" stroke="#EAB308" stroke-width="1.6"/>'
+                    '" r="17" fill="#FACC15" fill-opacity="0.22"/>'
                   : '') +
                 '<circle cx="' +
                 n.x +
                 '" cy="' +
                 n.y +
-                '" r="13" fill="' +
+                '" r="12" fill="' +
                 circleFill +
                 '" stroke="' +
                 circleStroke +
-                '" stroke-width="2.5"/>' +
+                '" stroke-width="2.2"/>' +
                 (isDone
                   ? '<path d="M' +
                     (n.x - 4.5) +
@@ -8388,8 +8635,8 @@
                     '" y="' +
                     (n.y + 4) +
                     '" text-anchor="middle" fill="' +
-                    (isActive ? '#FACC15' : '#858173') +
-                    '" font-size="11" font-weight="800" font-family="Plus Jakarta Sans, sans-serif">' +
+                    (isActive ? '#0D0D0D' : '#B5B1A3') +
+                    '" font-size="10.5" font-weight="800" font-family="Plus Jakarta Sans, sans-serif">' +
                     n.badge +
                     '</text>') +
                 '<text x="' +
@@ -8397,8 +8644,8 @@
                 '" y="' +
                 labelY +
                 '" text-anchor="middle" fill="' +
-                (isActive ? '#0D0D0D' : isDone ? '#166534' : '#4E4E46') +
-                '" font-size="12" font-weight="700" font-family="IBM Plex Sans Arabic, sans-serif">' +
+                textColor +
+                '" stroke="#10110F" stroke-width="4" paint-order="stroke" font-size="12" font-weight="700" font-family="IBM Plex Sans Arabic, sans-serif">' +
                 n.label +
                 '</text>' +
                 '<text x="' +
@@ -8406,8 +8653,8 @@
                 '" y="' +
                 subY +
                 '" text-anchor="middle" fill="' +
-                (isActive ? '#854D0E' : '#858173') +
-                '" font-size="9.5" font-weight="600" font-family="IBM Plex Sans Arabic, sans-serif">' +
+                subColor +
+                '" stroke="#10110F" stroke-width="3.5" paint-order="stroke" font-size="9.5" font-weight="600" font-family="IBM Plex Sans Arabic, sans-serif">' +
                 n.sub +
                 '</text>' +
                 '</g>'
@@ -8417,31 +8664,52 @@
 
           var mapSvg =
             '<div class="route-map-canvas" dir="ltr">' +
-            '<svg viewBox="0 0 680 162" width="100%" style="display:block;height:auto;max-height:166px;" role="img" aria-label="خريطة مسار الطلب">' +
+            '<svg viewBox="0 0 720 228" width="100%" style="display:block;height:auto;max-height:224px;" role="img" aria-label="خريطة مسار الطلب من التجهيز إلى مطار أبو ظبي ثم مطار بغداد وصولاً إلى عنوانك">' +
             '<defs>' +
-            '<linearGradient id="fenderRouteGlow" x1="100%" y1="0%" x2="0%" y2="0%">' +
-            '<stop offset="0%" stop-color="#FEF9C3" stop-opacity="0.45"/>' +
-            '<stop offset="100%" stop-color="#F1EFE6" stop-opacity="0.25"/>' +
-            '</linearGradient></defs>' +
-            '<rect x="6" y="6" width="668" height="150" rx="10" fill="url(#fenderRouteGlow)"/>' +
-            '<g stroke="#ECE8D9" stroke-width="1">' +
-            '<line x1="12" y1="38" x2="668" y2="38"/><line x1="12" y1="81" x2="668" y2="81"/><line x1="12" y1="124" x2="668" y2="124"/>' +
-            '<line x1="170" y1="10" x2="170" y2="152"/><line x1="340" y1="10" x2="340" y2="152"/><line x1="510" y1="10" x2="510" y2="152"/>' +
+            '<radialGradient id="atlasSpotlight" cx="52%" cy="50%" r="65%">' +
+            '<stop offset="0%" stop-color="#1E1E18"/>' +
+            '<stop offset="100%" stop-color="#10110F"/>' +
+            '</radialGradient>' +
+            '</defs>' +
+            '<rect x="2" y="2" width="716" height="224" rx="11" fill="url(#atlasSpotlight)"/>' +
+            // Cartographic latitude/longitude graticule
+            '<g stroke="#25241D" stroke-width="1">' +
+            '<line x1="16" y1="44" x2="704" y2="44"/><line x1="16" y1="94" x2="704" y2="94"/><line x1="16" y1="144" x2="704" y2="144"/><line x1="16" y1="194" x2="704" y2="194"/>' +
+            '<line x1="120" y1="14" x2="120" y2="214"/><line x1="270" y1="14" x2="270" y2="214"/><line x1="420" y1="14" x2="420" y2="214"/><line x1="570" y1="14" x2="570" y2="214"/>' +
             '</g>' +
-            '<path d="M585 86 C 525 48, 472 46, 420 54 C 360 64, 315 108, 255 98 C 195 88, 150 58, 95 62" fill="none" stroke="#EAE6D7" stroke-width="11" stroke-linecap="round"/>' +
+            // Stylized Regional Map Silhouettes: Iraq landmass (top-left/center) & Arabian Gulf / UAE (bottom-right)
+            '<path d="M56 32 L188 22 L248 48 L322 86 L346 128 L314 150 L246 144 L152 140 L76 112 L48 70 Z" fill="#1B1D17" stroke="#2F3025" stroke-width="1.3"/>' +
+            '<path d="M372 132 L494 128 L544 152 L532 194 L424 202 L364 176 Z" fill="#1B1D17" stroke="#2F3025" stroke-width="1.3"/>' +
+            '<path d="M562 96 L678 90 L694 168 L612 192 L554 156 Z" fill="#191A15" stroke="#2B2B22" stroke-width="1.2"/>' +
+            // Subtle Tigris & Euphrates rivers silhouette across Iraq
+            '<path d="M138 28 C 180 62, 240 86, 294 114 C 318 126, 330 136, 342 146" fill="none" stroke="#2B3328" stroke-width="2" stroke-linecap="round"/>' +
+            '<path d="M98 44 C 154 78, 224 102, 286 124 C 312 133, 326 140, 342 146" fill="none" stroke="#2B3328" stroke-width="1.6" stroke-linecap="round"/>' +
+            // Subtle regional names
+            '<text x="192" y="64" fill="#3E4133" font-size="14" font-weight="800" font-family="IBM Plex Sans Arabic, sans-serif">العراق</text>' +
+            '<text x="462" y="186" fill="#3A382C" font-size="11" font-weight="700" font-family="IBM Plex Sans Arabic, sans-serif">الخليج العربي</text>' +
+            // Subtle compass rose in top-right corner
+            '<g transform="translate(682,30)" opacity="0.6">' +
+            '<circle cx="0" cy="0" r="13" fill="none" stroke="#3B392E" stroke-width="1"/>' +
+            '<path d="M0 -9 L2.5 0 L0 -2 L-2.5 0 Z" fill="#FACC15"/>' +
+            '<path d="M0 9 L2.5 0 L0 2 L-2.5 0 Z" fill="#57554B"/>' +
+            '<text x="0" y="-15" text-anchor="middle" fill="#8A877B" font-size="7.5" font-weight="700" font-family="Plus Jakarta Sans, sans-serif">N</text>' +
+            '</g>' +
+            // Full route underlay
+            '<path d="M610 142 C 556 122, 506 130, 454 158 C 392 128, 338 92, 278 102 C 220 90, 168 62, 118 68" fill="none" stroke="#27261E" stroke-width="10" stroke-linecap="round"/>' +
             svgSegments +
             svgNodes +
+            activeVehicleSvg +
             '</svg></div>';
 
           var stepsGrid =
-            '<div class="route-steps-grid">' +
+            '<div class="route-timeline-strip">' +
             ORDER_ROUTE_STAGES.map(function (st) {
               var isDone = activeStep > st.step;
               var isActive = activeStep === st.step;
               var cls = isActive ? ' is-active' : isDone ? ' is-done' : '';
               var stTitle =
                 st.step === 4
-                  ? 'قيد التوصيل إليك انتبه لهاتفك'
+                  ? 'التوصيل إلى ' + (ord && ord.governorate ? ord.governorate : 'عنوانك')
                   : st.title;
               var stateLabel = isDone
                 ? 'تم الاجتياز'
@@ -8453,11 +8721,12 @@
                 cls +
                 '">' +
                 '<div class="route-step-top">' +
-                '<span style="display:inline-flex;align-items:center;gap:4px;">' +
+                '<span class="route-step-icon">' +
                 icon(isDone ? 'check' : st.iconName, 13) +
-                '<span>' +
+                '</span>' +
+                '<span class="tabular-nums">' +
                 escapeHtml(st.range) +
-                '</span></span></div>' +
+                '</span></div>' +
                 '<div class="route-step-title">' +
                 escapeHtml(stTitle) +
                 '</div>' +
@@ -8471,8 +8740,8 @@
           return (
             '<div class="order-route-card">' +
             '<div class="order-route-header">' +
-            '<div style="display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:700;color:#0d0d0d;">' +
-            icon('mapPin', 15) +
+            '<div style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:800;color:#0d0d0d;">' +
+            icon('mapPin', 16) +
             '<span>خريطة مسار الشحنة · ' +
             escapeHtml(t.badgeLabel) +
             '</span></div>' +
@@ -8483,17 +8752,26 @@
             '<div class="route-progress-bar"><div class="route-progress-fill" style="width:' +
             progressPct +
             '%;"></div></div>' +
-            '<span class="font-latin tabular-nums" style="font-size:11px;font-weight:800;color:#0d0d0d;">' +
+            '<span class="font-latin tabular-nums" style="font-size:11.5px;font-weight:800;color:#0d0d0d;">' +
             progressPct +
             '%</span></div>' +
             mapSvg +
             stepsGrid +
-            '<p style="margin:0;font-size:11.5px;color:#55554d;line-height:1.55;">' +
+            '<div class="route-atlas-footer">' +
+            '<div>' +
             escapeHtml(t.hint) +
-            (t.confirmedDateStr
-              ? ' · <strong>تاريخ بدء الشحن:</strong> ' + escapeHtml(t.confirmedDateStr)
+            '</div>' +
+            (t.confirmedDateStr || t.etaWindowStr
+              ? '<div class="route-atlas-dates tabular-nums">' +
+                (t.confirmedDateStr
+                  ? '<span><strong>تاريخ بدء الشحن:</strong> ' + escapeHtml(t.confirmedDateStr) + '</span>'
+                  : '') +
+                (t.etaWindowStr
+                  ? '<span><strong>الوصول المتوقع:</strong> ' + escapeHtml(t.etaWindowStr) + '</span>'
+                  : '') +
+                '</div>'
               : '') +
-            '</p></div>'
+            '</div></div>'
           );
         }
 
@@ -8794,16 +9072,21 @@
                 '</div><h3 style="margin:0;font-size:15px;font-weight:700;">لا توجد طلبات مسجلة بعد</h3>' +
                 '<p style="margin:6px 0 0;font-size:12.5px;color:#66665f;">عند تثبيت أي طلب من سلة فندر سيظهر هنا مع تفاصيل العربون والعنوان والحالة (ومع خصم 10% تلقائي لأول طلب!).</p></div>';
             } else {
-              tabBody = '<div style="display:flex;flex-direction:column;gap:14px;">';
+              tabBody = '<div style="display:flex;flex-direction:column;gap:16px;">';
               state.orders.forEach(function (ord) {
                 var track = computeOrderTrackingInfo(ord);
+                var ordItems = Array.isArray(ord.items) ? ord.items : [];
+                var isItemsExpanded = Boolean(state.expandedCustomerOrderItems[ord.orderId]);
+                var visibleItems = isItemsExpanded ? ordItems : ordItems.slice(0, 3);
+                var hiddenItemsCount = Math.max(0, ordItems.length - visibleItems.length);
+                var depositPaidIqd = Number(ord.depositAmountIqd || 0);
+                var walletUsedIqd = Number(ord.walletUsedIqd || 0);
+                var firstOrderDisc = Number(ord.firstOrderDiscountIqd || 0);
+                var promoDisc = Number(ord.referralDiscountIqd || 0);
                 var remainingIqd =
                   ord.remainingIqd != null
                     ? Number(ord.remainingIqd)
-                    : Math.max(
-                        0,
-                        Number(ord.totalAfterDiscountIqd || 0) - Number(ord.depositAmountIqd || 0)
-                      );
+                    : Math.max(0, Number(ord.totalAfterDiscountIqd || 0) - depositPaidIqd);
                 var isEditingThis = state.editingOrderId === ord.orderId;
                 var editFormHtml = '';
                 if (isEditingThis && ord.status === 'pending') {
@@ -8821,7 +9104,7 @@
                   editFormHtml =
                     '<form class="edit-order-addr-form" data-order-id="' +
                     escapeHtml(ord.orderId) +
-                    '" style="padding:12px;border-radius:10px;background:#f8f8f5;border:1px solid #d8d8d0;display:flex;flex-direction:column;gap:10px;">' +
+                    '" style="padding:12px;border-radius:12px;background:#f8f8f5;border:1px solid #d8d8d0;display:flex;flex-direction:column;gap:10px;">' +
                     '<div style="font-size:12.5px;font-weight:700;">تعديل عنوان التوصيل للطلب #' +
                     escapeHtml(ord.orderId) +
                     '</div>' +
@@ -8857,53 +9140,178 @@
                     '</button></div></form>';
                 }
 
+                var itemsSectionHtml = '';
+                if (ordItems.length > 0) {
+                  itemsSectionHtml =
+                    '<div class="cust-items-block">' +
+                    '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
+                    '<span style="font-size:12px;font-weight:800;color:#0d0d0d;display:inline-flex;align-items:center;gap:6px;">' +
+                    icon('bag', 14) +
+                    '<span>المنتجات في هذا الطلب (' +
+                    Number(ord.totalCount || ordItems.length) +
+                    ' قطعة)</span></span>' +
+                    '</div>' +
+                    visibleItems
+                      .map(function (it) {
+                        var thumb = safeImgUrl(it.image);
+                        var qty = Math.max(1, Number(it.quantity || 1));
+                        var unitIqd = itemUnitIqd(it);
+                        var attrs = [it.colorName, it.size].filter(Boolean).join(' · ');
+                        return (
+                          '<div class="cust-item-row">' +
+                          (thumb
+                            ? '<img class="cust-item-thumb" src="' +
+                              escapeHtml(thumb) +
+                              '" alt="" referrerpolicy="no-referrer" onerror="this.style.display=\'none\';if(this.nextElementSibling)this.nextElementSibling.style.display=\'flex\';" />' +
+                              '<span class="cust-item-fallback" style="display:none;">' +
+                              icon('bag', 15) +
+                              '</span>'
+                            : '<span class="cust-item-fallback">' + icon('bag', 15) + '</span>') +
+                          '<div style="min-width:0;flex:1;">' +
+                          '<div style="font-size:12px;font-weight:700;color:#0d0d0d;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' +
+                          escapeHtml(brandClean(it.name || 'منتج من فندر')) +
+                          '</div>' +
+                          (attrs
+                            ? '<div style="font-size:11px;color:#6f6f67;margin-top:2px;">' +
+                              escapeHtml(attrs) +
+                              '</div>'
+                            : '') +
+                          '</div>' +
+                          '<div class="tabular-nums" style="text-align:left;flex-shrink:0;">' +
+                          '<div style="font-size:12px;font-weight:800;color:#0d0d0d;">' +
+                          escapeHtml(formatIqd(unitIqd * qty)) +
+                          '</div>' +
+                          '<div style="font-size:10.5px;color:#6f6f67;">الكمية: ' +
+                          qty +
+                          '</div></div></div>'
+                        );
+                      })
+                      .join('') +
+                    (ordItems.length > 3
+                      ? '<button type="button" class="secondary-cta" data-toggle-cust-items="' +
+                        escapeHtml(ord.orderId) +
+                        '" style="height:34px;font-size:11.5px;width:100%;justify-content:center;">' +
+                        (isItemsExpanded
+                          ? 'إخفاء المنتجات الإضافية'
+                          : 'عرض جميع المنتجات (+' + hiddenItemsCount + ' قطعة أخرى)') +
+                        '</button>'
+                      : '') +
+                    '</div>';
+                }
+
                 tabBody +=
-                  '<div class="cart-card" style="padding:16px;display:flex;flex-direction:column;gap:12px;">' +
-                  '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">' +
-                  '<div><span class="font-latin" dir="ltr" style="font-size:13.5px;font-weight:800;">#' +
+                  '<div class="cust-order-card">' +
+                  // 1. Clean Order Header
+                  '<div class="cust-order-head">' +
+                  '<div class="cust-order-id-row">' +
+                  '<span class="font-latin tabular-nums" dir="ltr" style="font-size:14px;font-weight:800;color:#0d0d0d;">#' +
                   escapeHtml(ord.orderId) +
-                  '</span><span style="margin-right:8px;font-size:11px;color:#7a7a73;">' +
-                  escapeHtml(formatOrderDate(ord.createdAt)) +
+                  '</span>' +
+                  '<button type="button" class="mini-action-link copy-small-btn" data-copy-text="' +
+                  escapeHtml(ord.orderId) +
+                  '" title="نسخ رقم الطلب">' +
+                  icon('copy', 12) +
+                  '<span>نسخ الرقم</span></button>' +
+                  '<span style="font-size:11.5px;color:#75756d;">' +
+                  escapeHtml(formatOrderDate(ord.createdAt, true)) +
                   '</span></div>' +
                   '<span class="order-status-badge ' +
                   track.badgeCls +
                   '">' +
                   escapeHtml(track.badgeLabel) +
                   '</span></div>' +
+
+                  // 2. Cartographic Tracking Atlas & Timeline
                   renderOrderRouteMapHtml(ord, track) +
-                  '<div class="dossier-box">' +
-                  '<div class="dossier-grid">' +
-                  '<div class="dossier-cell-full"><div class="dossier-label">عنوان التوصيل (توصيل مجاني لجميع المحافظات)</div><div class="dossier-val">' +
-                  escapeHtml(ord.governorate) +
-                  ' · ' +
-                  escapeHtml(ord.district) +
-                  ' — ' +
-                  escapeHtml(ord.fullAddress) +
-                  '</div></div>' +
-                  '<div class="tabular-nums"><div class="dossier-label">القطع والإجمالي</div><div class="dossier-val">' +
-                  Number(ord.totalCount || 0) +
-                  ' قطعة · ' +
-                  escapeHtml(formatIqd(ord.totalAfterDiscountIqd)) +
-                  '</div></div>' +
-                  (ord.depositAmountIqd != null
-                    ? '<div class="tabular-nums"><div class="dossier-label">العربون (25%) والمتبقي</div><div class="dossier-val">' +
-                      escapeHtml(formatIqd(ord.depositAmountIqd)) +
-                      ' (' +
-                      escapeHtml(getPaymentMethodLabel(ord.paymentMethod)) +
-                      ') · عند الاستلام: ' +
-                      escapeHtml(formatIqd(remainingIqd)) +
-                      '</div></div>'
+
+                  // 3. Organized 2-Column Customer Delivery & Payment Ledger
+                  '<div class="cust-order-split">' +
+                  '<div class="cust-order-section">' +
+                  '<div class="cust-section-heading">' +
+                  icon('mapPin', 14) +
+                  '<span>بيانات التوصيل والمستلم</span></div>' +
+                  '<div class="cust-info-rows">' +
+                  '<div class="cust-info-row"><span class="cust-info-label">اسم المستلم</span><span class="cust-info-val">' +
+                  escapeHtml(ord.customerName || '—') +
+                  '</span></div>' +
+                  '<div class="cust-info-row"><span class="cust-info-label">رقم الهاتف</span><span class="cust-info-val font-latin tabular-nums" dir="ltr">' +
+                  escapeHtml(ord.phone || '—') +
+                  '</span></div>' +
+                  '<div class="cust-info-row"><span class="cust-info-label">المحافظة والمنطقة</span><span class="cust-info-val">' +
+                  escapeHtml(ord.governorate || '') +
+                  (ord.district ? ' · ' + escapeHtml(ord.district) : '') +
+                  '</span></div>' +
+                  '<div class="cust-info-row"><span class="cust-info-label">العنوان الكامل</span><span class="cust-info-val">' +
+                  escapeHtml(ord.fullAddress || '—') +
+                  '</span></div>' +
+                  '<div class="cust-info-row"><span class="cust-info-label">أجور التوصيل</span><span class="cust-info-val" style="color:#166534;">مجاني (0 د.ع)</span></div>' +
+                  (ord.notes
+                    ? '<div class="cust-info-row"><span class="cust-info-label">ملاحظتك</span><span class="cust-info-val" style="color:#854d0e;">' +
+                      escapeHtml(ord.notes) +
+                      '</span></div>'
                     : '') +
+                  '</div></div>' +
+
+                  '<div class="cust-order-section">' +
+                  '<div class="cust-section-heading">' +
+                  icon('wallet', 14) +
+                  '<span>ملخص الحساب والدفع</span></div>' +
+                  '<div class="cust-info-rows tabular-nums">' +
+                  '<div class="cust-info-row"><span class="cust-info-label">عدد القطع</span><span class="cust-info-val">' +
+                  Number(ord.totalCount || 0) +
+                  ' قطعة</span></div>' +
+                  (firstOrderDisc > 0
+                    ? '<div class="cust-info-row"><span class="cust-info-label">خصم الطلب الأول (10%)</span><span class="cust-info-val" style="color:#166534;" dir="ltr">-' +
+                      escapeHtml(formatIqd(firstOrderDisc)) +
+                      '</span></div>'
+                    : '') +
+                  (promoDisc > 0 || ord.promoCode
+                    ? '<div class="cust-info-row"><span class="cust-info-label">كود الخصم' +
+                      (ord.promoCode ? ' (' + escapeHtml(ord.promoCode) + ')' : '') +
+                      '</span><span class="cust-info-val" style="color:#166534;" dir="ltr">' +
+                      (promoDisc > 0 ? '-' + escapeHtml(formatIqd(promoDisc)) : 'مفعّل') +
+                      '</span></div>'
+                    : '') +
+                  (walletUsedIqd > 0
+                    ? '<div class="cust-info-row"><span class="cust-info-label">المخصوم من المحفظة</span><span class="cust-info-val" style="color:#1d4ed8;" dir="ltr">-' +
+                      escapeHtml(formatIqd(walletUsedIqd)) +
+                      '</span></div>'
+                    : '') +
+                  '<div class="cust-info-row" style="padding-top:4px;border-top:1px dashed #e5e5dd;"><span class="cust-info-label" style="color:#0d0d0d;font-weight:700;">الإجمالي النهائي</span><span class="cust-info-val" style="font-size:13px;font-weight:800;">' +
+                  escapeHtml(formatIqd(ord.totalAfterDiscountIqd)) +
+                  '</span></div>' +
                   '</div>' +
+                  '<div class="cust-payment-highlight tabular-nums">' +
+                  '<div class="cust-pay-box">' +
+                  '<span style="font-size:10.5px;color:#6f6f67;">العربون المدفوع (25%)</span>' +
+                  '<strong style="font-size:13px;color:#0d0d0d;">' +
+                  escapeHtml(formatIqd(depositPaidIqd)) +
+                  '</strong>' +
+                  '<span style="font-size:10.5px;color:#6f6f67;">' +
+                  escapeHtml(getPaymentMethodLabel(ord.paymentMethod)) +
+                  '</span></div>' +
+                  '<div class="cust-pay-box cod">' +
+                  '<span style="font-size:10.5px;color:#166534;">المتبقي عند الاستلام</span>' +
+                  '<strong style="font-size:13.5px;color:#166534;">' +
+                  escapeHtml(formatIqd(remainingIqd)) +
+                  '</strong>' +
+                  '<span style="font-size:10.5px;color:#15803d;">يدفع للمندوب نقداً</span>' +
+                  '</div></div></div>' +
+                  '</div>' +
+
+                  // 4. Admin Notice if present
                   (ord.adminNotes
-                    ? '<div style="padding:7px 10px;border-radius:8px;background:#fefce8;border:1px solid #fde047;color:#0d0d0d;font-size:12px;"><strong>ملاحظة الإدارة:</strong> ' +
+                    ? '<div style="padding:10px 12px;border-radius:10px;background:#fefce8;border:1px solid #fde047;color:#0d0d0d;font-size:12px;line-height:1.6;"><strong>رسالة من إدارة فندر:</strong> ' +
                       escapeHtml(ord.adminNotes) +
                       '</div>'
                     : '') +
-                  '</div>' +
+
+                  // 5. Ordered Items List
+                  itemsSectionHtml +
+
                   editFormHtml +
                   (ord.status === 'pending'
-                    ? '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding-top:2px;">' +
+                    ? '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding-top:8px;border-top:1px solid #efefe8;">' +
                       '<span style="font-size:11px;color:#66665f;">تم تثبيت الطلب وإرفاق العربون (لا يمكن إلغاء الطلب بعد التثبيت)</span>' +
                       '<button type="button" class="secondary-cta" data-edit-order-addr="' +
                       escapeHtml(ord.orderId) +
@@ -13747,6 +14155,15 @@
             state.editingOrderId = null;
             state.editOrderError = null;
             renderAuthModal();
+            return;
+          }
+          var toggleCustItemsBtn = target.closest('[data-toggle-cust-items]');
+          if (toggleCustItemsBtn) {
+            var tOid = toggleCustItemsBtn.getAttribute('data-toggle-cust-items');
+            if (tOid) {
+              state.expandedCustomerOrderItems[tOid] = !state.expandedCustomerOrderItems[tOid];
+              renderAuthModal();
+            }
             return;
           }
 
