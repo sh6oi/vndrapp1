@@ -5317,7 +5317,7 @@
         function computeDepositIqd(finalIqd) {
           var total = Math.max(0, Math.round(Number(finalIqd) || 0));
           if (total <= 0) return 0;
-          var raw = total * 0.25;
+          var raw = total * 0.10;
           var roundedThousands = Math.round(raw / 1000) * 1000;
           if (roundedThousands < 1000) roundedThousands = 1000;
           if (roundedThousands > total) roundedThousands = total;
@@ -6162,7 +6162,7 @@
             instagramHandle: DEFAULT_SUPPORT_INSTAGRAM,
             zainCashNumber: DEFAULT_ZAIN_CASH_NUMBER,
             superQiNumber: DEFAULT_SUPER_QI_NUMBER,
-            depositPercent: 25,
+            depositPercent: 10,
             asiacellMaxIqd: 10000,
           },
           supportModalOpen: false,
@@ -6668,7 +6668,7 @@
                     .trim() || DEFAULT_SUPPORT_INSTAGRAM,
                 zainCashNumber: String(d.zainCashNumber || '').trim() || DEFAULT_ZAIN_CASH_NUMBER,
                 superQiNumber: String(d.superQiNumber || '').trim() || DEFAULT_SUPER_QI_NUMBER,
-                depositPercent: 25,
+                depositPercent: 10,
                 asiacellMaxIqd: 10000,
               };
               var footerIgLink = document.querySelector('footer a[href*="instagram.com"]');
@@ -7832,7 +7832,7 @@
             firstOrderDiscountPercent: summary.firstOrderDiscountPercent === 10 ? 10 : 0,
             firstOrderDiscountIqd: safeFirstOrderDiscountIqd,
             walletUsedIqd: safeWalletUsedIqd,
-            depositPercent: 25,
+            depositPercent: 10,
             depositAmountIqd: safeDepositAmountIqd,
             paymentMethod: method,
             status: 'pending',
@@ -11237,7 +11237,7 @@
             escapeHtml(formatIqd(summary.finalIqd)) +
             '</div></div></div>' +
             '<div style="padding-top:8px;border-top:1px dashed rgba(255,255,255,0.2);display:flex;flex-direction:column;gap:5px;font-size:12px;">' +
-            '<div style="display:flex;justify-content:space-between;"><span>العربون المطلوب للتثبيت (25%)</span><strong style="color:#fde047;" class="tabular-nums">' +
+            '<div style="display:flex;justify-content:space-between;"><span>العربون المطلوب للتثبيت (10%)</span><strong style="color:#fde047;" class="tabular-nums">' +
             escapeHtml(formatIqd(summary.depositIqd)) +
             '</strong></div>' +
             '<div style="display:flex;justify-content:space-between;color:#c9c9c0;"><span>المتبقي يُدفع عند الاستلام</span><span class="tabular-nums">' +
@@ -11305,9 +11305,9 @@
             if (selectedMethod === 'asiacell') {
               paymentProofHtml =
                 '<div class="field-group">' +
-                '<label for="checkout-asiacell-input" class="field-label">أدخل رقم كارت تعبئة آسيا سيل بقيمة العربون (' +
+                '<label for="checkout-asiacell-input" class="field-label">أدخل رقم كارت تعبئة آسيا سيل بقيمة العربون (10%): ' +
                 escapeHtml(formatIqd(summary.depositIqd)) +
-                ')</label>' +
+                '</label>' +
                 '<input id="checkout-asiacell-input" type="text" dir="ltr" maxlength="40" class="field-input font-latin tabular-nums" value="' +
                 escapeHtml(state.checkoutAsiacellCard || '') +
                 '" placeholder="مثال: 12345678901234" />' +
@@ -12934,7 +12934,7 @@
               instagramHandle: instagramHandle,
               zainCashNumber: zainCashNumber,
               superQiNumber: superQiNumber,
-              depositPercent: 25,
+              depositPercent: 10,
               asiacellMaxIqd: 10000,
               updatedAt: serverTimestamp(),
             });
@@ -12943,7 +12943,7 @@
               instagramHandle: instagramHandle,
               zainCashNumber: zainCashNumber,
               superQiNumber: superQiNumber,
-              depositPercent: 25,
+              depositPercent: 10,
               asiacellMaxIqd: 10000,
             };
             state.adminSettingsMsg = {
@@ -13391,7 +13391,7 @@
                     '<div><div class="dossier-label">عدد القطع</div><div class="dossier-val">' +
                     Number(ord.totalCount || 0) +
                     ' قطعة</div></div>' +
-                    '<div><div class="dossier-label">العربون المطلوب (25%)</div><div class="dossier-val" style="color:#854d0e;">' +
+                    '<div><div class="dossier-label">العربون المطلوب (10%)</div><div class="dossier-val" style="color:#854d0e;">' +
                     escapeHtml(formatIqd(ord.depositAmountIqd || 0)) +
                     '</div></div>' +
                     '<div><div class="dossier-label">المتبقي عند الاستلام</div><div class="dossier-val" style="color:#166534;">' +
@@ -13921,7 +13921,7 @@
             var ss = state.storeSettings || {};
             tabBody +=
               '<form id="admin-settings-form" class="cart-card" style="padding:16px;display:flex;flex-direction:column;gap:14px;">' +
-              '<h3 style="margin:0;font-size:14.5px;font-weight:700;">إعدادات الدعم وأرقام استلام العربون (25%)</h3>' +
+              '<h3 style="margin:0;font-size:14.5px;font-weight:700;">إعدادات الدعم وأرقام استلام العربون (10%)</h3>' +
               (state.adminSettingsMsg
                 ? '<div class="' + (state.adminSettingsMsg.type === 'success' ? 'alert-success' : 'alert-error') + '">' + escapeHtml(state.adminSettingsMsg.text) + '</div>'
                 : '') +
