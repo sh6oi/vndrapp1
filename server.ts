@@ -955,6 +955,11 @@ async function startServer() {
         label: s.label,
         keyword: s.keyword,
       })),
+      brands: (c.brands || []).map((b) => ({
+        id: b.id,
+        label: b.label,
+        keyword: b.keyword,
+      })),
     });
     try {
       const trends = await fetchSheinTrendTabs();
@@ -983,10 +988,14 @@ async function startServer() {
       typeof req.query.sub === 'string' && req.query.sub.trim()
         ? req.query.sub.trim().slice(0, 40)
         : '';
+    const brand =
+      typeof req.query.brand === 'string' && req.query.brand.trim()
+        ? req.query.brand.trim().slice(0, 48)
+        : '';
     const page = Number.parseInt(String(req.query.page ?? '1'), 10) || 1;
 
     try {
-      const data = await fetchSheinCatalogPage({ channel, sub, page });
+      const data = await fetchSheinCatalogPage({ channel, sub, brand, page });
       data.items = applySyncedStockToItems(data.items);
       res.json(data);
     } catch {

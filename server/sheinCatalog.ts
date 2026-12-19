@@ -21,6 +21,12 @@ export interface SheinSubcategoryConfig {
   keyword: string;
 }
 
+export interface SheinBrandConfig {
+  id: string;
+  label: string;
+  keyword: string;
+}
+
 export interface SheinChannelConfig {
   id: string;
   label: string;
@@ -29,9 +35,18 @@ export interface SheinChannelConfig {
   realCateIds?: string;
   keywordsPool?: string[];
   subcategories?: SheinSubcategoryConfig[];
+  brands?: SheinBrandConfig[];
   trendId?: string;
   tabType?: string;
 }
+
+export const CLOTHING_CHANNEL_IDS = new Set([
+  'women',
+  'men',
+  'kids',
+  'modest',
+  'plussize',
+]);
 
 export const CORE_SHEIN_CHANNELS: SheinChannelConfig[] = [
   {
@@ -41,6 +56,7 @@ export const CORE_SHEIN_CHANNELS: SheinChannelConfig[] = [
     channelId: '25',
     realCateIds: '',
     subcategories: [],
+    brands: [],
   },
   {
     id: 'electronics',
@@ -65,6 +81,16 @@ export const CORE_SHEIN_CHANNELS: SheinChannelConfig[] = [
       { id: 'cables', label: 'كابلات ومحولات USB-C', keyword: 'كابل شحن تايب سي محول' },
       { id: 'speakers', label: 'مكبرات صوت سبيكر', keyword: 'سبيكر بلوتوث مكبر صوت' },
       { id: 'laptop_acc', label: 'إكسسوارات لابتوب ومكتب', keyword: 'حامل لابتوب ماوس باد' },
+    ],
+    brands: [
+      { id: 'remax', label: 'REMAX', keyword: 'REMAX' },
+      { id: 'baseus', label: 'BASEUS', keyword: 'BASEUS' },
+      { id: 'anker', label: 'ANKER', keyword: 'ANKER' },
+      { id: 'ugreen', label: 'UGREEN', keyword: 'UGREEN' },
+      { id: 'lenovo', label: 'LENOVO', keyword: 'LENOVO سماعة' },
+      { id: 'attack_shark', label: 'ATTACK SHARK', keyword: 'ATTACK SHARK' },
+      { id: 'essager', label: 'ESSAGER', keyword: 'ESSAGER' },
+      { id: 'hoco', label: 'HOCO', keyword: 'HOCO' },
     ],
   },
   {
@@ -135,6 +161,11 @@ export const CORE_SHEIN_CHANNELS: SheinChannelConfig[] = [
       { id: 'steamers', label: 'مكواة بخار وعناية ملابس', keyword: 'مكواة بخار محمولة ملابس' },
       { id: 'smart_plugs', label: 'مقابس وإضاءة ذكية', keyword: 'مصباح استشعار حركة شحن' },
     ],
+    brands: [
+      { id: 'sulvgo', label: 'SULVGO', keyword: 'SULVGO' },
+      { id: 'konka', label: 'KONKA', keyword: 'KONKA' },
+      { id: 'sokany', label: 'SOKANY', keyword: 'SOKANY' },
+    ],
   },
   {
     id: 'women',
@@ -152,6 +183,15 @@ export const CORE_SHEIN_CHANNELS: SheinChannelConfig[] = [
       { id: 'w_sets', label: 'أطقم وتنانير', keyword: 'طقم نسائي تنورة بدلة' },
       { id: 'w_tshirts', label: 'تيشيرتات وهوديات', keyword: 'تيشيرت هودي نسائي' },
     ],
+    brands: [
+      { id: 'dazy', label: 'DAZY', keyword: 'DAZY ملابس نسائية' },
+      { id: 'emery_rose', label: 'EMERY ROSE', keyword: 'EMERY ROSE نسائي' },
+      { id: 'motf', label: 'MOTF', keyword: 'MOTF نسائي' },
+      { id: 'frenchy', label: 'FRENCHY', keyword: 'FRENCHY نسائي' },
+      { id: 'romwe', label: 'ROMWE', keyword: 'ROMWE نسائي' },
+      { id: 'ezwear', label: 'EZwear', keyword: 'EZwear نسائي' },
+      { id: 'honeyspot', label: 'Honeyspot', keyword: 'Honeyspot نسائي' },
+    ],
   },
   {
     id: 'men',
@@ -168,6 +208,13 @@ export const CORE_SHEIN_CHANNELS: SheinChannelConfig[] = [
       { id: 'm_sets', label: 'أطقم رجالية كاملة', keyword: 'طقم رياضي كاجوال رجالي' },
       { id: 'm_shorts', label: 'شورتات صيفية', keyword: 'شورت رجالي قطن رياضي' },
     ],
+    brands: [
+      { id: 'manfinity', label: 'Manfinity', keyword: 'Manfinity رجالي' },
+      { id: 'romwe', label: 'ROMWE', keyword: 'ROMWE رجالي' },
+      { id: 'dazy', label: 'DAZY', keyword: 'DAZY رجالي' },
+      { id: 'vientiro', label: 'Vientiro', keyword: 'Vientiro رجالي' },
+      { id: 'coreblaze', label: 'Coreblaze', keyword: 'Coreblaze رجالي' },
+    ],
   },
   {
     id: 'kids',
@@ -182,6 +229,11 @@ export const CORE_SHEIN_CHANNELS: SheinChannelConfig[] = [
       { id: 'k_shoes', label: 'أحذية أطفال', keyword: 'حذاء رياضي أطفال' },
       { id: 'k_bags', label: 'حقائب مدرسية', keyword: 'حقيبة مدرسية أطفال' },
       { id: 'k_pajamas', label: 'بيجامات أطفال', keyword: 'بيجامة قطن أطفال' },
+    ],
+    brands: [
+      { id: 'sweetheart', label: 'Sweetheart', keyword: 'Sweetheart أطفال' },
+      { id: 'young_boy', label: 'Young Boy', keyword: 'Young Boy أطفال' },
+      { id: 'kids_cool', label: 'Kids Cool', keyword: 'Kids Cool أطفال' },
     ],
   },
   {
@@ -202,23 +254,64 @@ export const CORE_SHEIN_CHANNELS: SheinChannelConfig[] = [
       { id: 'b_nails', label: 'عناية بالأظافر ومناكير', keyword: 'أظافر صناعية أدوات مناكير' },
       { id: 'b_organizers', label: 'منظمات ومرايا مكياج', keyword: 'منظم مكياج مرآة إضاءة' },
     ],
+    brands: [
+      { id: 'maange', label: 'MAANGE', keyword: 'MAANGE مكياج' },
+      { id: 'sheglam', label: 'SHEGLAM', keyword: 'SHEGLAM' },
+      { id: 'focallure', label: 'FOCALLURE', keyword: 'FOCALLURE مكياج' },
+      { id: 'pinkflash', label: 'PINKFLASH', keyword: 'PINKFLASH مكياج' },
+      { id: 'lameila', label: 'LAMEILA', keyword: 'LAMEILA مكياج' },
+      { id: 'otwoo', label: 'O.TWO.O', keyword: 'O.TWO.O مكياج' },
+      { id: 'sace_lady', label: 'SACE LADY', keyword: 'SACE LADY مكياج' },
+      { id: 'handaiyan', label: 'HANDAIYAN', keyword: 'HANDAIYAN مكياج' },
+      { id: 'fsjf_fix', label: 'FSJF FIX', keyword: 'FSJF FIX فرش مكياج' },
+    ],
   },
   {
-    id: 'shoes_bags',
-    label: 'أحذية وحقائب',
+    id: 'shoes',
+    label: 'أحذية',
     kind: 'channel',
     keywordsPool: [
-      'حقائب يد ظهر',
-      'أحذية رياضية نسائية رجالية',
-      'حقيبة سفر منظمة',
+      'أحذية رياضية سنيكرز',
+      'أحذية نسائية كعب صندل',
+      'أحذية رجالية كاجوال بوت',
     ],
     subcategories: [
-      { id: 'sb_handbags', label: 'حقائب يد نسائية', keyword: 'حقيبة يد كتف نسائية' },
-      { id: 'sb_backpacks', label: 'حقائب ظهر ومشي', keyword: 'حقيبة ظهر عملية للجامعة' },
-      { id: 'sb_sneakers', label: 'أحذية رياضية سنيكرز', keyword: 'حذاء رياضي سنيكرز مريح' },
-      { id: 'sb_heels', label: 'أحذية كعب وصنادل', keyword: 'صندل كعب عالي نسائي' },
-      { id: 'sb_travel', label: 'حقائب سفر وتنظيم', keyword: 'حقيبة سفر مكياج منظم' },
-      { id: 'sb_wallets', label: 'محافظ وحاملات بطاقات', keyword: 'محفظة نقود رجالية نسائية' },
+      { id: 'sh_sneakers', label: 'أحذية رياضية وسنيكرز', keyword: 'حذاء رياضي سنيكرز مريح' },
+      { id: 'sh_heels', label: 'كعب وصنادل نسائية', keyword: 'صندل كعب عالي نسائي' },
+      { id: 'sh_men', label: 'أحذية رجالية كاجوال', keyword: 'حذاء رجالي كاجوال مريح' },
+      { id: 'sh_boots', label: 'أبوات وأحذية شتوية', keyword: 'بوت حذاء شتوي نسائي رجالي' },
+      { id: 'sh_flats', label: 'شباشب وأحذية مسطحة', keyword: 'شبشب صندل مسطح مريح' },
+      { id: 'sh_kids', label: 'أحذية أطفال', keyword: 'حذاء أطفال رياضي مريح' },
+    ],
+    brands: [
+      { id: 'cuccoo', label: 'CUCCOO', keyword: 'CUCCOO حذاء' },
+      { id: 'kaxa', label: 'KAXA', keyword: 'KAXA حذاء' },
+      { id: 'camel', label: 'CAMEL', keyword: 'CAMEL حذاء' },
+      { id: 'aumu', label: 'AUMU', keyword: 'AUMU حذاء' },
+    ],
+  },
+  {
+    id: 'bags',
+    label: 'حقائب',
+    kind: 'channel',
+    keywordsPool: [
+      'حقائب يد نسائية',
+      'حقائب ظهر مدرسية جامعة',
+      'حقيبة سفر منظمة محافظ',
+    ],
+    subcategories: [
+      { id: 'bg_handbags', label: 'حقائب يد نسائية', keyword: 'حقيبة يد كتف نسائية أنيقة' },
+      { id: 'bg_crossbody', label: 'حقائب كروس وكتف', keyword: 'حقيبة كروس بودي كتف صغيرة' },
+      { id: 'bg_backpacks', label: 'حقائب ظهر وجامعة', keyword: 'حقيبة ظهر عملية للجامعة والمدرسة' },
+      { id: 'bg_travel', label: 'حقائب سفر وتنظيم', keyword: 'حقيبة سفر مكياج منظم' },
+      { id: 'bg_wallets', label: 'محافظ وحاملات بطاقات', keyword: 'محفظة نقود رجالية نسائية' },
+      { id: 'bg_laptop', label: 'حقائب لابتوب وعمل', keyword: 'حقيبة لابتوب رجالية عملية' },
+    ],
+    brands: [
+      { id: 'shilan', label: 'SHILAN', keyword: 'SHILAN حقيبة' },
+      { id: 'bagsmart', label: 'BAGSMART', keyword: 'BAGSMART حقيبة' },
+      { id: 'lovevook', label: 'LOVEVOOK', keyword: 'LOVEVOOK حقيبة' },
+      { id: 'mva', label: 'MVA', keyword: 'MVA حقيبة' },
     ],
   },
   {
@@ -238,6 +331,14 @@ export const CORE_SHEIN_CHANNELS: SheinChannelConfig[] = [
       { id: 'wj_glasses', label: 'نظارات شمسية', keyword: 'نظارة شمسية عصرية' },
       { id: 'wj_gifts', label: 'أطقم هدايا وإكسسوارات', keyword: 'طقم مجوهرات هدية علبة' },
     ],
+    brands: [
+      { id: 'naviforce', label: 'NAVIFORCE', keyword: 'NAVIFORCE ساعة' },
+      { id: 'curren', label: 'CURREN', keyword: 'CURREN ساعة' },
+      { id: 'poedagar', label: 'POEDAGAR', keyword: 'POEDAGAR ساعة' },
+      { id: 'lige', label: 'LIGE', keyword: 'LIGE ساعة' },
+      { id: 'skmei', label: 'SKMEI', keyword: 'SKMEI ساعة' },
+      { id: 'olevs', label: 'OLEVS', keyword: 'OLEVS ساعة' },
+    ],
   },
   {
     id: 'sports',
@@ -255,6 +356,10 @@ export const CORE_SHEIN_CHANNELS: SheinChannelConfig[] = [
       { id: 'sp_bottles', label: 'زجاجات مياه وحقائب نادي', keyword: 'مطرة ماء رياضية حقيبة نادي' },
       { id: 'sp_bike', label: 'إكسسوارات دراجات', keyword: 'إكسسوارات دراجة هوائية' },
     ],
+    brands: [
+      { id: 'glowmode', label: 'GLOWMODE', keyword: 'GLOWMODE رياضي' },
+      { id: 'coreblaze', label: 'Coreblaze', keyword: 'Coreblaze رياضي' },
+    ],
   },
   {
     id: 'modest',
@@ -268,6 +373,12 @@ export const CORE_SHEIN_CHANNELS: SheinChannelConfig[] = [
       { id: 'md_hijab', label: 'شيلات وحجابات', keyword: 'شيلة حجاب شيفون قطن' },
       { id: 'md_sets', label: 'بدلات محجبات', keyword: 'طقم محجبات محتشم قطعتين' },
     ],
+    brands: [
+      { id: 'modely', label: 'MODELY', keyword: 'MODELY فستان عباية' },
+      { id: 'najma', label: 'Najma', keyword: 'Najma عباية فستان' },
+      { id: 'mulvari', label: 'Mulvari', keyword: 'Mulvari فستان' },
+      { id: 'dazy', label: 'DAZY', keyword: 'DAZY فستان طويل' },
+    ],
   },
   {
     id: 'plussize',
@@ -280,6 +391,12 @@ export const CORE_SHEIN_CHANNELS: SheinChannelConfig[] = [
       { id: 'ps_tops', label: 'بلايز وتونيكات', keyword: 'بلوزة مقاس كبير فضفاضة' },
       { id: 'ps_pants', label: 'بناطيل وتنانير مريحة', keyword: 'بنطلون مقاس كبير نسائي' },
       { id: 'ps_sleep', label: 'ملابس منزل مريحة', keyword: 'بيجامة مقاس كبير قطن' },
+    ],
+    brands: [
+      { id: 'emery_rose', label: 'EMERY ROSE', keyword: 'EMERY ROSE مقاس كبير' },
+      { id: 'al_najma', label: 'Al Najma', keyword: 'Al Najma مقاس كبير' },
+      { id: 'modely', label: 'MODELY', keyword: 'MODELY مقاس كبير' },
+      { id: 'dazy', label: 'DAZY', keyword: 'DAZY مقاس كبير' },
     ],
   },
   {
@@ -336,6 +453,7 @@ export interface LiveSheinCatalogItem {
   sku: string;
   name: string;
   categoryName: string;
+  subBrand?: string;
   image: string;
   hoverImage: string | null;
   priceUsd: number;
@@ -1008,6 +1126,163 @@ async function resolveRealUaePrices(
   return result;
 }
 
+const KNOWN_CATALOG_BRANDS: string[] = [
+  'MAANGE',
+  'SHEGLAM',
+  'FOCALLURE',
+  'PINKFLASH',
+  'LAMEILA',
+  'O.TWO.O',
+  'SACE LADY',
+  'HANDAIYAN',
+  'FSJF FIX',
+  'IMAGIC',
+  'JUDYDOLL',
+  'BIYA',
+  'KISS BEAUTY',
+  'NOVO',
+  'UCANBE',
+  'DAZY',
+  'ROMWE',
+  'EMERY ROSE',
+  'MOTF',
+  'FRENCHY',
+  'EZwear',
+  'MODELY',
+  'Al Najma',
+  'Najma',
+  'Mulvari',
+  'GlowEve',
+  'Comfortcana',
+  'Honeyspot',
+  'SOLY HUX',
+  'Anewsta',
+  'Manfinity',
+  'Vientiro',
+  'Coreblaze',
+  'GLOWMODE',
+  'CUCCOO',
+  'KAXA',
+  'CAMEL',
+  'AUMU',
+  'SHILAN',
+  'BAGSMART',
+  'LOVEVOOK',
+  'MVA',
+  'REMAX',
+  'BASEUS',
+  'ANKER',
+  'UGREEN',
+  'LENOVO',
+  'XIAOMI',
+  'ATTACK SHARK',
+  'ESSAGER',
+  'TOOCKI',
+  'HOCO',
+  'ORAIMO',
+  'NAVIFORCE',
+  'CURREN',
+  'POEDAGAR',
+  'LIGE',
+  'SKMEI',
+  'OLEVS',
+  'CASIO',
+  'SULVGO',
+  'PETSIN',
+  'KONKA',
+  'SOKANY',
+];
+
+const IGNORED_BRAND_TOKENS = new Set([
+  'FENDER',
+  'SHEIN',
+  'LED',
+  'USB',
+  'DIY',
+  'RGB',
+  'NEW',
+  'HOT',
+  'SET',
+  'PCS',
+  'PRO',
+  'MAX',
+  'MINI',
+  'HD',
+  '4K',
+  'UV',
+  'PU',
+  'Y2K',
+  'A4',
+  'A5',
+  'UK',
+  'US',
+  'EU',
+  'IP',
+  'BT',
+  'TV',
+  'PC',
+  'PS5',
+  'OTHER',
+]);
+
+function extractBrandFromRawProduct(
+  raw: Record<string, unknown>,
+  cleanName: string
+): string | undefined {
+  const candidates = [
+    raw.brand_name,
+    raw.brand,
+    raw.sub_brand,
+    raw.goods_brand,
+    raw.store_name,
+    (raw.brandInfo as Record<string, unknown> | undefined)?.brand_name,
+  ];
+  for (const cand of candidates) {
+    if (typeof cand !== 'string') continue;
+    const cleaned = cand
+      .trim()
+      .replace(/شي\s*[إاأ]ن/gi, '')
+      .replace(/shein/gi, '')
+      .trim();
+    if (
+      cleaned.length >= 2 &&
+      cleaned.length <= 32 &&
+      !/^\d+$/.test(cleaned) &&
+      !IGNORED_BRAND_TOKENS.has(cleaned.toUpperCase())
+    ) {
+      return cleaned;
+    }
+  }
+
+  const upperName = cleanName.toUpperCase();
+  for (const brand of KNOWN_CATALOG_BRANDS) {
+    const bUp = brand.toUpperCase();
+    const idx = upperName.indexOf(bUp);
+    if (idx !== -1) {
+      const before = idx === 0 ? ' ' : upperName[idx - 1];
+      const after = idx + bUp.length >= upperName.length ? ' ' : upperName[idx + bUp.length];
+      if (!/[A-Z0-9]/.test(before) && !/[A-Z0-9]/.test(after)) {
+        return brand;
+      }
+    }
+  }
+
+  const leadingMatch = cleanName.match(/^([A-Z][A-Za-z0-9.&'-]{2,18}(?:\s+[A-Z][A-Za-z0-9.&'-]{1,12})?)\s+[\u0600-\u06FF]/);
+  if (leadingMatch && leadingMatch[1]) {
+    const token = leadingMatch[1].trim();
+    const firstWord = token.split(/\s+/)[0].toUpperCase();
+    if (
+      token.length >= 3 &&
+      token.length <= 24 &&
+      !IGNORED_BRAND_TOKENS.has(token.toUpperCase()) &&
+      !IGNORED_BRAND_TOKENS.has(firstWord)
+    ) {
+      return token;
+    }
+  }
+  return undefined;
+}
+
 async function normalizeRawCatalogItemsWithRealPrices(
   rawList: Record<string, unknown>[],
   channelHint?: string
@@ -1019,6 +1294,7 @@ async function normalizeRawCatalogItemsWithRealPrices(
     mallCode: string;
     name: string;
     categoryName: string;
+    subBrand?: string;
     image: string;
     hoverImage: string | null;
     rating: number;
@@ -1091,6 +1367,7 @@ async function normalizeRawCatalogItemsWithRealPrices(
               .replace(/شي\s*[إاأ]ن/gi, 'فندر')
               .replace(/shein/gi, 'FENDER')
           : 'فندر',
+      subBrand: extractBrandFromRawProduct(raw, name),
       image,
       hoverImage,
       rating: Number.isFinite(ratingNum) && ratingNum > 0 ? Math.min(5, ratingNum) : 0,
@@ -1134,6 +1411,7 @@ async function normalizeRawCatalogItemsWithRealPrices(
       sku: p.sku,
       name: p.name,
       categoryName: p.categoryName,
+      subBrand: p.subBrand,
       image: p.image,
       hoverImage: p.hoverImage,
       priceUsd,
@@ -1377,6 +1655,7 @@ async function fetchKeywordCategoryPage(
 export async function fetchSheinCatalogPage(params: {
   channel: string;
   sub?: string;
+  brand?: string;
   page: number;
 }): Promise<{
   items: LiveSheinCatalogItem[];
@@ -1386,9 +1665,11 @@ export async function fetchSheinCatalogPage(params: {
   channel: string;
 }> {
   const safePage = Math.max(1, Math.min(500, Math.floor(params.page || 1)));
-  const channelKey = params.channel || 'all';
+  const rawChannel = params.channel || 'all';
+  const channelKey = rawChannel === 'shoes_bags' ? 'shoes' : rawChannel;
   const subKey = (params.sub || '').trim();
-  const cacheKey = `${channelKey}::${subKey}::${safePage}`;
+  const brandKey = (params.brand || '').trim();
+  const cacheKey = `${channelKey}::${subKey}::${brandKey.toLowerCase()}::${safePage}`;
 
   const cached = pageCache.get(cacheKey);
   if (cached && Date.now() < cached.expiresAt) {
@@ -1420,8 +1701,34 @@ export async function fetchSheinCatalogPage(params: {
     const subConfig = subKey
       ? (channelConfig.subcategories || []).find((s) => s.id === subKey)
       : undefined;
+    const brandConfig = brandKey
+      ? (channelConfig.brands || []).find(
+          (b) =>
+            b.id.toLowerCase() === brandKey.toLowerCase() ||
+            b.label.toLowerCase() === brandKey.toLowerCase()
+        )
+      : undefined;
 
-    if (subConfig && subConfig.keyword) {
+    if (brandKey) {
+      const brandSearchKeyword = brandConfig?.keyword
+        ? subConfig?.keyword
+          ? `${brandConfig.label} ${subConfig.keyword}`
+          : brandConfig.keyword
+        : subConfig?.keyword
+          ? `${brandKey} ${subConfig.keyword}`
+          : `${brandKey} ${channelConfig.id === 'all' ? '' : channelConfig.label}`.trim();
+      result = await fetchKeywordCategoryPage(
+        channelConfig,
+        safePage,
+        true,
+        brandSearchKeyword
+      );
+      for (const it of result.items) {
+        if (!it.subBrand) {
+          it.subBrand = brandConfig?.label || brandKey;
+        }
+      }
+    } else if (subConfig && subConfig.keyword) {
       result = await fetchKeywordCategoryPage(
         channelConfig,
         safePage,
@@ -1486,6 +1793,9 @@ export async function fetchSheinCatalogPage(params: {
   }
 
   result.items = applySyncedStockToItems(result.items);
+  if (CLOTHING_CHANNEL_IDS.has(channelKey) || subKey === 'sp_wear') {
+    result.items = [...result.items].sort((a, b) => a.priceUsd - b.priceUsd);
+  }
   registerTrackedGoodsIds(result.items.map((x) => x.goodsId));
 
   if (result.items.length > 0) {

@@ -353,7 +353,7 @@ service cloud.firestore {
         && (!('zainCashNumber' in data) || (data.zainCashNumber is string && data.zainCashNumber.size() <= 40))
         && (!('masterCardNumber' in data) || (data.masterCardNumber is string && data.masterCardNumber.size() <= 60))
         && (!('superQiNumber' in data) || (data.superQiNumber is string && data.superQiNumber.size() <= 60))
-        && data.depositPercent is int && data.depositPercent == 25
+        && data.depositPercent is int && data.depositPercent == 10
         && data.asiacellMaxIqd is int && data.asiacellMaxIqd == 10000
         && data.updatedAt is timestamp;
     }
@@ -546,6 +546,7 @@ service cloud.firestore {
           && isVerifiedUser()
           && incoming().ownerId == request.auth.uid
           && isValidOrder(incoming(), orderId)
+          && incoming().totalCount >= 5
           && incoming().status == 'pending'
           && !('depositConfirmedAt' in incoming())
           && !('adminNotes' in incoming())

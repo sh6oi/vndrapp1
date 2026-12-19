@@ -859,6 +859,104 @@
         border-color: var(--ink);
       }
 
+      .brands-strip {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        overflow-x: auto;
+        padding: 7px 0 3px;
+        border-top: 1px dashed #ecece4;
+        scrollbar-width: none;
+      }
+
+      .brands-strip::-webkit-scrollbar {
+        display: none;
+      }
+
+      .brands-label {
+        font-size: 11.5px;
+        font-weight: 700;
+        color: #5e5e58;
+        white-space: nowrap;
+        flex-shrink: 0;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+      }
+
+      .brand-filter-btn {
+        height: 30px;
+        padding: 0 11px;
+        border-radius: 8px;
+        border: 1px solid #d9d9cf;
+        background: #fafaf7;
+        color: #1c1c19;
+        font-size: 11.5px;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+        white-space: nowrap;
+        flex-shrink: 0;
+        cursor: pointer;
+        transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+      }
+
+      .brand-filter-btn:hover {
+        border-color: #0d0d0d;
+        background: #ffffff;
+      }
+
+      .brand-filter-btn.active {
+        background: #0d0d0d;
+        color: #facc15;
+        border-color: #0d0d0d;
+      }
+
+      .product-brand-badge {
+        display: inline-block;
+        font-family: 'Plus Jakarta Sans', sans-serif;
+        font-size: 10px;
+        font-weight: 800;
+        letter-spacing: 0.04em;
+        color: #0d0d0d;
+        background: #f3f3ec;
+        border: 1px solid #e2e2d8;
+        border-radius: 5px;
+        padding: 1px 6px;
+        white-space: nowrap;
+        max-width: 110px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        flex-shrink: 0;
+      }
+
+      .min-order-banner {
+        border-radius: 12px;
+        padding: 12px 14px;
+        background: #fffbeb;
+        border: 1.5px solid #f59e0b;
+        color: #78350f;
+        font-size: 12px;
+        line-height: 1.6;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .min-order-progress-track {
+        width: 100%;
+        height: 6px;
+        border-radius: 999px;
+        background: #fde68a;
+        overflow: hidden;
+      }
+
+      .min-order-progress-fill {
+        height: 100%;
+        border-radius: 999px;
+        background: #d97706;
+        transition: width 0.25s ease;
+      }
+
       .wallet-balance-card {
         background: #0d0d0d;
         color: #ffffff;
@@ -4559,6 +4657,8 @@
 
           <div id="subcategories-strip" class="subcategories-strip hidden"></div>
 
+          <div id="brands-strip" class="brands-strip hidden"></div>
+
           <div id="trends-strip" class="trends-strip hidden"></div>
         </div>
       </section>
@@ -4916,6 +5016,16 @@
         var DEFAULT_ZAIN_CASH_NUMBER = '07821426607';
         var DEFAULT_SUPER_QI_NUMBER = '7533677139';
         var R2_DEFAULT_WORKER_URL = 'https://asiaex-image-api.goosiq10.workers.dev';
+        var MIN_ORDER_ITEMS = 5;
+        var CLOTHING_DISCOUNT_PERCENT = 25;
+        var CLOTHING_DISCOUNT_MULTIPLIER = 0.75;
+        var CLOTHING_CHANNELS = {
+          women: true,
+          men: true,
+          kids: true,
+          modest: true,
+          plussize: true,
+        };
 
         var DEPARTMENT_SUBCATEGORIES = {
           electronics: [
@@ -4996,13 +5106,21 @@
             { id: 'b_nails', label: 'عناية بالأظافر ومناكير', keyword: 'أظافر مناكير' },
             { id: 'b_organizers', label: 'منظمات ومرايا مكياج', keyword: 'منظم مرآة مكياج' },
           ],
-          shoes_bags: [
-            { id: 'sb_handbags', label: 'حقائب يد نسائية', keyword: 'حقيبة يد' },
-            { id: 'sb_backpacks', label: 'حقائب ظهر ومشي', keyword: 'حقيبة ظهر' },
-            { id: 'sb_sneakers', label: 'أحذية رياضية سنيكرز', keyword: 'حذاء رياضي سنيكرز' },
-            { id: 'sb_heels', label: 'أحذية كعب وصنادل', keyword: 'صندل كعب' },
-            { id: 'sb_travel', label: 'حقائب سفر وتنظيم', keyword: 'حقيبة سفر' },
-            { id: 'sb_wallets', label: 'محافظ وحاملات بطاقات', keyword: 'محفظة' },
+          shoes: [
+            { id: 'sh_sneakers', label: 'أحذية رياضية وسنيكرز', keyword: 'حذاء رياضي سنيكرز' },
+            { id: 'sh_heels', label: 'كعب وصنادل نسائية', keyword: 'صندل كعب نسائي' },
+            { id: 'sh_men', label: 'أحذية رجالية كاجوال', keyword: 'حذاء رجالي كاجوال' },
+            { id: 'sh_boots', label: 'أبوات وأحذية شتوية', keyword: 'بوت حذاء شتوي' },
+            { id: 'sh_flats', label: 'شباشب وأحذية مسطحة', keyword: 'شبشب صندل مسطح' },
+            { id: 'sh_kids', label: 'أحذية أطفال', keyword: 'حذاء أطفال' },
+          ],
+          bags: [
+            { id: 'bg_handbags', label: 'حقائب يد نسائية', keyword: 'حقيبة يد نسائية' },
+            { id: 'bg_crossbody', label: 'حقائب كروس وكتف', keyword: 'حقيبة كتف كروس' },
+            { id: 'bg_backpacks', label: 'حقائب ظهر وجامعة', keyword: 'حقيبة ظهر مدرسة جامعة' },
+            { id: 'bg_travel', label: 'حقائب سفر وتنظيم', keyword: 'حقيبة سفر منظم' },
+            { id: 'bg_wallets', label: 'محافظ وحاملات بطاقات', keyword: 'محفظة نقود بطاقات' },
+            { id: 'bg_laptop', label: 'حقائب لابتوب وعمل', keyword: 'حقيبة لابتوب كمبيوتر' },
           ],
           watches_jewelry: [
             { id: 'wj_men', label: 'ساعات رجالية كلاسيك', keyword: 'ساعة رجالية' },
@@ -5051,6 +5169,92 @@
             { id: 'pt_beds', label: 'أسرّة وحقائب حمل', keyword: 'سرير حيوانات' },
             { id: 'pt_feed', label: 'أطباق طعام ومشربيات', keyword: 'وعاء أكل' },
             { id: 'pt_care', label: 'فرش تمشيط ونظافة', keyword: 'فرشاة تنظيف' },
+          ],
+        };
+
+        var DEPARTMENT_BRANDS = {
+          beauty: [
+            { id: 'maange', label: 'MAANGE', keyword: 'MAANGE مكياج' },
+            { id: 'sheglam', label: 'SHEGLAM', keyword: 'SHEGLAM' },
+            { id: 'focallure', label: 'FOCALLURE', keyword: 'FOCALLURE مكياج' },
+            { id: 'pinkflash', label: 'PINKFLASH', keyword: 'PINKFLASH مكياج' },
+            { id: 'lameila', label: 'LAMEILA', keyword: 'LAMEILA مكياج' },
+            { id: 'otwoo', label: 'O.TWO.O', keyword: 'O.TWO.O مكياج' },
+            { id: 'sace_lady', label: 'SACE LADY', keyword: 'SACE LADY مكياج' },
+            { id: 'handaiyan', label: 'HANDAIYAN', keyword: 'HANDAIYAN مكياج' },
+            { id: 'fsjf_fix', label: 'FSJF FIX', keyword: 'FSJF FIX فرش مكياج' },
+          ],
+          women: [
+            { id: 'dazy', label: 'DAZY', keyword: 'DAZY ملابس نسائية' },
+            { id: 'emery_rose', label: 'EMERY ROSE', keyword: 'EMERY ROSE نسائي' },
+            { id: 'motf', label: 'MOTF', keyword: 'MOTF نسائي' },
+            { id: 'frenchy', label: 'FRENCHY', keyword: 'FRENCHY نسائي' },
+            { id: 'romwe', label: 'ROMWE', keyword: 'ROMWE نسائي' },
+            { id: 'ezwear', label: 'EZwear', keyword: 'EZwear نسائي' },
+            { id: 'honeyspot', label: 'Honeyspot', keyword: 'Honeyspot نسائي' },
+          ],
+          men: [
+            { id: 'manfinity', label: 'Manfinity', keyword: 'Manfinity رجالي' },
+            { id: 'romwe', label: 'ROMWE', keyword: 'ROMWE رجالي' },
+            { id: 'dazy', label: 'DAZY', keyword: 'DAZY رجالي' },
+            { id: 'vientiro', label: 'Vientiro', keyword: 'Vientiro رجالي' },
+            { id: 'coreblaze', label: 'Coreblaze', keyword: 'Coreblaze رجالي' },
+          ],
+          kids: [
+            { id: 'sweetheart', label: 'Sweetheart', keyword: 'Sweetheart أطفال' },
+            { id: 'young_boy', label: 'Young Boy', keyword: 'Young Boy أطفال' },
+            { id: 'kids_cool', label: 'Kids Cool', keyword: 'Kids Cool أطفال' },
+          ],
+          shoes: [
+            { id: 'cuccoo', label: 'CUCCOO', keyword: 'CUCCOO حذاء' },
+            { id: 'kaxa', label: 'KAXA', keyword: 'KAXA حذاء' },
+            { id: 'camel', label: 'CAMEL', keyword: 'CAMEL حذاء' },
+            { id: 'aumu', label: 'AUMU', keyword: 'AUMU حذاء' },
+          ],
+          bags: [
+            { id: 'shilan', label: 'SHILAN', keyword: 'SHILAN حقيبة' },
+            { id: 'bagsmart', label: 'BAGSMART', keyword: 'BAGSMART حقيبة' },
+            { id: 'lovevook', label: 'LOVEVOOK', keyword: 'LOVEVOOK حقيبة' },
+            { id: 'mva', label: 'MVA', keyword: 'MVA حقيبة' },
+          ],
+          electronics: [
+            { id: 'remax', label: 'REMAX', keyword: 'REMAX' },
+            { id: 'baseus', label: 'BASEUS', keyword: 'BASEUS' },
+            { id: 'anker', label: 'ANKER', keyword: 'ANKER' },
+            { id: 'ugreen', label: 'UGREEN', keyword: 'UGREEN' },
+            { id: 'lenovo', label: 'LENOVO', keyword: 'LENOVO سماعة' },
+            { id: 'attack_shark', label: 'ATTACK SHARK', keyword: 'ATTACK SHARK' },
+            { id: 'essager', label: 'ESSAGER', keyword: 'ESSAGER' },
+            { id: 'hoco', label: 'HOCO', keyword: 'HOCO' },
+          ],
+          watches_jewelry: [
+            { id: 'naviforce', label: 'NAVIFORCE', keyword: 'NAVIFORCE ساعة' },
+            { id: 'curren', label: 'CURREN', keyword: 'CURREN ساعة' },
+            { id: 'poedagar', label: 'POEDAGAR', keyword: 'POEDAGAR ساعة' },
+            { id: 'lige', label: 'LIGE', keyword: 'LIGE ساعة' },
+            { id: 'skmei', label: 'SKMEI', keyword: 'SKMEI ساعة' },
+            { id: 'olevs', label: 'OLEVS', keyword: 'OLEVS ساعة' },
+          ],
+          sports: [
+            { id: 'glowmode', label: 'GLOWMODE', keyword: 'GLOWMODE رياضي' },
+            { id: 'coreblaze', label: 'Coreblaze', keyword: 'Coreblaze رياضي' },
+          ],
+          modest: [
+            { id: 'modely', label: 'MODELY', keyword: 'MODELY فستان عباية' },
+            { id: 'najma', label: 'Najma', keyword: 'Najma عباية فستان' },
+            { id: 'mulvari', label: 'Mulvari', keyword: 'Mulvari فستان' },
+            { id: 'dazy', label: 'DAZY', keyword: 'DAZY فستان طويل' },
+          ],
+          plussize: [
+            { id: 'emery_rose', label: 'EMERY ROSE', keyword: 'EMERY ROSE مقاس كبير' },
+            { id: 'al_najma', label: 'Al Najma', keyword: 'Al Najma مقاس كبير' },
+            { id: 'modely', label: 'MODELY', keyword: 'MODELY مقاس كبير' },
+            { id: 'dazy', label: 'DAZY', keyword: 'DAZY مقاس كبير' },
+          ],
+          appliances: [
+            { id: 'sulvgo', label: 'SULVGO', keyword: 'SULVGO' },
+            { id: 'konka', label: 'KONKA', keyword: 'KONKA' },
+            { id: 'sokany', label: 'SOKANY', keyword: 'SOKANY' },
           ],
         };
 
@@ -5115,9 +5319,144 @@
         });
 
         deepFreeze(DEPARTMENT_SUBCATEGORIES);
+        deepFreeze(DEPARTMENT_BRANDS);
         deepFreeze(IRAQI_GOVERNORATES);
         deepFreeze(PAYMENT_METHODS);
         deepFreeze(FALLBACK_FIREBASE_CONFIG);
+
+        var KNOWN_FRONTEND_BRANDS = [
+          'MAANGE', 'SHEGLAM', 'FOCALLURE', 'PINKFLASH', 'LAMEILA', 'O.TWO.O',
+          'SACE LADY', 'HANDAIYAN', 'FSJF FIX', 'IMAGIC', 'JUDYDOLL', 'BIYA',
+          'KISS BEAUTY', 'NOVO', 'UCANBE', 'DAZY', 'ROMWE', 'EMERY ROSE', 'MOTF',
+          'FRENCHY', 'EZwear', 'MODELY', 'Al Najma', 'Najma', 'Mulvari', 'GlowEve',
+          'Comfortcana', 'Honeyspot', 'SOLY HUX', 'Anewsta', 'Manfinity', 'Vientiro',
+          'Coreblaze', 'GLOWMODE', 'CUCCOO', 'KAXA', 'CAMEL', 'AUMU', 'SHILAN',
+          'BAGSMART', 'LOVEVOOK', 'MVA', 'REMAX', 'BASEUS', 'ANKER', 'UGREEN',
+          'LENOVO', 'XIAOMI', 'ATTACK SHARK', 'ESSAGER', 'TOOCKI', 'HOCO', 'ORAIMO',
+          'NAVIFORCE', 'CURREN', 'POEDAGAR', 'LIGE', 'SKMEI', 'OLEVS', 'CASIO',
+          'SULVGO', 'PETSIN', 'KONKA', 'SOKANY',
+        ];
+        var IGNORED_BRAND_MAP = {
+          FENDER: true, SHEIN: true, LED: true, USB: true, DIY: true, RGB: true,
+          NEW: true, HOT: true, SET: true, PCS: true, PRO: true, MAX: true,
+          MINI: true, HD: true, '4K': true, UV: true, PU: true, Y2K: true,
+          A4: true, A5: true, UK: true, US: true, EU: true, IP: true, BT: true,
+          TV: true, PC: true, PS5: true, OTHER: true,
+        };
+
+        function extractProductBrand(it) {
+          if (!it || typeof it !== 'object') return '';
+          var rawCand = String(it.subBrand || it.brand || '').trim();
+          if (
+            rawCand.length >= 2 &&
+            rawCand.length <= 32 &&
+            !/^\d+$/.test(rawCand) &&
+            !IGNORED_BRAND_MAP[rawCand.toUpperCase()]
+          ) {
+            return brandClean(rawCand);
+          }
+          var cleanName = brandClean(it.name || '');
+          var upperName = cleanName.toUpperCase();
+          for (var i = 0; i < KNOWN_FRONTEND_BRANDS.length; i++) {
+            var b = KNOWN_FRONTEND_BRANDS[i];
+            var bUp = b.toUpperCase();
+            var idx = upperName.indexOf(bUp);
+            if (idx !== -1) {
+              var before = idx === 0 ? ' ' : upperName.charAt(idx - 1);
+              var after = idx + bUp.length >= upperName.length ? ' ' : upperName.charAt(idx + bUp.length);
+              if (!/[A-Z0-9]/.test(before) && !/[A-Z0-9]/.test(after)) {
+                return b;
+              }
+            }
+          }
+          var lead = cleanName.match(/^([A-Z][A-Za-z0-9.&'-]{2,18}(?:\s+[A-Z][A-Za-z0-9.&'-]{1,12})?)\s+[\u0600-\u06FF]/);
+          if (lead && lead[1]) {
+            var tok = lead[1].trim();
+            var firstW = tok.split(/\s+/)[0].toUpperCase();
+            if (
+              tok.length >= 3 &&
+              tok.length <= 24 &&
+              !IGNORED_BRAND_MAP[tok.toUpperCase()] &&
+              !IGNORED_BRAND_MAP[firstW]
+            ) {
+              return tok;
+            }
+          }
+          return '';
+        }
+
+        var NON_CLOTHING_RE =
+          /(حذاء|أحذية|احذية|صندل|صنادل|سنيكرز|كعب|بوت|شبشب|شباشب|جزمة|حقيبة|حقائب|شنطة|محفظة|محافظ|ساعة|ساعات|خاتم|خواتم|قلادة|عقد|سوار|أساور|نظارة|نظارات|مكياج|فرشاة|فرش|فراشة|أحمر\s*شفاه|روج|ملمع\s*شفاه|ظلال|ماسكارا|سيروم|كريم|عطر|مناكير|أظافر|إسفنج|مرآة|سماعة|سماعات|شاحن|كابل|كفر|ماوس|كيبورد|كاميرا|ميكروفون|سبيكر|مكبر\s*صوت|باور\s*بانك|لعبة|ألعاب|دمية|دمى|بازل|مكعبات|مطبخ|رف\s*تخزين|صينية|كوب|مصباح|موزع\s*زيت|خلاط|مكنسة|مروحة|مكواة|ماكينة\s*خياطة|سيارة|مسند\s*ذراع|مفكات|دفتر|قلم|أقلام|ملفات|مجلد|قطط|قطة|كلاب|حيوانات\s*أليفة|زجاجة|مطرة|حبل\s*قفز|خيمة|دراجة|shoe|sneaker|sandal|heel|boot|slipper|bag|backpack|wallet|purse|watch|jewelry|ring|necklace|makeup|lipstick|lip\s*gloss|brush|serum|perfume|earbud|charger|cable|phone\s*case|toy|doll|blender|vacuum|sewing\s*machine)/i;
+        var CLOTHING_KEYWORDS_RE =
+          /(فستان|فساتين|بلوزة|بلوزات|بلايز|قميص|قمصان|بنطلون|بنطال|بناطيل|جينز|جاكيت|جاكيتات|سترة|سترات|معطف|معاطف|تيشيرت|تي\s*شيرت|هودي|هوديات|سويت\s*شيرت|طقم\s*(ملابس|نسائي|رجالي|رياضي|أطفال|ولادي|بناتي|مايلارد|قطعتين|خارجية|محجبات|رضيع)|أطقم\s*(قطعتين|منسقة|ملابس|نسائية|رجالية)|تنورة|تنانير|بيجامة|بيجامات|عباية|عبايات|قفطان|شورت|شورتات|ملابس|بدلة|بدلات|كارديجان|كنزة|بلوفر|توب|تونيك|حجاب|شيلة|بليزر|كارجو|بولو|فانيلا|ليقنز|تريننغ|معاطف|ملابس\s*نوم|ملابس\s*داخلية|dress|shirt|blouse|pants|trouser|jeans|jacket|coat|hoodie|sweater|abaya|pajama|skirt|tracksuit|clothing|apparel|t-shirt|cardigan|blazer|jumpsuit|romper|legging|activewear|sportswear|outwear|sweatshirt|pullover)/i;
+
+        function isClothingChannel(channelId) {
+          return Boolean(channelId && CLOTHING_CHANNELS[channelId]);
+        }
+
+        function isClothingItem(it, channelHint) {
+          if (!it || typeof it !== 'object') return false;
+          var auth = lookupAuthoritativePrice(it);
+          var text =
+            String(it.categoryName || (auth && auth.categoryName) || '') +
+            ' ' +
+            String(it.name || '');
+          if (NON_CLOTHING_RE.test(text)) return false;
+          if (it.isClothing === true || (auth && auth.isClothing === true)) return true;
+          if (CLOTHING_KEYWORDS_RE.test(text)) return true;
+          var hint = channelHint || it.channelHint || (auth && auth.channelHint) || '';
+          if (hint && isClothingChannel(hint)) return true;
+          var chs = Array.isArray(it.channels)
+            ? it.channels
+            : auth && Array.isArray(auth.channels)
+              ? auth.channels
+              : [];
+          for (var i = 0; i < chs.length; i++) {
+            if (isClothingChannel(chs[i])) return true;
+          }
+          return false;
+        }
+
+        // Migrate embedded catalog departments & items to separate 'shoes' and 'bags' + pre-extract brands
+        (function migrateEmbeddedCatalog() {
+          if (!EMBEDDED_CATALOG) return;
+          if (Array.isArray(EMBEDDED_CATALOG.departments)) {
+            var nextDepts = [];
+            EMBEDDED_CATALOG.departments.forEach(function (d) {
+              if (!d) return;
+              if (d.id === 'shoes_bags') {
+                nextDepts.push({ id: 'shoes', label: 'أحذية', kind: 'channel' });
+                nextDepts.push({ id: 'bags', label: 'حقائب', kind: 'channel' });
+              } else {
+                nextDepts.push(d);
+              }
+            });
+            EMBEDDED_CATALOG.departments = nextDepts;
+          }
+          var SHOE_RE = /(حذاء|أحذية|احذية|صندل|صنادل|سنيكرز|كعب|بوت|شبشب|شباشب|جزمة|shoe|sneaker|boot|heel|sandal|slipper|loafer)/i;
+          var BAG_RE = /(حقيبة|حقائب|شنطة|محفظة|محافظ|ظهر|سفر|bag|backpack|tote|wallet|purse|clutch|crossbody)/i;
+          if (Array.isArray(EMBEDDED_CATALOG.items)) {
+            EMBEDDED_CATALOG.items.forEach(function (it) {
+              if (!it) return;
+              var txt = String(it.categoryName || '') + ' ' + String(it.name || '');
+              var chs = Array.isArray(it.channels) ? it.channels.slice() : ['all'];
+              var hadCombined = chs.indexOf('shoes_bags') !== -1;
+              if (hadCombined) {
+                chs = chs.filter(function (c) { return c !== 'shoes_bags'; });
+              }
+              if (SHOE_RE.test(txt)) {
+                if (chs.indexOf('shoes') === -1) chs.push('shoes');
+              } else if (hadCombined || BAG_RE.test(txt)) {
+                if (chs.indexOf('bags') === -1) chs.push('bags');
+              }
+              it.channels = chs;
+              if (!it.subBrand) {
+                var detectedB = extractProductBrand(it);
+                if (detectedB) it.subBrand = detectedB;
+              }
+            });
+          }
+        })();
 
         var AUTHORITATIVE_PRICE_MAP = Object.create(null);
 
@@ -5133,6 +5472,10 @@
               it.originalPriceUsd != null && Number(it.originalPriceUsd) > 0
                 ? Number(it.originalPriceUsd)
                 : null;
+            var detectedBrand = extractProductBrand(it);
+            if (detectedBrand && !it.subBrand) {
+              it.subBrand = detectedBrand;
+            }
             var rec = {
               goodsId: gid,
               sku: sku,
@@ -5146,9 +5489,14 @@
                 it.originalPriceIqdDirect != null && Number(it.originalPriceIqdDirect) > 0
                   ? Math.round(Number(it.originalPriceIqdDirect))
                   : null,
+              categoryName: it.categoryName || '',
+              channelHint: it.channelHint || '',
+              channels: Array.isArray(it.channels) ? it.channels.slice() : [],
+              subBrand: detectedBrand || it.subBrand || '',
               isCustom: Boolean(it.isCustom),
               inStock: it.inStock !== false,
             };
+            rec.isClothing = isClothingItem(it, rec.channelHint);
             if (gid) AUTHORITATIVE_PRICE_MAP['gid:' + gid] = rec;
             if (sku) AUTHORITATIVE_PRICE_MAP['sku:' + sku] = rec;
           }
@@ -5182,6 +5530,12 @@
           if (auth) {
             copy.priceUsd = Math.max(0.1, Number(auth.priceUsd) || Number(copy.priceUsd) || 0.1);
             copy.originalPriceUsd = auth.originalPriceUsd;
+            if (auth.categoryName && !copy.categoryName) {
+              copy.categoryName = String(auth.categoryName).slice(0, 80);
+            }
+            if (auth.isClothing != null && copy.isClothing == null) {
+              copy.isClothing = Boolean(auth.isClothing);
+            }
             if (auth.priceIqdDirect != null && auth.priceIqdDirect > 0) {
               copy.priceIqdDirect = auth.priceIqdDirect;
             } else {
@@ -5289,7 +5643,7 @@
           return iqdFmt.format(Math.round(Number(iqdAmount) || 0)) + ' د.ع';
         }
 
-        function itemUnitIqd(it) {
+        function rawItemUnitIqd(it) {
           if (!it) return 0;
           if (it.priceIqdDirect != null && Number(it.priceIqdDirect) > 0) {
             return applyPriceIncreaseIqd(it.priceIqdDirect);
@@ -5300,7 +5654,7 @@
           return toIqd(it.priceUsd || 0);
         }
 
-        function itemOrigUnitIqd(it) {
+        function rawItemOrigUnitIqd(it) {
           if (!it) return null;
           if (it.originalPriceIqdDirect != null && Number(it.originalPriceIqdDirect) > 0) {
             return applyPriceIncreaseIqd(it.originalPriceIqdDirect);
@@ -5312,6 +5666,37 @@
             return toIqd(it.originalPriceUsd);
           }
           return null;
+        }
+
+        function itemUnitIqd(it) {
+          if (!it) return 0;
+          var base = rawItemUnitIqd(it);
+          if (base > 0 && isClothingItem(it)) {
+            return Math.max(250, Math.round(base * CLOTHING_DISCOUNT_MULTIPLIER));
+          }
+          return base;
+        }
+
+        function itemOrigUnitIqd(it) {
+          if (!it) return null;
+          var baseOrig = rawItemOrigUnitIqd(it);
+          if (isClothingItem(it)) {
+            var baseSale = rawItemUnitIqd(it);
+            var effectiveOrig = Math.max(baseOrig || 0, baseSale || 0);
+            return effectiveOrig > 0 ? effectiveOrig : null;
+          }
+          return baseOrig;
+        }
+
+        function getEffectiveDiscountPercent(it) {
+          if (!it) return 0;
+          var sale = itemUnitIqd(it);
+          var orig = itemOrigUnitIqd(it);
+          if (orig && orig > sale && sale > 0) {
+            return Math.max(1, Math.round(((orig - sale) / orig) * 100));
+          }
+          if (isClothingItem(it)) return CLOTHING_DISCOUNT_PERCENT;
+          return Number(it.discountPercent) || 0;
         }
 
         function computeDepositIqd(finalIqd) {
@@ -5940,13 +6325,11 @@
           for (var i = 0; i < items.length; i++) {
             var it = items[i];
             var q = Math.max(1, Number(it.quantity) || 1);
-            var p = (Number(it.priceUsd) || 0) * PRICE_INCREASE_MULTIPLIER;
-            var o =
-              (it.originalPriceUsd != null ? Number(it.originalPriceUsd) : Number(it.priceUsd) || 0) *
-              PRICE_INCREASE_MULTIPLIER;
             var unitSaleIqd = itemUnitIqd(it);
             var unitOrigIqd = itemOrigUnitIqd(it);
             if (!unitOrigIqd || unitOrigIqd < unitSaleIqd) unitOrigIqd = unitSaleIqd;
+            var p = unitSaleIqd / IQD_EXCHANGE_RATE;
+            var o = unitOrigIqd / IQD_EXCHANGE_RATE;
 
             totalCount += q;
             origUsdSum += o * q;
@@ -6074,7 +6457,7 @@
 
           lines.push(
             'السعر النهائي: ' + formatIqd(summary.finalIqd),
-            'مبلغ العربون المطلوب (25%): ' + formatIqd(summary.depositIqd),
+            'مبلغ العربون المطلوب (10%): ' + formatIqd(summary.depositIqd),
             'المتبقي عند التوصيل: ' + formatIqd(summary.remainingIqd)
           );
           if (paymentMethod) {
@@ -6119,11 +6502,13 @@
           departments: (EMBEDDED_CATALOG.departments || []).map(function (d) {
             return Object.assign({}, d, {
               subcategories: d.subcategories || DEPARTMENT_SUBCATEGORIES[d.id] || [],
+              brands: d.brands || DEPARTMENT_BRANDS[d.id] || [],
             });
           }),
           trends: EMBEDDED_CATALOG.trends || [],
           activeChannel: 'all',
           activeSubcategory: '',
+          activeBrand: '',
           heroSlideIdx: 0,
           products: [],
           customProducts: [],
@@ -6278,6 +6663,7 @@
           hubAdminIcon: document.getElementById('hub-admin-icon'),
           departmentsStrip: document.getElementById('departments-strip'),
           subcategoriesStrip: document.getElementById('subcategories-strip'),
+          brandsStrip: document.getElementById('brands-strip'),
           trendsStrip: document.getElementById('trends-strip'),
           heroShowcase: document.getElementById('hero-showcase-wrap'),
           catalogHeading: document.getElementById('catalog-heading'),
@@ -6473,6 +6859,12 @@
             image: String(it.image || '').slice(0, 500),
             source: 'store',
           };
+          if (it.categoryName) {
+            obj.categoryName = String(it.categoryName).slice(0, 80);
+          }
+          if (isClothingItem(it)) {
+            obj.isClothing = true;
+          }
           if (it.priceIqdDirect != null && Number(it.priceIqdDirect) > 0) {
             obj.priceIqdDirect = Math.round(Number(it.priceIqdDirect));
           }
@@ -7659,6 +8051,22 @@
             walletBalanceIqd: walletBal,
             isReferralPromo: Boolean(state.appliedPromo && state.appliedPromo.isReferral),
           });
+
+          if (summary.totalCount < MIN_ORDER_ITEMS) {
+            state.placingOrder = false;
+            var missingCount = MIN_ORDER_ITEMS - summary.totalCount;
+            state.orderActionError =
+              'أقل كمية مسموحة للطلب هي ' +
+              MIN_ORDER_ITEMS +
+              ' منتجات. لديك حالياً ' +
+              summary.totalCount +
+              '، يرجى إضافة ' +
+              missingCount +
+              (missingCount === 1 ? ' منتج آخر' : ' منتجات أخرى') +
+              ' إلى السلة للمتابعة.';
+            renderCartDrawer();
+            return;
+          }
 
           // If firstOrderUsed was already reserved for an unconsumed orderId, combining it with a NEW wallet deduction
           // would require a different orderId, so recompute without first-order discount if wallet reservation doesn't match.
@@ -9283,7 +9691,9 @@
                   '</div>' +
                   '<div class="cust-payment-highlight tabular-nums">' +
                   '<div class="cust-pay-box">' +
-                  '<span style="font-size:10.5px;color:#6f6f67;">العربون المدفوع (25%)</span>' +
+                  '<span style="font-size:10.5px;color:#6f6f67;">العربون المدفوع (' +
+                  (Number(ord.depositPercent) || 10) +
+                  '%)</span>' +
                   '<strong style="font-size:13px;color:#0d0d0d;">' +
                   escapeHtml(formatIqd(depositPaidIqd)) +
                   '</strong>' +
@@ -9352,7 +9762,31 @@
           return null;
         }
 
-        function getStaticFilteredItems(channelId, queryText, subId) {
+        function isClothingChannelView(channelId, subId) {
+          var ch = channelId !== undefined ? channelId : state.activeChannel;
+          var sb = subId !== undefined ? subId : state.activeSubcategory;
+          return isClothingChannel(ch) || sb === 'sp_wear';
+        }
+
+        function sortProductsList(list, sortMode, clothingDefaultAsc) {
+          var copy = Array.isArray(list) ? list.slice() : [];
+          if (sortMode === 'price-asc' || (sortMode === 'default' && clothingDefaultAsc)) {
+            copy.sort(function (a, b) {
+              return itemUnitIqd(a) - itemUnitIqd(b);
+            });
+          } else if (sortMode === 'price-desc') {
+            copy.sort(function (a, b) {
+              return itemUnitIqd(b) - itemUnitIqd(a);
+            });
+          } else if (sortMode === 'discount') {
+            copy.sort(function (a, b) {
+              return getEffectiveDiscountPercent(b) - getEffectiveDiscountPercent(a);
+            });
+          }
+          return copy;
+        }
+
+        function getStaticFilteredItems(channelId, queryText, subId, brandFilter) {
           var seen = {};
           var all = [];
           (state.customProducts || []).forEach(function (it) {
@@ -9376,6 +9810,8 @@
                 ' ' +
                 it.categoryName +
                 ' ' +
+                (it.subBrand || '') +
+                ' ' +
                 it.sku +
                 ' ' +
                 it.goodsId
@@ -9385,14 +9821,15 @@
               });
             });
           }
+          var normalizedCh = channelId === 'shoes_bags' ? 'shoes' : channelId;
           var base =
-            !channelId || channelId === 'all'
+            !normalizedCh || normalizedCh === 'all'
               ? all.slice()
               : all.filter(function (it) {
-                  return Array.isArray(it.channels) && it.channels.indexOf(channelId) !== -1;
+                  return Array.isArray(it.channels) && it.channels.indexOf(normalizedCh) !== -1;
                 });
-          if (subId && channelId && channelId !== 'all') {
-            var subObj = getActiveSubcategoryObj(channelId, subId);
+          if (subId && normalizedCh && normalizedCh !== 'all') {
+            var subObj = getActiveSubcategoryObj(normalizedCh, subId);
             if (subObj) {
               var kwTokens = String((subObj.keyword || '') + ' ' + (subObj.label || ''))
                 .toLowerCase()
@@ -9406,28 +9843,37 @@
                   return hay.indexOf(tk) !== -1;
                 });
               });
-              if (matchedSub.length > 0) return matchedSub;
+              if (matchedSub.length > 0) base = matchedSub;
             }
+          }
+          if (brandFilter) {
+            var bLow = String(brandFilter).trim().toLowerCase();
+            var matchedBrand = base.filter(function (it) {
+              var bName = extractProductBrand(it).toLowerCase();
+              var hay = (bName + ' ' + (it.name || '') + ' ' + (it.subBrand || '')).toLowerCase();
+              return bName === bLow || hay.indexOf(bLow) !== -1;
+            });
+            if (matchedBrand.length === 0) {
+              matchedBrand = all.filter(function (it) {
+                var bName = extractProductBrand(it).toLowerCase();
+                var hay = (bName + ' ' + (it.name || '') + ' ' + (it.subBrand || '')).toLowerCase();
+                return bName === bLow || hay.indexOf(bLow) !== -1;
+              });
+            }
+            base = matchedBrand;
+          }
+          if (isClothingChannelView(normalizedCh, subId)) {
+            base = sortProductsList(base, 'price-asc', true);
           }
           return base;
         }
 
         function getDisplayedProducts() {
-          var list = state.products.slice();
-          if (state.sortMode === 'price-asc') {
-            list.sort(function (a, b) {
-              return itemUnitIqd(a) - itemUnitIqd(b);
-            });
-          } else if (state.sortMode === 'price-desc') {
-            list.sort(function (a, b) {
-              return itemUnitIqd(b) - itemUnitIqd(a);
-            });
-          } else if (state.sortMode === 'discount') {
-            list.sort(function (a, b) {
-              return (b.discountPercent || 0) - (a.discountPercent || 0);
-            });
-          }
-          return list;
+          return sortProductsList(
+            state.products,
+            state.sortMode,
+            !state.activeSearchQuery && isClothingChannelView()
+          );
         }
 
         function getActiveChannelLabel() {
@@ -9444,11 +9890,15 @@
             }
           }
           if (foundDept) {
+            var suffix = '';
             if (state.activeSubcategory) {
               var subObj = getActiveSubcategoryObj(state.activeChannel, state.activeSubcategory);
-              if (subObj) return deptLabel + ' · ' + subObj.label;
+              if (subObj) suffix += ' · ' + subObj.label;
             }
-            return deptLabel;
+            if (state.activeBrand) {
+              suffix += ' · ' + state.activeBrand;
+            }
+            return deptLabel + suffix;
           }
           for (var j = 0; j < state.trends.length; j++) {
             if (state.trends[j].id === state.activeChannel) {
@@ -9571,6 +10021,88 @@
             }
           }
 
+          if (els.brandsStrip) {
+            var activeBrandDept = !state.activeSearchQuery ? activeDeptObj : null;
+            if (activeBrandDept && activeBrandDept.id && activeBrandDept.id !== 'all') {
+              var brandCounts = Object.create(null);
+              var brandDisplay = Object.create(null);
+              var addBrandCandidate = function (label, weight) {
+                var cleanL = String(label || '').trim();
+                if (!cleanL || cleanL.length < 2) return;
+                var key = cleanL.toLowerCase();
+                if (!brandDisplay[key]) brandDisplay[key] = cleanL;
+                brandCounts[key] = (brandCounts[key] || 0) + (weight || 1);
+              };
+
+              // 1. Dynamically discover brands actually present in loaded & embedded products of this category
+              var staticCatPool = getStaticFilteredItems(
+                activeBrandDept.id,
+                '',
+                state.activeSubcategory,
+                ''
+              );
+              (state.products || []).forEach(function (p) {
+                var b = extractProductBrand(p);
+                if (b) addBrandCandidate(b, 3);
+              });
+              staticCatPool.forEach(function (p) {
+                var b = extractProductBrand(p);
+                if (b) addBrandCandidate(b, 2);
+              });
+
+              // 2. Include curated real brands for this category (e.g., MAANGE, SHEGLAM under beauty)
+              var curatedBrands =
+                (Array.isArray(activeBrandDept.brands) && activeBrandDept.brands.length > 0
+                  ? activeBrandDept.brands
+                  : DEPARTMENT_BRANDS[activeBrandDept.id]) || [];
+              curatedBrands.forEach(function (bObj) {
+                if (bObj && bObj.label) addBrandCandidate(bObj.label, 1);
+              });
+
+              var brandList = Object.keys(brandDisplay)
+                .map(function (k) {
+                  return { key: k, label: brandDisplay[k], score: brandCounts[k] || 0 };
+                })
+                .sort(function (a, b) {
+                  if (b.score !== a.score) return b.score - a.score;
+                  return a.label.localeCompare(b.label);
+                })
+                .slice(0, 14);
+
+              if (brandList.length > 0) {
+                var activeBrandLow = String(state.activeBrand || '').trim().toLowerCase();
+                var brHtml =
+                  '<span class="brands-label">' +
+                  icon('tag', 12) +
+                  '<span>شركات وماركات ' +
+                  escapeHtml(activeBrandDept.label) +
+                  ':</span></span>' +
+                  '<button type="button" class="brand-filter-btn' +
+                  (!activeBrandLow ? ' active' : '') +
+                  '" data-brand-filter="">الكل</button>';
+                brandList.forEach(function (br) {
+                  var isBrAct = activeBrandLow === br.key;
+                  brHtml +=
+                    '<button type="button" class="brand-filter-btn font-latin' +
+                    (isBrAct ? ' active' : '') +
+                    '" dir="ltr" data-brand-filter="' +
+                    escapeHtml(br.label) +
+                    '">' +
+                    escapeHtml(br.label) +
+                    '</button>';
+                });
+                els.brandsStrip.innerHTML = brHtml;
+                els.brandsStrip.classList.remove('hidden');
+              } else {
+                els.brandsStrip.innerHTML = '';
+                els.brandsStrip.classList.add('hidden');
+              }
+            } else {
+              els.brandsStrip.innerHTML = '';
+              els.brandsStrip.classList.add('hidden');
+            }
+          }
+
           if (state.trends.length > 0) {
             var trHtml = '<span class="trends-label">تشكيلات فندر الرائجة:</span>';
             state.trends.slice(0, 14).forEach(function (tr) {
@@ -9623,9 +10155,9 @@
 
         var HERO_SLIDES = [
           {
-            eyebrow: 'ميزة متجر فندر الحصرية لجميع العراق',
+            eyebrow: 'عرض فندر الحصري · خصم 25% على جميع الملابس',
             title: 'توصيل مجاني بالكامل لجميع محافظات العراق الـ 18',
-            sub: 'شحن مجاني 0 د.ع لبغداد والبصرة وأربيل وكافة المحافظات · دفع عربون 25% والباقي عند الاستلام.',
+            sub: 'خصم 25% على كافة قطع الملابس · شحن مجاني 0 د.ع · تثبيت الطلب بعربون 10% فقط والباقي عند الاستلام (أقل طلب 5 منتجات).',
             ctaText: 'تصفح المنتجات الآن',
             ctaAttr: 'data-hero-action="catalog"',
             ghostText: 'تحديد محافظتي وعنواني',
@@ -9824,11 +10356,16 @@
           renderNavAndTabs();
           renderHeroShowcase();
           var baseDisplayed = getDisplayedProducts();
-          var displayed = state.activeSearchQuery
+          var mergedList = state.activeSearchQuery
             ? getMergedProductsWithCustom(baseDisplayed, 'all', state.activeSearchQuery)
-            : state.page === 1
+            : state.page === 1 && !state.activeBrand
               ? getMergedProductsWithCustom(baseDisplayed, state.activeChannel, '')
               : baseDisplayed;
+          var displayed = sortProductsList(
+            mergedList,
+            state.sortMode,
+            !state.activeSearchQuery && isClothingChannelView()
+          );
 
           els.catalogHeading.textContent = getActiveChannelLabel();
 
@@ -9836,6 +10373,11 @@
             '<span>جميع المنتجات بالدينار العراقي</span>' +
             '<span aria-hidden="true">·</span>' +
             '<span style="color:#166534;font-weight:600;">التوصيل مجاني لجميع المحافظات</span>';
+          if (!state.activeSearchQuery && isClothingChannelView()) {
+            metaHtml +=
+              '<span aria-hidden="true">·</span>' +
+              '<span style="color:#b91c1c;font-weight:700;">خصم 25% على جميع الملابس · الأرخص أولاً</span>';
+          }
           if (displayed.length > 0) {
             metaHtml +=
               '<span aria-hidden="true">·</span>' +
@@ -9896,7 +10438,9 @@
                   ? 'لم نعثر على نتائج مطابقة لـ "' +
                       state.activeSearchQuery +
                       '"'
-                  : 'لا توجد منتجات في هذا القسم حالياً'
+                  : state.activeBrand
+                    ? 'لا توجد منتجات متوفرة حالياً لشركة "' + state.activeBrand + '" في هذا القسم'
+                    : 'لا توجد منتجات في هذا القسم حالياً'
               ) +
               '</p><p style="margin:10px auto 16px;font-size:13px;color:#66665f;max-width:420px;line-height:1.6;">يمكنك تجربة كلمة بحث أخرى، أو استعراض جميع الأقسام المتنوعة أعلاه.</p>' +
               '<button type="button" id="empty-all-btn" style="height:40px;padding:0 20px;border-radius:12px;border:0;background:#0d0d0d;color:#fff;font-size:12px;font-weight:700;cursor:pointer;">عرض جميع المنتجات</button>';
@@ -9914,11 +10458,13 @@
               var hoverSrc = safeImgUrl(product.hoverImage);
               var cleanName = brandClean(product.name);
               var cleanCat = brandClean(product.categoryName || 'فندر');
+              var productBrand = extractProductBrand(product);
               var isSoldOut = product.inStock === false;
+              var isClothing = isClothingItem(product);
 
               var cardSavingsIqd =
                 origIqd && origIqd > saleIqd ? Math.round(origIqd - saleIqd) : 0;
-              var cardDiscountPct = Number(product.discountPercent) || 0;
+              var cardDiscountPct = getEffectiveDiscountPercent(product);
               var hasDiscount = !isSoldOut && cardDiscountPct > 0;
 
               gridHtml +=
@@ -9950,9 +10496,11 @@
                         (cardDiscountPct >= 40 ? ' is-hot' : '') +
                         ' tabular-nums">' +
                         icon('tag', 11) +
-                        '<span>خصم ' +
-                        cardDiscountPct +
-                        '%</span></span>'
+                        '<span>' +
+                        (isClothing && cardDiscountPct === 25
+                          ? 'خصم ملابس 25%'
+                          : 'خصم ' + cardDiscountPct + '%') +
+                        '</span></span>'
                       : '') +
                     '<span aria-hidden="true" class="product-quick-plus">' +
                     icon('plus', 15) +
@@ -9961,9 +10509,13 @@
                 '<div class="product-body">' +
                 '<div>' +
                 '<div class="product-cat-line">' +
-                '<span class="product-cat-name">' +
-                escapeHtml(cleanCat) +
-                '</span>' +
+                (productBrand
+                  ? '<span class="product-brand-badge" dir="ltr">' +
+                    escapeHtml(productBrand) +
+                    '</span>'
+                  : '<span class="product-cat-name">' +
+                    escapeHtml(cleanCat) +
+                    '</span>') +
                 (product.rating > 0
                   ? '<span class="product-rating tabular-nums">' +
                     icon('star', 11) +
@@ -10024,11 +10576,17 @@
           }
         }
 
-        function fetchChannelPage(channel, targetPage, replace, subId) {
+        function fetchChannelPage(channel, targetPage, replace, subId, brandId) {
           var reqId = ++state.reqId;
           var effectiveSub = subId !== undefined ? subId : state.activeSubcategory;
+          var effectiveBrand = brandId !== undefined ? brandId : state.activeBrand;
           if (!state.hasLiveApi) {
-            var allMatched = getStaticFilteredItems(channel, '', effectiveSub);
+            var allMatched = getStaticFilteredItems(
+              channel,
+              '',
+              effectiveSub,
+              effectiveBrand
+            );
             var pageSize = 25;
             var slice = allMatched.slice(0, targetPage * pageSize);
             state.products = slice;
@@ -10054,7 +10612,8 @@
             encodeURIComponent(channel) +
             '&page=' +
             encodeURIComponent(targetPage) +
-            (effectiveSub ? '&sub=' + encodeURIComponent(effectiveSub) : '');
+            (effectiveSub ? '&sub=' + encodeURIComponent(effectiveSub) : '') +
+            (effectiveBrand ? '&brand=' + encodeURIComponent(effectiveBrand) : '');
 
           fetch(apiUrl)
             .then(function (res) {
@@ -10094,7 +10653,12 @@
             .catch(function (err) {
               if (reqId !== state.reqId) return;
               if (replace && state.products.length === 0) {
-                var fallback = getStaticFilteredItems(channel, '', effectiveSub);
+                var fallback = getStaticFilteredItems(
+                  channel,
+                  '',
+                  effectiveSub,
+                  effectiveBrand
+                );
                 state.products = fallback.slice(0, 25);
                 state.page = 1;
                 state.hasMore = fallback.length > 25;
@@ -10120,7 +10684,13 @@
           if (!clean) {
             state.activeSearchQuery = '';
             state.searchSuggestions = [];
-            fetchChannelPage(state.activeChannel, 1, true, state.activeSubcategory);
+            fetchChannelPage(
+              state.activeChannel,
+              1,
+              true,
+              state.activeSubcategory,
+              state.activeBrand
+            );
             return;
           }
           var reqId = ++state.reqId;
@@ -10131,7 +10701,7 @@
           state.catalogError = null;
 
           if (!state.hasLiveApi) {
-            state.products = getStaticFilteredItems('all', clean, '');
+            state.products = getStaticFilteredItems('all', clean, '', '');
             state.searchSuggestions = [];
             state.searchLoading = false;
             renderCatalog();
@@ -10164,7 +10734,7 @@
             })
             .catch(function () {
               if (reqId !== state.reqId) return;
-              state.products = getStaticFilteredItems('all', clean, '');
+              state.products = getStaticFilteredItems('all', clean, '', '');
               state.searchSuggestions = [];
             })
             .finally(function () {
@@ -10175,16 +10745,25 @@
             });
         }
 
-        function selectChannel(channelId, subId) {
+        function selectChannel(channelId, subId, brandId) {
+          var normalizedCh = channelId === 'shoes_bags' ? 'shoes' : channelId;
           state.activeSearchQuery = '';
           state.searchInput = '';
           state.searchSuggestions = [];
           els.searchInput.value = '';
-          state.activeChannel = channelId;
+          state.activeChannel = normalizedCh;
           state.activeSubcategory = subId || '';
-          state.sortMode = 'default';
-          els.sortSelect.value = 'default';
-          fetchChannelPage(channelId, 1, true, state.activeSubcategory);
+          state.activeBrand = brandId !== undefined ? brandId : '';
+          var autoCheapest = isClothingChannelView(normalizedCh, state.activeSubcategory);
+          state.sortMode = autoCheapest ? 'price-asc' : 'default';
+          els.sortSelect.value = state.sortMode;
+          fetchChannelPage(
+            normalizedCh,
+            1,
+            true,
+            state.activeSubcategory,
+            state.activeBrand
+          );
         }
 
         function showToast(msg) {
@@ -10215,6 +10794,8 @@
               goodsId: payload.goodsId,
               sku: payload.sku,
               name: brandClean(payload.name),
+              categoryName: payload.categoryName ? String(payload.categoryName).slice(0, 80) : '',
+              isClothing: Boolean(payload.isClothing),
               subBrand: brandClean(payload.subBrand || 'FENDER'),
               colorName: payload.colorName,
               colorSwatch: payload.colorSwatch,
@@ -10434,6 +11015,8 @@
                 })
               : null;
 
+          var itemForPricing = detail || product;
+          var itemIsClothing = isClothingItem(itemForPricing) || isClothingItem(product);
           var unitUsd =
             state.selectedSize &&
             state.selectedSize.priceUsd &&
@@ -10442,31 +11025,43 @@
               : detail && detail.priceUsd > 0
                 ? detail.priceUsd
                 : product.priceUsd;
-          var discountPercent =
-            detail && detail.discountPercent != null
-              ? detail.discountPercent
-              : product.discountPercent;
 
           var qty = state.detailQuantity;
-          var unitIqd =
+          var rawSizeUnitIqd =
             state.selectedSize && state.selectedSize.priceIqdDirect > 0
               ? applyPriceIncreaseIqd(state.selectedSize.priceIqdDirect)
               : state.selectedSize && state.selectedSize.priceUsd > 0
                 ? toIqd(state.selectedSize.priceUsd)
-                : itemUnitIqd(detail || product);
+                : rawItemUnitIqd(itemForPricing);
+          var unitIqd = itemIsClothing
+            ? Math.max(250, Math.round(rawSizeUnitIqd * CLOTHING_DISCOUNT_MULTIPLIER))
+            : rawSizeUnitIqd;
           var lineIqd = unitIqd * qty;
-          var origUnitIqd = itemOrigUnitIqd(detail || product);
+          var baseOrigUnitIqd = rawItemOrigUnitIqd(itemForPricing);
+          var origUnitIqd = itemIsClothing
+            ? Math.max(baseOrigUnitIqd || 0, rawSizeUnitIqd || 0)
+            : baseOrigUnitIqd;
           var origLineIqd =
             origUnitIqd && origUnitIqd > unitIqd ? origUnitIqd * qty : null;
           var savingsIqd =
             origLineIqd && origLineIqd > lineIqd ? origLineIqd - lineIqd : 0;
+          var discountPercent =
+            origUnitIqd && origUnitIqd > unitIqd
+              ? Math.max(1, Math.round(((origUnitIqd - unitIqd) / origUnitIqd) * 100))
+              : itemIsClothing
+                ? CLOTHING_DISCOUNT_PERCENT
+                : detail && detail.discountPercent != null
+                  ? detail.discountPercent
+                  : product.discountPercent;
 
           var displayName = brandClean((detail && detail.name) || product.name);
           var displaySku =
             (state.selectedSize && state.selectedSize.skuCode) ||
             (detail && detail.sku) ||
             product.sku;
-          var displayStore = brandClean((detail && detail.storeName) || 'FENDER');
+          var displayStore =
+            extractProductBrand(detail || product) ||
+            brandClean((detail && detail.storeName) || 'FENDER');
           var displayCategory = brandClean(
             (detail && detail.categoryName) || product.categoryName
           );
@@ -11254,7 +11849,7 @@
               '<span>الطلب مغطى بالكامل من رصيد المحفظة (العربون 0 د.ع)</span></div>' +
               '<p style="margin:0;font-size:12px;color:#14532d;">اضغط مباشرة على «تثبيت الطلب» لإتمام الطلب دون الحاجة لتحويل مالي.</p></div>';
           } else {
-            // 25% Deposit Payment Section
+            // 10% Deposit Payment Section
             var availableMethods = PAYMENT_METHODS.filter(function (pm) {
               if (pm.id === 'asiacell') return summary.depositIqd <= 10000;
               return true;
@@ -11378,7 +11973,7 @@
               '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
               '<span style="font-size:13px;font-weight:700;color:#422006;display:inline-flex;align-items:center;gap:6px;">' +
               icon('wallet', 16) +
-              '<span>تثبيت الطلب بدفع عربون 25%</span></span>' +
+              '<span>تثبيت الطلب بدفع عربون 10%</span></span>' +
               '<span class="tabular-nums" style="font-size:14px;font-weight:800;color:#0d0d0d;background:#facc15;padding:3px 10px;border-radius:8px;">' +
               escapeHtml(formatIqd(summary.depositIqd)) +
               '</span></div>' +
@@ -11431,22 +12026,54 @@
               '</div>'
             : '';
 
+          var missingMinItems = Math.max(0, MIN_ORDER_ITEMS - summary.totalCount);
+          var minOrderProgressPct = Math.min(100, Math.round((summary.totalCount / MIN_ORDER_ITEMS) * 100));
+          var minOrderBannerHtml =
+            missingMinItems > 0
+              ? '<div class="min-order-banner" role="status">' +
+                '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:800;">' +
+                '<span>الحد الأدنى للطلب هو ' +
+                MIN_ORDER_ITEMS +
+                ' منتجات</span>' +
+                '<span class="tabular-nums">' +
+                summary.totalCount +
+                ' / ' +
+                MIN_ORDER_ITEMS +
+                '</span></div>' +
+                '<div class="min-order-progress-track"><div class="min-order-progress-fill" style="width:' +
+                minOrderProgressPct +
+                '%;"></div></div>' +
+                '<div>يرجى إضافة <strong>' +
+                missingMinItems +
+                (missingMinItems === 1 ? ' منتج آخر' : ' منتجات أخرى') +
+                '</strong> إلى السلة لتفعيل زر تثبيت الطلب.</div></div>'
+              : '';
+
           var canConfirm = Boolean(state.authUser && state.deliveryProfile);
+          var confirmDisabled =
+            missingMinItems > 0 ||
+            state.placingOrder ||
+            Boolean(state.receiptUploadState && state.receiptUploadState.uploading);
           var footerCtaHtml =
             '<div style="padding:14px 20px;background:#fff;border-top:1px solid #e6e6e0;display:flex;flex-direction:column;gap:8px;flex-shrink:0;">' +
             (canConfirm
               ? '<button type="button" id="confirm-save-order-btn" class="primary-cta" style="width:100%;"' +
-                (state.placingOrder || (state.receiptUploadState && state.receiptUploadState.uploading)
-                  ? ' disabled'
-                  : '') +
+                (confirmDisabled ? ' disabled' : '') +
                 '>' +
                 (state.placingOrder ? icon('loader', 16) : icon('check', 16)) +
                 '<span>' +
                 (state.placingOrder
                   ? 'جاري تثبيت الطلب...'
-                  : summary.finalIqd === 0
-                    ? 'تثبيت الطلب (مدفوع بالكامل من المحفظة)'
-                    : 'تثبيت الطلب (' + escapeHtml(formatIqd(summary.depositIqd)) + ' عربون)') +
+                  : missingMinItems > 0
+                    ? 'أضف ' +
+                      missingMinItems +
+                      (missingMinItems === 1 ? ' منتج آخر' : ' منتجات أخرى') +
+                      ' (الحد الأدنى ' +
+                      MIN_ORDER_ITEMS +
+                      ' منتجات)'
+                    : summary.finalIqd === 0
+                      ? 'تثبيت الطلب (مدفوع بالكامل من المحفظة)'
+                      : 'تثبيت الطلب (' + escapeHtml(formatIqd(summary.depositIqd)) + ' عربون 10%)') +
                 '</span></button>'
               : '<button type="button" id="cart-open-auth-btn" class="primary-cta" style="width:100%;">' +
                 icon('mapPin', 16) +
@@ -11455,12 +12082,13 @@
                   ? 'أكمل عنوان التوصيل لتثبيت الطلب'
                   : 'سجّل الدخول وأضف عنوانك لتثبيت الطلب') +
                 '</span></button>') +
-            '<p style="margin:0;font-size:11px;text-align:center;color:#6b6b64;">التوصيل مجاني لجميع محافظات العراق · يمكنك تعديل عنوان الطلب لاحقاً من «طلباتي» قبل التأكيد</p>' +
+            '<p style="margin:0;font-size:11px;text-align:center;color:#6b6b64;">الحد الأدنى للطلب 5 منتجات · العربون 10% فقط · التوصيل مجاني لجميع محافظات العراق</p>' +
             '</div>';
 
           els.cartDrawerPanel.innerHTML =
             headerHtml +
             '<div class="modal-scroll" style="padding:16px;display:flex;flex-direction:column;gap:14px;">' +
+            minOrderBannerHtml +
             deliveryCardHtml +
             itemsHtml +
             walletBoxHtml +
@@ -11768,6 +12396,11 @@
             '<h3 class="policy-title">3. الإرجاع عند عدم التطابق</h3>' +
             '<p class="policy-text">يمكنك إرجاع قطعة أو طلب في حال لم يتطابق مع الطلب الذي قمت بتسليمه أو بتثبيته.</p>' +
             '</div>' +
+            '<div class="policy-card">' +
+            '<div class="policy-card-top"><span class="policy-icon-box">' + icon('wallet', 18) + '</span><span class="policy-badge">شروط تثبيت الطلب</span></div>' +
+            '<h3 class="policy-title">4. الحد الأدنى للطلب والعربون</h3>' +
+            '<p class="policy-text">الحد الأدنى لإتمام أي طلب هو 5 منتجات، ويُثبّت الطلب بدفع عربون 10% فقط والباقي عند الاستلام مع توصيل مجاني لجميع المحافظات.</p>' +
+            '</div>' +
             '<div class="alert-info">يمكن استخدام رصيد التعويض داخل محفظتك مباشرة في أي طلب جديد داخل متجر فندر، مع توصيل مجاني لجميع محافظات العراق.</div>' +
             '</div>';
         }
@@ -11871,7 +12504,7 @@
                 );
               }).join('') +
               '</div>'
-            : '<span>تثبيت الطلب بعربون 25% والباقي عند الاستلام</span>';
+            : '<span>تثبيت الطلب بعربون 10% والباقي عند الاستلام · أقل طلب 5 منتجات</span>';
 
           var visualImg = guestImg;
           var visualStatNum = '10%';
@@ -13933,7 +14566,7 @@
               '<div class="field-group"><label class="field-label">رقم تحويل الزين كاش</label><input id="as-zain" type="text" dir="ltr" maxlength="40" class="field-input font-latin tabular-nums" value="' + escapeHtml(ss.zainCashNumber || DEFAULT_ZAIN_CASH_NUMBER) + '" placeholder="07821426607" /></div>' +
               '<div class="field-group"><label class="field-label">رقم تحويل سوبر كي (الرافدين)</label><input id="as-superqi" type="text" dir="ltr" maxlength="60" class="field-input font-latin tabular-nums" value="' + escapeHtml(ss.superQiNumber || DEFAULT_SUPER_QI_NUMBER) + '" placeholder="7533677139" /></div>' +
               '</div>' +
-              '<div class="alert-info">نسبة العربون مضبوطة على <strong>25%</strong> مقربة لأقرب عدد صحيح، ورصيد آسيا سيل يظهر تلقائياً فقط عندما يكون العربون <strong>10,000 د.ع أو أقل</strong>.</div>' +
+              '<div class="alert-info">نسبة العربون مضبوطة على <strong>10%</strong> مقربة لأقرب عدد صحيح، ورصيد آسيا سيل يظهر تلقائياً فقط عندما يكون العربون <strong>10,000 د.ع أو أقل</strong>.</div>' +
               '<button type="submit" class="primary-cta" style="width:100%;"' + (state.adminSettingsSaving ? ' disabled' : '') + '>' +
               (state.adminSettingsSaving ? icon('loader', 16) : icon('shield', 16)) +
               '<span>' + (state.adminSettingsSaving ? 'جاري حفظ الإعدادات...' : 'حفظ إعدادات المتجر والدعم') + '</span></button></form>';
@@ -13984,7 +14617,8 @@
                     state.activeChannel,
                     state.page + 1,
                     false,
-                    state.activeSubcategory
+                    state.activeSubcategory,
+                    state.activeBrand
                   );
                 }
               });
@@ -14052,8 +14686,21 @@
           if (subcatBtn) {
             selectChannel(
               state.activeChannel,
-              subcatBtn.getAttribute('data-subcategory') || ''
+              subcatBtn.getAttribute('data-subcategory') || '',
+              ''
             );
+            return;
+          }
+
+          var brandBtn = target.closest('[data-brand-filter]');
+          if (brandBtn) {
+            var pickedBrand = brandBtn.getAttribute('data-brand-filter') || '';
+            var nextBrand =
+              pickedBrand &&
+              pickedBrand.toLowerCase() === String(state.activeBrand || '').toLowerCase()
+                ? ''
+                : pickedBrand;
+            selectChannel(state.activeChannel, state.activeSubcategory, nextBrand);
             return;
           }
 
@@ -14325,7 +14972,11 @@
                 (d && d.sku) ||
                 p.sku,
               name: brandClean((d && d.name) || p.name),
-              subBrand: brandClean((d && d.storeName) || 'FENDER'),
+              categoryName: brandClean((d && d.categoryName) || p.categoryName || ''),
+              isClothing: isClothingItem(d || p) || isClothingItem(p),
+              subBrand:
+                extractProductBrand(d || p) ||
+                brandClean((d && d.storeName) || 'FENDER'),
               colorName: brandClean((activeCol && activeCol.name) || 'كما في الصورة'),
               colorSwatch: activeCol && activeCol.swatchImage,
               size: (state.selectedSize && state.selectedSize.name) || 'مقاس واحد',
@@ -15151,14 +15802,26 @@
           state.activeSearchQuery = '';
           state.searchSuggestions = [];
           els.searchInput.value = '';
-          fetchChannelPage(state.activeChannel, 1, true, state.activeSubcategory);
+          fetchChannelPage(
+            state.activeChannel,
+            1,
+            true,
+            state.activeSubcategory,
+            state.activeBrand
+          );
         });
         els.backToCatalogBtn.addEventListener('click', function () {
           state.searchInput = '';
           state.activeSearchQuery = '';
           state.searchSuggestions = [];
           els.searchInput.value = '';
-          fetchChannelPage(state.activeChannel, 1, true, state.activeSubcategory);
+          fetchChannelPage(
+            state.activeChannel,
+            1,
+            true,
+            state.activeSubcategory,
+            state.activeBrand
+          );
         });
         els.sortSelect.addEventListener('change', function () {
           state.sortMode = els.sortSelect.value;
@@ -15170,7 +15833,8 @@
               state.activeChannel,
               state.page + 1,
               false,
-              state.activeSubcategory
+              state.activeSubcategory,
+              state.activeBrand
             );
           }
         });

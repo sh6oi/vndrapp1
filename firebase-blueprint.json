@@ -227,7 +227,7 @@
     },
     "FenderOrder": {
       "title": "FenderOrder",
-      "description": "Customer order saved in Firestore with free Iraq delivery, first-order 10% discount, referral reward, store wallet usage, and 25% deposit verification",
+      "description": "Customer order saved in Firestore with free Iraq delivery, first-order 10% discount, referral reward, store wallet usage, minimum 5 items, and 10% deposit verification",
       "type": "object",
       "properties": {
         "orderId": {
@@ -637,7 +637,7 @@
     },
     "/orders/{orderId}": {
       "schema": { "$ref": "#/entities/FenderOrder" },
-      "description": "Submitted Fender Store orders with Iraqi governorate, delivery address, first-order/referral discounts, wallet deduction, and 25% deposit proof"
+      "description": "Submitted Fender Store orders with Iraqi governorate, delivery address, first-order/referral discounts, wallet deduction, minimum 5 items, and 10% deposit proof"
     },
     "/adminOrderMeta/{orderId}": {
       "schema": { "$ref": "#/entities/AdminOrderMeta" },
