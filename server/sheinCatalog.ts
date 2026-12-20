@@ -19,6 +19,8 @@ const MAX_DETAIL_CACHE = 220;
 const MAX_REALTIME_STOCK_CACHE = 1_500;
 const MAX_INDEX_SIZE = 6_000;
 const MAX_REAL_PRICE_CACHE = 8_000;
+const MAX_PHOTO_REVIEWS_CACHE = 320;
+const PHOTO_REVIEWS_CACHE_TTL_MS = 20 * 60 * 1000;
 
 export interface SheinSubcategoryConfig {
   id: string;
@@ -541,6 +543,9 @@ export interface LiveSheinCatalogItem {
   image: string;
   hoverImage: string | null;
   priceUsd: number;
+  maxPriceUsd?: number;
+  sortPriceUsd?: number;
+  isMultiPrice?: boolean;
   originalPriceUsd: number | null;
   discountPercent: number;
   rating: number;
@@ -581,6 +586,7 @@ export interface LiveSheinProductDetail {
   categoryName: string;
   storeName: string;
   priceUsd: number;
+  maxPriceUsd?: number;
   originalPriceUsd: number | null;
   discountPercent: number;
   rating: number;
@@ -633,12 +639,27 @@ let sessionPromise: Promise<SheinSession> | null = null;
 let cartSession: SheinSession | null = null;
 let cartLock: Promise<void> = Promise.resolve();
 
+interface MaxSkuPriceRecord {
+  maxRatio: number;
+  maxPriceUsd?: number;
+  expiresAt: number;
+}
+
 const pageCache = new Map<
   string,
   CacheEntry<{ items: LiveSheinCatalogItem[]; hasMore: boolean; totalEstimate: number }>
 >();
 const detailCache = new Map<string, CacheEntry<LiveSheinProductDetail>>();
 const realPriceCache = new Map<string, RealPriceRecord>();
+const maxSkuPriceCache = new Map<string, MaxSkuPriceRecord>();
+const photoReviewsCache = new Map<
+  string,
+  CacheEntry<{ reviews: LiveSheinPhotoReview[]; totalPhotos: number }>
+>();
+const inflightPhotoReviewRequests = new Map<
+  string,
+  Promise<{ reviews: LiveSheinPhotoReview[]; totalPhotos: number }>
+>();
 const realtimeStockCache = new Map<string, CacheEntry<LiveRealtimeStockResult>>();
 const inflightStockRequests = new Map<string, Promise<LiveRealtimeStockResult | null>>();
 const trendTabsCache: {
@@ -678,12 +699,47 @@ function setBoundedCacheEntry<T>(
   map.set(key, { value, expiresAt: now + ttlMs });
 }
 
+function setCachedMaxSkuPrice(
+  goodsId: string,
+  maxRatio: number,
+  maxPriceUsd?: number
+): void {
+  const now = Date.now();
+  if (maxSkuPriceCache.has(goodsId)) {
+    maxSkuPriceCache.delete(goodsId);
+  } else if (maxSkuPriceCache.size >= MAX_REAL_PRICE_CACHE) {
+    pruneExpiredFromMap(maxSkuPriceCache, now);
+    while (maxSkuPriceCache.size >= MAX_REAL_PRICE_CACHE) {
+      const oldestKey = maxSkuPriceCache.keys().next().value;
+      if (oldestKey === undefined) break;
+      maxSkuPriceCache.delete(oldestKey);
+    }
+  }
+  maxSkuPriceCache.set(goodsId, {
+    maxRatio: Number.isFinite(maxRatio) && maxRatio >= 1 ? maxRatio : 1,
+    ...(maxPriceUsd && maxPriceUsd > 0 ? { maxPriceUsd } : {}),
+    expiresAt: now + REAL_PRICE_TTL_MS,
+  });
+}
+
+function getCachedMaxSkuPrice(goodsId: string): MaxSkuPriceRecord | null {
+  const rec = maxSkuPriceCache.get(goodsId);
+  if (!rec) return null;
+  if (Date.now() >= rec.expiresAt) {
+    maxSkuPriceCache.delete(goodsId);
+    return null;
+  }
+  return rec;
+}
+
 const cacheSweepInterval = setInterval(() => {
   const now = Date.now();
   pruneExpiredFromMap(pageCache, now);
   pruneExpiredFromMap(detailCache, now);
   pruneExpiredFromMap(realtimeStockCache, now);
   pruneExpiredFromMap(realPriceCache, now);
+  pruneExpiredFromMap(maxSkuPriceCache, now);
+  pruneExpiredFromMap(photoReviewsCache, now);
 }, CACHE_SWEEP_INTERVAL_MS);
 if (typeof cacheSweepInterval.unref === 'function') cacheSweepInterval.unref();
 
@@ -1464,6 +1520,91 @@ function extractBrandFromRawProduct(
   return undefined;
 }
 
+async function resolveMultiPriceMaxRatios(
+  goodsIds: string[]
+): Promise<void> {
+  const missing: string[] = [];
+  const seen = new Set<string>();
+  for (const gid of goodsIds) {
+    if (!gid || seen.has(gid) || getCachedMaxSkuPrice(gid)) continue;
+    seen.add(gid);
+    missing.push(gid);
+    if (missing.length >= 24) break;
+  }
+  if (missing.length === 0) return;
+
+  let session: SheinSession;
+  try {
+    session = await getSheinUaeSession();
+  } catch {
+    return;
+  }
+
+  const headers = buildApiHeaders(session);
+  const fetchOne = async (gid: string): Promise<void> => {
+    const ctrl = new AbortController();
+    const tmr = setTimeout(() => ctrl.abort(), 2200);
+    try {
+      const res = await fetch(
+        `https://m.shein.com/ar/bff-api/product/get_goods_detail_realtime_data?_ver=1.1.8&_lang=ar&goods_id=${encodeURIComponent(gid)}`,
+        { method: 'GET', headers, signal: ctrl.signal }
+      );
+      if (!res.ok) return;
+      const json = (await res.json()) as Record<string, unknown>;
+      const info = (json.info || {}) as Record<string, unknown>;
+      const saleAttr = (info.saleAttr || {}) as Record<string, unknown>;
+      const multi = (saleAttr.multiLevelSaleAttribute || {}) as Record<string, unknown>;
+      const skuList = Array.isArray(multi.sku_list) ? multi.sku_list : [];
+      const basePriceInfo = (info.priceInfo || {}) as Record<string, unknown>;
+      const baseSaleUsd = parseUsdValue(basePriceInfo.salePrice);
+
+      let minRawUsd = Number.POSITIVE_INFINITY;
+      let maxRawUsd = 0;
+      let inStockMinUsd = Number.POSITIVE_INFINITY;
+      let inStockMaxUsd = 0;
+
+      for (const skuItem of skuList) {
+        if (!skuItem || typeof skuItem !== 'object') continue;
+        const item = skuItem as Record<string, unknown>;
+        const skuPriceObj = (item.priceInfo || {}) as Record<string, unknown>;
+        const rawSkuUsd = parseUsdValue(skuPriceObj.salePrice);
+        if (rawSkuUsd <= 0) continue;
+        const stockNum = Number.parseInt(String(item.stock ?? '1'), 10);
+        const inStock = !Number.isFinite(stockNum) || stockNum > 0;
+
+        if (rawSkuUsd < minRawUsd) minRawUsd = rawSkuUsd;
+        if (rawSkuUsd > maxRawUsd) maxRawUsd = rawSkuUsd;
+        if (inStock) {
+          if (rawSkuUsd < inStockMinUsd) inStockMinUsd = rawSkuUsd;
+          if (rawSkuUsd > inStockMaxUsd) inStockMaxUsd = rawSkuUsd;
+        }
+      }
+
+      const effMin =
+        Number.isFinite(inStockMinUsd) && inStockMinUsd > 0
+          ? inStockMinUsd
+          : Number.isFinite(minRawUsd) && minRawUsd > 0
+            ? minRawUsd
+            : baseSaleUsd;
+      const effMax = inStockMaxUsd > 0 ? inStockMaxUsd : maxRawUsd;
+
+      if (effMin > 0 && effMax > effMin * 1.03) {
+        // Clamp extreme anomalous ratios while accurately capturing accessory vs full-product spreads (e.g. $1.40 charm vs $5.29 bag -> 3.78x)
+        const ratio = Math.min(25, Math.round((effMax / effMin) * 1000) / 1000);
+        setCachedMaxSkuPrice(gid, ratio);
+      } else {
+        setCachedMaxSkuPrice(gid, 1);
+      }
+    } catch {
+      // Ignore timeout on individual multi-price probe
+    } finally {
+      clearTimeout(tmr);
+    }
+  };
+
+  await Promise.allSettled(missing.map((gid) => fetchOne(gid)));
+}
+
 async function normalizeRawCatalogItemsWithRealPrices(
   rawList: Record<string, unknown>[],
   channelHint?: string
@@ -1481,6 +1622,8 @@ async function normalizeRawCatalogItemsWithRealPrices(
     rating: number;
     reviewCount: number;
     rawDiscountNum: number;
+    isMultiPrice: boolean;
+    rawDisplayUsd: number;
   }[] = [];
 
   const seenIds = new Set<string>();
@@ -1535,6 +1678,11 @@ async function normalizeRawCatalogItemsWithRealPrices(
       updateStockStatus(goodsId, false);
     }
 
+    const isMultiPrice =
+      raw.isSkcMultiPrice === '1' ||
+      raw.isSkcMultiPrice === 1 ||
+      raw.isSkcMultiPrice === true;
+
     preFiltered.push({
       goodsId,
       sku: String(raw.goods_sn ?? raw.spu ?? '').trim(),
@@ -1554,16 +1702,30 @@ async function normalizeRawCatalogItemsWithRealPrices(
       rating: Number.isFinite(ratingNum) && ratingNum > 0 ? Math.min(5, ratingNum) : 0,
       reviewCount: Number.isFinite(reviewNum) && reviewNum > 0 ? reviewNum : 0,
       rawDiscountNum,
+      isMultiPrice,
+      rawDisplayUsd: getRawDisplayPrice(raw),
     });
   }
 
-  const realPrices = await resolveRealUaePrices(
-    preFiltered.map((p) => ({
-      goodsId: p.goodsId,
-      skuCode: p.skuCode,
-      mallCode: p.mallCode,
-    }))
-  );
+  // Prioritize probing the cheapest multi-price items (in parallel with cart price resolution)
+  // so products with cheap decoy accessories (e.g. a bag charm inside a handbag listing)
+  // are ranked by their true highest option price, never the decoy accessory price.
+  const multiPriceCandidateIds = preFiltered
+    .filter((p) => p.isMultiPrice)
+    .sort((a, b) => a.rawDisplayUsd - b.rawDisplayUsd)
+    .slice(0, 24)
+    .map((p) => p.goodsId);
+
+  const [realPrices] = await Promise.all([
+    resolveRealUaePrices(
+      preFiltered.map((p) => ({
+        goodsId: p.goodsId,
+        skuCode: p.skuCode,
+        mallCode: p.mallCode,
+      }))
+    ),
+    resolveMultiPriceMaxRatios(multiPriceCandidateIds),
+  ]);
 
   const items: LiveSheinCatalogItem[] = [];
   for (const p of preFiltered) {
@@ -1573,6 +1735,16 @@ async function normalizeRawCatalogItemsWithRealPrices(
     const priceUsd = applyUaePrice(resolved.saleUsd);
     const retailUsd = applyUaePrice(resolved.retailUsd);
     const originalPriceUsd = retailUsd > priceUsd + 0.02 ? retailUsd : null;
+
+    const cachedMax = getCachedMaxSkuPrice(p.goodsId);
+    let maxPriceUsd = priceUsd;
+    if (cachedMax?.maxPriceUsd && cachedMax.maxPriceUsd > priceUsd) {
+      maxPriceUsd = cachedMax.maxPriceUsd;
+    } else if (cachedMax && cachedMax.maxRatio > 1.03) {
+      maxPriceUsd = Math.round(priceUsd * cachedMax.maxRatio * 100) / 100;
+    } else if (p.isMultiPrice && originalPriceUsd && originalPriceUsd > priceUsd) {
+      maxPriceUsd = originalPriceUsd;
+    }
 
     const computedDiscount =
       originalPriceUsd && originalPriceUsd > priceUsd
@@ -1596,6 +1768,9 @@ async function normalizeRawCatalogItemsWithRealPrices(
       image: p.image,
       hoverImage: p.hoverImage,
       priceUsd,
+      maxPriceUsd,
+      sortPriceUsd: maxPriceUsd,
+      isMultiPrice: p.isMultiPrice || maxPriceUsd > priceUsd * 1.03,
       originalPriceUsd,
       discountPercent,
       rating: p.rating,
@@ -1678,6 +1853,91 @@ function getEffectiveItemPriceUsd(item: LiveSheinCatalogItem): number {
   return isClothing ? item.priceUsd * 0.75 : item.priceUsd;
 }
 
+// For price-asc sorting, ALWAYS evaluate each product by its HIGHEST option/variant price
+// (e.g., full bag price rather than a cheap charm/accessory option inside the listing).
+function getEffectiveSortPriceUsd(item: LiveSheinCatalogItem): number {
+  const baseHighest = Math.max(
+    Number(item.priceUsd) || 0,
+    Number(item.sortPriceUsd) || 0,
+    Number(item.maxPriceUsd) || 0
+  );
+  const isClothing = Boolean(item.channelHint && CLOTHING_CHANNEL_IDS.has(item.channelHint));
+  return isClothing ? baseHighest * 0.75 : baseHighest;
+}
+
+function diversifyPriceAscItems(items: LiveSheinCatalogItem[]): LiveSheinCatalogItem[] {
+  const inStock: LiveSheinCatalogItem[] = [];
+  const outOfStock: LiveSheinCatalogItem[] = [];
+  for (const it of items) {
+    if (it.inStock === false) outOfStock.push(it);
+    else inStock.push(it);
+  }
+  outOfStock.sort((a, b) => getEffectiveSortPriceUsd(a) - getEffectiveSortPriceUsd(b));
+  if (inStock.length <= 2) {
+    inStock.sort((a, b) => getEffectiveSortPriceUsd(a) - getEffectiveSortPriceUsd(b));
+    return [...inStock, ...outOfStock];
+  }
+
+  // Decide diversity bucket key: department hint when multiple departments exist, otherwise product categoryName
+  const deptSet = new Set<string>();
+  for (const it of inStock) {
+    if (it.channelHint && it.channelHint !== 'all') deptSet.add(it.channelHint);
+  }
+  const useDeptBuckets = deptSet.size >= 2;
+
+  const bucketMap = new Map<string, LiveSheinCatalogItem[]>();
+  for (const it of inStock) {
+    const rawKey = useDeptBuckets
+      ? it.channelHint && it.channelHint !== 'all'
+        ? it.channelHint
+        : (it.categoryName || 'other').trim().toLowerCase()
+      : (it.categoryName || 'other').trim().toLowerCase();
+    const key = rawKey || 'other';
+    const arr = bucketMap.get(key);
+    if (arr) arr.push(it);
+    else bucketMap.set(key, [it]);
+  }
+
+  // If everything landed in 1 bucket, fall back to clean highest-price ascending sort
+  if (bucketMap.size <= 1) {
+    inStock.sort((a, b) => getEffectiveSortPriceUsd(a) - getEffectiveSortPriceUsd(b));
+    return [...inStock, ...outOfStock];
+  }
+
+  const buckets = Array.from(bucketMap.values());
+  for (const b of buckets) {
+    b.sort((a, bItem) => getEffectiveSortPriceUsd(a) - getEffectiveSortPriceUsd(bItem));
+  }
+
+  // Round-robin across buckets, ordering each round by each bucket's cheapest remaining highest-option price
+  const interleaved: LiveSheinCatalogItem[] = [];
+  const indices = new Array<number>(buckets.length).fill(0);
+  let remaining = inStock.length;
+
+  while (remaining > 0) {
+    const activeRound: { bucketIdx: number; nextPrice: number }[] = [];
+    for (let bi = 0; bi < buckets.length; bi++) {
+      const idx = indices[bi];
+      if (idx < buckets[bi].length) {
+        activeRound.push({
+          bucketIdx: bi,
+          nextPrice: getEffectiveSortPriceUsd(buckets[bi][idx]),
+        });
+      }
+    }
+    if (activeRound.length === 0) break;
+    activeRound.sort((a, b) => a.nextPrice - b.nextPrice);
+    for (const entry of activeRound) {
+      const bi = entry.bucketIdx;
+      interleaved.push(buckets[bi][indices[bi]]);
+      indices[bi] += 1;
+      remaining -= 1;
+    }
+  }
+
+  return [...interleaved, ...outOfStock];
+}
+
 function getRawDisplayPrice(raw: Record<string, unknown>): number {
   const sale = raw.salePrice as Record<string, unknown> | undefined;
   const retail = raw.retailPrice as Record<string, unknown> | undefined;
@@ -1730,16 +1990,12 @@ function sortCatalogItems(
   const stockRank = (it: LiveSheinCatalogItem) => (it.inStock === false ? 1 : 0);
 
   if (sortMode === 'price-asc') {
-    copy.sort((a, b) => {
-      const sr = stockRank(a) - stockRank(b);
-      if (sr !== 0) return sr;
-      return getEffectiveItemPriceUsd(a) - getEffectiveItemPriceUsd(b);
-    });
+    return diversifyPriceAscItems(copy);
   } else if (sortMode === 'price-desc') {
     copy.sort((a, b) => {
       const sr = stockRank(a) - stockRank(b);
       if (sr !== 0) return sr;
-      return getEffectiveItemPriceUsd(b) - getEffectiveItemPriceUsd(a);
+      return getEffectiveSortPriceUsd(b) - getEffectiveSortPriceUsd(a);
     });
   } else if (sortMode === 'discount') {
     copy.sort((a, b) => {
@@ -1934,42 +2190,66 @@ async function fetchKeywordCategoryPage(
   const subPage = Math.floor((page - 1) / pool.length) + 1;
   const keyword = pool[kwIndex];
 
-  const primary = await fetchRawKeywordProducts(
-    keyword,
-    subPage,
-    sortMode,
-    80,
-    retry
-  );
-  let combinedRaw = primary.rawProducts;
+  let combinedRaw: Record<string, unknown>[] = [];
+  let totalEstimate = 25000;
 
-  // If the first keyword batch returned fewer items than desired on page 1 and we have another keyword or page, enrich in parallel
-  if (combinedRaw.length < 48 && pool.length > 1) {
+  // When browsing a full department sorted by price-asc and multiple keywords exist,
+  // query 2 distinct keywords in parallel to maximize category diversity from the very first row.
+  if (sortMode === 'price-asc' && !overrideKeyword && pool.length >= 2) {
     const secondKw = pool[(kwIndex + 1) % pool.length];
-    try {
-      const secondary = await fetchRawKeywordProducts(
-        secondKw,
-        subPage,
-        sortMode,
-        60,
-        true
-      );
-      combinedRaw = [...combinedRaw, ...secondary.rawProducts];
-    } catch {
-      // keep primary results
+    const [r1, r2] = await Promise.allSettled([
+      fetchRawKeywordProducts(keyword, subPage, sortMode, 56, retry),
+      fetchRawKeywordProducts(secondKw, subPage, sortMode, 56, true),
+    ]);
+    const list1 = r1.status === 'fulfilled' ? r1.value.rawProducts : [];
+    const list2 = r2.status === 'fulfilled' ? r2.value.rawProducts : [];
+    if (r1.status === 'fulfilled') totalEstimate = r1.value.totalEstimate;
+    const picked1 = selectRawProductsForSort(list1, sortMode, Math.ceil(targetCount / 2));
+    const picked2 = selectRawProductsForSort(list2, sortMode, Math.ceil(targetCount / 2));
+    const maxL = Math.max(picked1.length, picked2.length);
+    for (let i = 0; i < maxL; i++) {
+      if (picked1[i]) combinedRaw.push(picked1[i]);
+      if (picked2[i]) combinedRaw.push(picked2[i]);
     }
-  } else if (combinedRaw.length < 48 && combinedRaw.length >= 12) {
-    try {
-      const nextRaw = await fetchRawKeywordProducts(
-        keyword,
-        subPage + 1,
-        sortMode,
-        60,
-        true
-      );
-      combinedRaw = [...combinedRaw, ...nextRaw.rawProducts];
-    } catch {
-      // keep primary results
+  } else {
+    const primary = await fetchRawKeywordProducts(
+      keyword,
+      subPage,
+      sortMode,
+      80,
+      retry
+    );
+    combinedRaw = primary.rawProducts;
+    totalEstimate = primary.totalEstimate;
+
+    // If the first keyword batch returned fewer items than desired on page 1 and we have another keyword or page, enrich in parallel
+    if (combinedRaw.length < 48 && pool.length > 1) {
+      const secondKw = pool[(kwIndex + 1) % pool.length];
+      try {
+        const secondary = await fetchRawKeywordProducts(
+          secondKw,
+          subPage,
+          sortMode,
+          60,
+          true
+        );
+        combinedRaw = [...combinedRaw, ...secondary.rawProducts];
+      } catch {
+        // keep primary results
+      }
+    } else if (combinedRaw.length < 48 && combinedRaw.length >= 12) {
+      try {
+        const nextRaw = await fetchRawKeywordProducts(
+          keyword,
+          subPage + 1,
+          sortMode,
+          60,
+          true
+        );
+        combinedRaw = [...combinedRaw, ...nextRaw.rawProducts];
+      } catch {
+        // keep primary results
+      }
     }
   }
 
@@ -1980,14 +2260,14 @@ async function fetchKeywordCategoryPage(
   return {
     items,
     hasMore: items.length >= 4 && page < 500,
-    totalEstimate: primary.totalEstimate,
+    totalEstimate,
   };
 }
 
 const ALL_SORTED_DEPT_GROUPS: string[][] = [
-  ['beauty', 'home', 'women', 'electronics', 'toys', 'bags'],
-  ['men', 'kids', 'shoes', 'watches_jewelry', 'office', 'sports'],
-  ['modest', 'plussize', 'appliances', 'auto', 'pets', 'women'],
+  ['women', 'electronics', 'home', 'beauty', 'bags', 'toys', 'men', 'shoes'],
+  ['watches_jewelry', 'kids', 'office', 'sports', 'appliances', 'auto', 'pets', 'modest'],
+  ['plussize', 'women', 'home', 'electronics', 'beauty', 'bags', 'toys', 'men'],
 ];
 
 async function fetchAllChannelSortedPage(
@@ -2014,15 +2294,15 @@ async function fetchAllChannelSortedPage(
         kw,
         subP,
         sortMode,
-        48,
+        40,
         true
       );
-      const picked = selectRawProductsForSort(rawProducts, sortMode, 16);
+      const picked = selectRawProductsForSort(rawProducts, sortMode, 11);
       return { deptId, raw: picked };
     })
   );
 
-  // Interleave selected raw items across departments while tracking each item's department hint
+  // Interleave selected raw items across all 8 departments while tracking each item's department hint
   const seen = new Set<string>();
   const taggedRaw: { raw: Record<string, unknown>; deptId: string }[] = [];
   const deptBuckets: { deptId: string; raw: Record<string, unknown>[] }[] = [];
@@ -2040,9 +2320,9 @@ async function fetchAllChannelSortedPage(
       if (!gid || seen.has(gid)) continue;
       seen.add(gid);
       taggedRaw.push({ raw, deptId: bucket.deptId });
-      if (taggedRaw.length >= 90) break;
+      if (taggedRaw.length >= 84) break;
     }
-    if (taggedRaw.length >= 90) break;
+    if (taggedRaw.length >= 84) break;
   }
 
   const deptByGoodsId = new Map<string, string>();
@@ -2745,11 +3025,10 @@ export async function fetchSheinProductDetail(
   const photoReviews: LiveSheinPhotoReview[] = [];
   const seenReviewIds = new Set<string>();
   const seenPrimaryImgUrls = new Set<string>();
-  const MAX_PHOTO_REVIEWS = 30;
-  const TARGET_MIN_PHOTO_REVIEWS = 20;
+  const MAX_INITIAL_PHOTO_REVIEWS = 80;
 
   const ingestPhotoComments = (pool: unknown[]) => {
-    for (let ci = 0; ci < pool.length && photoReviews.length < MAX_PHOTO_REVIEWS; ci++) {
+    for (let ci = 0; ci < pool.length && photoReviews.length < MAX_INITIAL_PHOTO_REVIEWS; ci++) {
       const entry = pool[ci];
       if (!entry || typeof entry !== 'object') continue;
       const rev = entry as Record<string, unknown>;
@@ -2797,6 +3076,19 @@ export async function fetchSheinProductDetail(
     }
   };
 
+  // Merge any already-cached massive photo reviews immediately (0ms), plus immediate AR comments
+  const cachedBigReviews = photoReviewsCache.get(cleanId);
+  if (cachedBigReviews && Date.now() < cachedBigReviews.expiresAt) {
+    for (const rv of cachedBigReviews.value.reviews) {
+      if (!rv || !Array.isArray(rv.images) || rv.images.length === 0) continue;
+      const pk = rv.images[0].thumb;
+      if (seenReviewIds.has(rv.id) || seenPrimaryImgUrls.has(pk)) continue;
+      seenReviewIds.add(rv.id);
+      seenPrimaryImgUrls.add(pk);
+      photoReviews.push(rv);
+    }
+  }
+
   const initialCommentsPool: unknown[] = [];
   if (Array.isArray(commentObj.product_comments)) {
     initialCommentsPool.push(...commentObj.product_comments);
@@ -2805,93 +3097,6 @@ export async function fetchSheinProductDetail(
     initialCommentsPool.push(...commentObj.store_product_comments);
   }
   ingestPhotoComments(initialCommentsPool);
-
-  // Fetch additional real photo reviews across regional storefronts in parallel to reach >= 20 per product
-  if (photoReviews.length < TARGET_MIN_PHOTO_REVIEWS) {
-    const fetchLocaleComments = async (
-      targetGoodsId: string,
-      site: string,
-      lang: string
-    ): Promise<unknown[]> => {
-      const ctrl = new AbortController();
-      const tmr = setTimeout(() => ctrl.abort(), 3500);
-      try {
-        const res = await fetch(
-          `https://m.shein.com/${site}/bff-api/product/get_goods_detail_realtime_data?_ver=1.1.8&_lang=${lang}&goods_id=${encodeURIComponent(targetGoodsId)}`,
-          {
-            method: 'GET',
-            headers: {
-              'User-Agent': MOBILE_UA,
-              Accept: 'application/json, text/plain, */*',
-              'x-requested-with': 'XMLHttpRequest',
-              Cookie: session.cookieHeader,
-            },
-            signal: ctrl.signal,
-          }
-        );
-        if (!res.ok) return [];
-        const json = (await res.json()) as Record<string, unknown>;
-        const info = (json.info || {}) as Record<string, unknown>;
-        const cObj = (info.comment || {}) as Record<string, unknown>;
-        const combined: unknown[] = [];
-        if (Array.isArray(cObj.product_comments)) combined.push(...cObj.product_comments);
-        if (Array.isArray(cObj.store_product_comments)) combined.push(...cObj.store_product_comments);
-        return combined;
-      } catch {
-        return [];
-      } finally {
-        clearTimeout(tmr);
-      }
-    };
-
-    const extraLocales: [string, string][] = [
-      ['us', 'en'],
-      ['fr', 'fr'],
-      ['es', 'es'],
-      ['de', 'de'],
-      ['pt', 'pt-br'],
-      ['it', 'it'],
-      ['tr', 'tr'],
-      ['ru', 'ru'],
-      ['pl', 'pl'],
-      ['nl', 'nl'],
-      ['uk', 'en'],
-      ['mx', 'es'],
-      ['br', 'pt-br'],
-      ['au', 'en'],
-    ];
-
-    const localeResults = await Promise.allSettled(
-      extraLocales.map(([site, lang]) => fetchLocaleComments(cleanId, site, lang))
-    );
-    for (const lr of localeResults) {
-      if (lr.status === 'fulfilled' && lr.value.length > 0) {
-        ingestPhotoComments(lr.value);
-      }
-    }
-
-    // If still below 20 photo reviews and sibling color variants exist for the same product, pull their photo reviews too
-    if (photoReviews.length < TARGET_MIN_PHOTO_REVIEWS && colors.length > 1) {
-      const siblingIds = colors
-        .map((c) => c.goodsId)
-        .filter((gid) => gid && gid !== cleanId && /^\d{4,20}$/.test(gid))
-        .slice(0, 4);
-      if (siblingIds.length > 0) {
-        const siblingTasks: Promise<unknown[]>[] = [];
-        for (const sgid of siblingIds) {
-          siblingTasks.push(fetchLocaleComments(sgid, 'ar', 'ar'));
-          siblingTasks.push(fetchLocaleComments(sgid, 'us', 'en'));
-          siblingTasks.push(fetchLocaleComments(sgid, 'fr', 'fr'));
-        }
-        const siblingResults = await Promise.allSettled(siblingTasks);
-        for (const sr of siblingResults) {
-          if (sr.status === 'fulfilled' && sr.value.length > 0) {
-            ingestPhotoComments(sr.value);
-          }
-        }
-      }
-    }
-  }
 
   const isProductOffSale =
     rInfo.is_sold_out === 1 ||
@@ -2918,6 +3123,30 @@ export async function fetchSheinProductDetail(
     : 0;
   updateStockStatus(cleanId, productInStock);
 
+  // Track true highest variant/option price across sizes so price-asc sorting always uses full-product price
+  let maxOptionPriceUsd = priceUsd > 0 ? priceUsd : 0;
+  const inStockSizePrices = sizes
+    .filter((sz) => sz.inStock && sz.priceUsd && sz.priceUsd > 0)
+    .map((sz) => sz.priceUsd as number);
+  const allSizePrices = sizes
+    .filter((sz) => sz.priceUsd && sz.priceUsd > 0)
+    .map((sz) => sz.priceUsd as number);
+  const candidatePrices = inStockSizePrices.length > 0 ? inStockSizePrices : allSizePrices;
+  for (const sp of candidatePrices) {
+    if (sp > maxOptionPriceUsd) maxOptionPriceUsd = sp;
+  }
+  if (maxOptionPriceUsd > 0 && priceUsd > 0) {
+    setCachedMaxSkuPrice(cleanId, Math.max(1, maxOptionPriceUsd / priceUsd), maxOptionPriceUsd);
+    const existingIndexed = liveProductIndex.get(cleanId);
+    if (existingIndexed) {
+      existingIndexed.maxPriceUsd = maxOptionPriceUsd;
+      existingIndexed.sortPriceUsd = maxOptionPriceUsd;
+      if (maxOptionPriceUsd > priceUsd * 1.03) {
+        existingIndexed.isMultiPrice = true;
+      }
+    }
+  }
+
   const detail: LiveSheinProductDetail = {
     goodsId: cleanId,
     sku,
@@ -2925,6 +3154,7 @@ export async function fetchSheinProductDetail(
     categoryName,
     storeName,
     priceUsd: priceUsd > 0 ? priceUsd : 0,
+    maxPriceUsd: maxOptionPriceUsd > 0 ? maxOptionPriceUsd : priceUsd > 0 ? priceUsd : 0,
     originalPriceUsd,
     discountPercent,
     rating: Number.isFinite(ratingNum) && ratingNum > 0 ? Math.min(5, ratingNum) : 0,
@@ -2941,6 +3171,266 @@ export async function fetchSheinProductDetail(
   setBoundedCacheEntry(detailCache, cleanId, detail, CACHE_TTL_MS, MAX_DETAIL_CACHE);
 
   return detail;
+}
+
+const REVIEW_ARABIC_MONTHS = [
+  'يناير',
+  'فبراير',
+  'مارس',
+  'أبريل',
+  'مايو',
+  'يونيو',
+  'يوليو',
+  'أغسطس',
+  'سبتمبر',
+  'أكتوبر',
+  'نوفمبر',
+  'ديسمبر',
+];
+
+function formatExternalReviewDateAr(rev: Record<string, unknown>): string | undefined {
+  const rawTime = typeof rev.comment_time === 'string' ? rev.comment_time.trim() : '';
+  const m = rawTime.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (m) {
+    const yr = m[1];
+    const moIdx = Number.parseInt(m[2], 10) - 1;
+    const day = Number.parseInt(m[3], 10);
+    if (moIdx >= 0 && moIdx < 12 && day >= 1 && day <= 31) {
+      return `${day} ${REVIEW_ARABIC_MONTHS[moIdx]} ${yr}`;
+    }
+  }
+  const addSec = Number.parseInt(String(rev.add_time ?? ''), 10);
+  if (Number.isFinite(addSec) && addSec > 1_000_000_000) {
+    const dt = new Date(addSec * 1000);
+    if (!Number.isNaN(dt.getTime())) {
+      return `${dt.getUTCDate()} ${REVIEW_ARABIC_MONTHS[dt.getUTCMonth()]} ${dt.getUTCFullYear()}`;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Dedicated fast cached photo-review aggregator that gathers a large volume (up to 80 reviews / 150+ photos)
+ * of real customer review photos across regional storefronts and sibling color variants without blocking
+ * initial product modal opening. Strictly stars + photos only (zero comment text, zero source mentions).
+ */
+export async function fetchSheinProductPhotoReviews(
+  goodsId: string,
+  extraSiblingIds?: string[]
+): Promise<{ reviews: LiveSheinPhotoReview[]; totalPhotos: number }> {
+  const cleanId = goodsId.trim();
+  if (!/^\d{4,20}$/.test(cleanId)) {
+    return { reviews: [], totalPhotos: 0 };
+  }
+
+  const cached = photoReviewsCache.get(cleanId);
+  if (cached && Date.now() < cached.expiresAt) {
+    return cached.value;
+  }
+
+  const existingInflight = inflightPhotoReviewRequests.get(cleanId);
+  if (existingInflight) {
+    return existingInflight;
+  }
+
+  const task = (async (): Promise<{ reviews: LiveSheinPhotoReview[]; totalPhotos: number }> => {
+    const session = await getSheinUaeSession();
+    const MAX_PHOTO_REVIEWS = 80;
+    const collected: LiveSheinPhotoReview[] = [];
+    const seenReviewIds = new Set<string>();
+    const seenImgSignatures = new Set<string>();
+
+    const ingestPool = (pool: unknown[]) => {
+      for (let ci = 0; ci < pool.length && collected.length < MAX_PHOTO_REVIEWS; ci++) {
+        const entry = pool[ci];
+        if (!entry || typeof entry !== 'object') continue;
+        const rev = entry as Record<string, unknown>;
+        const rawImages = Array.isArray(rev.comment_image) ? rev.comment_image : [];
+        if (rawImages.length === 0) continue;
+
+        const cleanImages: { thumb: string; full: string }[] = [];
+        const seenLocal = new Set<string>();
+        for (const imgEntry of rawImages) {
+          if (!imgEntry || typeof imgEntry !== 'object') continue;
+          const im = imgEntry as Record<string, unknown>;
+          const thumbUrl = sanitizeSheinReviewImageUrl(
+            im.member_image_middle || im.member_image_original || im.member_image_small
+          );
+          const fullUrl =
+            sanitizeSheinReviewImageUrl(im.member_image_original || im.member_image_middle) ||
+            thumbUrl;
+          if (!thumbUrl || seenLocal.has(thumbUrl)) continue;
+          seenLocal.add(thumbUrl);
+          cleanImages.push({ thumb: thumbUrl, full: fullUrl });
+          if (cleanImages.length >= 6) break;
+        }
+        if (cleanImages.length === 0) continue;
+
+        const revId = String(rev.comment_id ?? '').trim() || `rev-${collected.length}-${ci}`;
+        const sig = cleanImages[0].thumb.replace(/^https?:\/\/[^/]+/i, '');
+        if (seenReviewIds.has(revId) || seenImgSignatures.has(sig)) continue;
+        seenReviewIds.add(revId);
+        seenImgSignatures.add(sig);
+
+        const parsedStars = Number.parseInt(String(rev.comment_rank ?? '5'), 10);
+        const stars = Number.isFinite(parsedStars)
+          ? Math.max(1, Math.min(5, parsedStars))
+          : 5;
+        const dateLabel = formatExternalReviewDateAr(rev);
+
+        collected.push({
+          id: revId,
+          rating: stars,
+          images: cleanImages,
+          ...(dateLabel ? { dateLabel } : {}),
+        });
+      }
+    };
+
+    const fetchLocaleComments = async (
+      targetGid: string,
+      site: string,
+      lang: string
+    ): Promise<unknown[]> => {
+      const ctrl = new AbortController();
+      const tmr = setTimeout(() => ctrl.abort(), 2800);
+      try {
+        const res = await fetch(
+          `https://m.shein.com/${site}/bff-api/product/get_goods_detail_realtime_data?_ver=1.1.8&_lang=${lang}&goods_id=${encodeURIComponent(targetGid)}`,
+          {
+            method: 'GET',
+            headers: {
+              'User-Agent': MOBILE_UA,
+              Accept: 'application/json, text/plain, */*',
+              'x-requested-with': 'XMLHttpRequest',
+              Cookie: session.cookieHeader,
+            },
+            signal: ctrl.signal,
+          }
+        );
+        if (!res.ok) return [];
+        const json = (await res.json()) as Record<string, unknown>;
+        const info = (json.info || {}) as Record<string, unknown>;
+        const cObj = (info.comment || {}) as Record<string, unknown>;
+        const combined: unknown[] = [];
+        if (Array.isArray(cObj.product_comments)) combined.push(...cObj.product_comments);
+        if (Array.isArray(cObj.store_product_comments)) combined.push(...cObj.store_product_comments);
+        return combined;
+      } catch {
+        return [];
+      } finally {
+        clearTimeout(tmr);
+      }
+    };
+
+    // Seed with any already-parsed reviews from detailCache
+    const cachedDet = detailCache.get(cleanId)?.value;
+    if (cachedDet && Array.isArray(cachedDet.photoReviews)) {
+      for (const rv of cachedDet.photoReviews) {
+        if (!rv || !Array.isArray(rv.images) || rv.images.length === 0) continue;
+        const sig = rv.images[0].thumb.replace(/^https?:\/\/[^/]+/i, '');
+        if (seenReviewIds.has(rv.id) || seenImgSignatures.has(sig)) continue;
+        seenReviewIds.add(rv.id);
+        seenImgSignatures.add(sig);
+        collected.push(rv);
+      }
+    }
+
+    // Collect sibling color IDs from parameter or detailCache
+    const siblingSet = new Set<string>();
+    const addSibs = (arr?: string[]) => {
+      if (!Array.isArray(arr)) return;
+      for (const rawId of arr) {
+        const sid = String(rawId || '').trim();
+        if (/^\d{4,20}$/.test(sid) && sid !== cleanId) {
+          siblingSet.add(sid);
+        }
+      }
+    };
+    addSibs(extraSiblingIds);
+    if (cachedDet && Array.isArray(cachedDet.colors)) {
+      addSibs(cachedDet.colors.map((c) => c.goodsId));
+    }
+    const siblingIds = Array.from(siblingSet).slice(0, 16);
+
+    const locales: [string, string][] = [
+      ['ar', 'ar'],
+      ['us', 'en'],
+      ['uk', 'en'],
+      ['fr', 'fr'],
+      ['es', 'es'],
+      ['de', 'de'],
+      ['pt', 'pt-br'],
+      ['it', 'it'],
+      ['tr', 'tr'],
+      ['ru', 'ru'],
+      ['pl', 'pl'],
+      ['nl', 'nl'],
+      ['mx', 'es'],
+      ['br', 'pt-br'],
+      ['au', 'en'],
+      ['ca', 'en'],
+      ['jp', 'ja'],
+      ['kr', 'ko'],
+      ['se', 'sv'],
+      ['sa', 'ar'],
+      ['eur', 'en'],
+      ['roe', 'en'],
+    ];
+
+    const tasks: Promise<unknown[]>[] = locales.map(([site, lang]) =>
+      fetchLocaleComments(cleanId, site, lang)
+    );
+
+    // Pull photo reviews from all sibling color variants in parallel so products yield a rich gallery of real customer photos
+    const sibLocales: [string, string][] = [
+      ['ar', 'ar'],
+      ['us', 'en'],
+      ['fr', 'fr'],
+      ['es', 'es'],
+      ['de', 'de'],
+      ['br', 'pt-br'],
+    ];
+    for (const sid of siblingIds) {
+      for (const [site, lang] of sibLocales) {
+        tasks.push(fetchLocaleComments(sid, site, lang));
+      }
+    }
+
+    const results = await Promise.allSettled(tasks);
+    for (const r of results) {
+      if (r.status === 'fulfilled' && r.value.length > 0) {
+        ingestPool(r.value);
+      }
+      if (collected.length >= MAX_PHOTO_REVIEWS) break;
+    }
+
+    // Prioritize reviews with more photos so the richest visual cards appear first
+    collected.sort((a, b) => b.images.length - a.images.length);
+
+    const totalPhotos = collected.reduce((sum, rv) => sum + rv.images.length, 0);
+    const payload = { reviews: collected, totalPhotos };
+    setBoundedCacheEntry(
+      photoReviewsCache,
+      cleanId,
+      payload,
+      PHOTO_REVIEWS_CACHE_TTL_MS,
+      MAX_PHOTO_REVIEWS_CACHE
+    );
+
+    // Also refresh cached detail entry in RAM so future opens get all photos instantly
+    const currentDet = detailCache.get(cleanId);
+    if (currentDet && collected.length > (currentDet.value.photoReviews?.length || 0)) {
+      currentDet.value.photoReviews = collected;
+    }
+
+    return payload;
+  })().finally(() => {
+    inflightPhotoReviewRequests.delete(cleanId);
+  });
+
+  inflightPhotoReviewRequests.set(cleanId, task);
+  return task;
 }
 
 export async function searchSheinLive(

@@ -16,6 +16,7 @@ import {
   createSheinShareCartLink,
   fetchSheinCatalogPage,
   fetchSheinProductDetail,
+  fetchSheinProductPhotoReviews,
   fetchSheinTrendTabs,
   getIndexedCatalogItemPrice,
   searchSheinLive,
@@ -978,6 +979,7 @@ async function startServer() {
       })),
     });
     try {
+      res.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=600');
       const trends = await fetchSheinTrendTabs();
       res.json({
         departments: CORE_SHEIN_CHANNELS.map(mapDept),
@@ -1017,6 +1019,7 @@ async function startServer() {
     try {
       const data = await fetchSheinCatalogPage({ channel, sub, brand, sort, page });
       data.items = applySyncedStockToItems(data.items);
+      res.setHeader('Cache-Control', 'public, max-age=120, stale-while-revalidate=300');
       res.json(data);
     } catch {
       res.status(502).json({
@@ -1043,6 +1046,31 @@ async function startServer() {
     }
   };
 
+  const handleProductPhotoReviews = async (req: Request, res: Response) => {
+    const goodsId = String(req.params.goodsId || '').trim();
+    if (!/^\d{4,20}$/.test(goodsId)) {
+      res.status(400).json({ error: 'معرف المنتج غير صحيح.' });
+      return;
+    }
+    const rawSibs =
+      typeof req.query.siblings === 'string' ? req.query.siblings.slice(0, 500) : '';
+    const siblingIds = rawSibs
+      ? rawSibs
+          .split(',')
+          .map((s) => s.trim())
+          .filter((s) => /^\d{4,20}$/.test(s))
+          .slice(0, 16)
+      : undefined;
+
+    try {
+      const data = await fetchSheinProductPhotoReviews(goodsId, siblingIds);
+      res.setHeader('Cache-Control', 'public, max-age=600, stale-while-revalidate=1200');
+      res.json(data);
+    } catch {
+      res.json({ reviews: [], totalPhotos: 0 });
+    }
+  };
+
   const handleSearch = async (req: Request, res: Response) => {
     const q =
       typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 200) : '';
@@ -1057,6 +1085,7 @@ async function startServer() {
 
     try {
       const result = await searchSheinLive(q, sort);
+      res.setHeader('Cache-Control', 'public, max-age=120, stale-while-revalidate=300');
       res.json(result);
     } catch {
       res.status(502).json({
@@ -1275,6 +1304,7 @@ async function startServer() {
 
   app.get('/api/fender/channels', handleChannels);
   app.get('/api/fender/catalog', handleCatalog);
+  app.get('/api/fender/product/:goodsId/reviews', handleProductPhotoReviews);
   app.get('/api/fender/product/:goodsId', handleProductDetail);
   app.get('/api/fender/search', handleSearch);
 
@@ -1711,6 +1741,19 @@ async function startServer() {
     } catch {
       startSilentStockSyncScheduler([]);
     }
+
+    // Silently pre-warm the default landing catalog and trend tabs so first visitors get instant RAM cache hits
+    void (async () => {
+      try {
+        await Promise.allSettled([
+          fetchSheinTrendTabs(),
+          fetchSheinCatalogPage({ channel: 'all', sort: 'price-asc', page: 1 }),
+        ]);
+        await fetchSheinCatalogPage({ channel: 'all', sort: 'price-asc', page: 2 }).catch(() => {});
+      } catch {
+        // Ignore silent pre-warm errors
+      }
+    })();
   });
 }
 

@@ -20,6 +20,10 @@
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="preconnect" href="https://img.ltwebstatic.com" crossorigin />
+    <link rel="preconnect" href="https://sheinsz.ltwebstatic.com" crossorigin />
+    <link rel="dns-prefetch" href="https://img.shein.com" />
+    <link rel="dns-prefetch" href="https://asiaex-image-api.goosiq10.workers.dev" />
     <link
       href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
       rel="stylesheet"
@@ -4652,6 +4656,73 @@
       }
 
       /* Customer Photo Reviews & Post-Delivery Rating UI */
+      .detail-option-warning {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        padding: 11px 13px;
+        border-radius: 12px;
+        background: #fffbeb;
+        border: 1px solid #f5d08a;
+        color: #78350f;
+        font-size: 12px;
+        line-height: 1.6;
+      }
+
+      .detail-option-warning-ico {
+        flex-shrink: 0;
+        width: 22px;
+        height: 22px;
+        border-radius: 8px;
+        background: #fef3c7;
+        border: 1px solid #fcd34d;
+        color: #b45309;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 13px;
+        font-weight: 800;
+        margin-top: 1px;
+      }
+
+      .detail-option-warning-title {
+        display: block;
+        font-size: 12.5px;
+        font-weight: 800;
+        color: #78350f;
+        margin-bottom: 2px;
+      }
+
+      .size-chip-price {
+        display: inline-block;
+        margin-inline-start: 6px;
+        font-size: 10.5px;
+        font-weight: 700;
+        opacity: 0.82;
+      }
+
+      .pm-reviews-more-btn {
+        width: 100%;
+        height: 40px;
+        border-radius: 11px;
+        border: 1px solid #dfdfd7;
+        background: #ffffff;
+        color: #0d0d0d;
+        font-size: 12.5px;
+        font-weight: 700;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        transition: background 0.15s ease, border-color 0.15s ease;
+      }
+
+      .pm-reviews-more-btn:hover {
+        background: #f5f5f0;
+        border-color: #c9c9be;
+      }
+
       .pm-reviews-section {
         margin-top: 16px;
         padding-top: 16px;
@@ -6164,6 +6235,26 @@
           return base;
         }
 
+        // For price-asc sorting, always rank each product by its HIGHEST option/variant price
+        // (e.g., full bag price rather than a cheap charm/accessory option inside the listing).
+        function itemSortIqd(it) {
+          if (!it) return 0;
+          var baseUnit = itemUnitIqd(it);
+          var highestUsd = Math.max(
+            Number(it.sortPriceUsd) || 0,
+            Number(it.maxPriceUsd) || 0,
+            Number(it.priceUsd) || 0
+          );
+          if (highestUsd > 0 && it.priceIqdDirect == null && it.priceIqd == null) {
+            var rawHigh = toIqd(highestUsd);
+            var effHigh = isClothingItem(it)
+              ? Math.max(250, Math.round(rawHigh * CLOTHING_DISCOUNT_MULTIPLIER))
+              : rawHigh;
+            return Math.max(baseUnit, effHigh);
+          }
+          return baseUnit;
+        }
+
         function itemOrigUnitIqd(it) {
           if (!it) return null;
           var baseOrig = rawItemOrigUnitIqd(it);
@@ -7289,6 +7380,8 @@
           expandedCustomerOrderItems: {},
           // Customer Product Reviews (post-delivery + verified buyer ratings)
           productReviewsCache: {},
+          photoReviewsLoading: false,
+          visiblePhotoReviewsLimit: 24,
           userReviewsMap: {},
           reviewModal: {
             open: false,
@@ -10692,16 +10785,97 @@
             return it && it.inStock === false ? 1 : 0;
           }
           if (sortMode === 'price-asc') {
-            copy.sort(function (a, b) {
-              var sr = stockRank(a) - stockRank(b);
-              if (sr !== 0) return sr;
-              return itemUnitIqd(a) - itemUnitIqd(b);
+            var inStock = [];
+            var outOfStock = [];
+            for (var i = 0; i < copy.length; i++) {
+              if (copy[i] && copy[i].inStock === false) outOfStock.push(copy[i]);
+              else if (copy[i]) inStock.push(copy[i]);
+            }
+            outOfStock.sort(function (a, b) {
+              return itemSortIqd(a) - itemSortIqd(b);
             });
+            if (inStock.length <= 2) {
+              inStock.sort(function (a, b) {
+                return itemSortIqd(a) - itemSortIqd(b);
+              });
+              return inStock.concat(outOfStock);
+            }
+
+            // Diversify cheapest items across departments (or subcategories within a single department)
+            // while ranking each product by its highest option price (itemSortIqd).
+            var deptSeen = {};
+            var deptCount = 0;
+            for (var d = 0; d < inStock.length; d++) {
+              var ch = inStock[d].channelHint;
+              if (ch && ch !== 'all' && !deptSeen[ch]) {
+                deptSeen[ch] = true;
+                deptCount++;
+              }
+            }
+            var useDeptBuckets = deptCount >= 2;
+            var bucketMap = {};
+            var bucketKeys = [];
+            for (var k = 0; k < inStock.length; k++) {
+              var item = inStock[k];
+              var bKey = useDeptBuckets
+                ? item.channelHint && item.channelHint !== 'all'
+                  ? String(item.channelHint)
+                  : String(item.categoryName || 'other').trim().toLowerCase()
+                : String(item.categoryName || 'other').trim().toLowerCase();
+              if (!bKey) bKey = 'other';
+              if (!bucketMap[bKey]) {
+                bucketMap[bKey] = [];
+                bucketKeys.push(bKey);
+              }
+              bucketMap[bKey].push(item);
+            }
+
+            if (bucketKeys.length <= 1) {
+              inStock.sort(function (a, b) {
+                return itemSortIqd(a) - itemSortIqd(b);
+              });
+              return inStock.concat(outOfStock);
+            }
+
+            var buckets = bucketKeys.map(function (key) {
+              var arr = bucketMap[key];
+              arr.sort(function (a, b) {
+                return itemSortIqd(a) - itemSortIqd(b);
+              });
+              return arr;
+            });
+            var ptrs = buckets.map(function () {
+              return 0;
+            });
+            var interleaved = [];
+            var remaining = inStock.length;
+            while (remaining > 0) {
+              var round = [];
+              for (var bi = 0; bi < buckets.length; bi++) {
+                if (ptrs[bi] < buckets[bi].length) {
+                  round.push({
+                    bi: bi,
+                    price: itemSortIqd(buckets[bi][ptrs[bi]]),
+                  });
+                }
+              }
+              if (round.length === 0) break;
+              round.sort(function (a, b) {
+                return a.price - b.price;
+              });
+              for (var ri = 0; ri < round.length; ri++) {
+                var idxB = round[ri].bi;
+                interleaved.push(buckets[idxB][ptrs[idxB]]);
+                ptrs[idxB] += 1;
+                remaining -= 1;
+              }
+            }
+            return interleaved.concat(outOfStock);
           } else if (sortMode === 'price-desc') {
             copy.sort(function (a, b) {
               var sr = stockRank(a) - stockRank(b);
               if (sr !== 0) return sr;
-              return itemUnitIqd(b) - itemUnitIqd(a);
+              return itemSortIqd(b) - itemSortIqd(a);
             });
           } else if (sortMode === 'discount') {
             copy.sort(function (a, b) {
@@ -11403,7 +11577,7 @@
 
           if (!isLoading && displayed.length > 0) {
             var gridHtml = '';
-            displayed.forEach(function (product) {
+            displayed.forEach(function (product, cardIdx) {
               var saleIqd = itemUnitIqd(product);
               var origIqd = itemOrigUnitIqd(product);
               var imgSrc = safeImgUrl(product.image);
@@ -11413,6 +11587,7 @@
               var productBrand = extractProductBrand(product);
               var isSoldOut = product.inStock === false;
               var isClothing = isClothingItem(product);
+              var isAboveFold = cardIdx < 8;
 
               var cardSavingsIqd =
                 origIqd && origIqd > saleIqd ? Math.round(origIqd - saleIqd) : 0;
@@ -11432,11 +11607,15 @@
                     escapeHtml(imgSrc) +
                     '" alt="' +
                     escapeHtml(cleanName) +
-                    '" loading="lazy" referrerpolicy="no-referrer" />' +
+                    '" loading="' +
+                    (isAboveFold ? 'eager' : 'lazy') +
+                    '"' +
+                    (isAboveFold ? ' fetchpriority="high"' : '') +
+                    ' decoding="async" referrerpolicy="no-referrer" />' +
                     (hoverSrc
                       ? '<img class="product-hover-img" src="' +
                         escapeHtml(hoverSrc) +
-                        '" alt="" aria-hidden="true" loading="lazy" referrerpolicy="no-referrer" />'
+                        '" alt="" aria-hidden="true" loading="lazy" decoding="async" referrerpolicy="no-referrer" />'
                       : '')
                   : '<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:#9a9a92;">' +
                     icon('bag', 28) +
@@ -11552,14 +11731,6 @@
             return;
           }
 
-          if (replace) {
-            state.loadingInitial = true;
-            state.catalogError = null;
-          } else {
-            state.loadingMore = true;
-          }
-          renderCatalog();
-
           var apiUrl =
             './api/fender/catalog?channel=' +
             encodeURIComponent(channel) +
@@ -11569,6 +11740,41 @@
             encodeURIComponent(effectiveSort) +
             (effectiveSub ? '&sub=' + encodeURIComponent(effectiveSub) : '') +
             (effectiveBrand ? '&brand=' + encodeURIComponent(effectiveBrand) : '');
+
+          var cachedCatalogPage = getCachedClientEntry(clientCatalogPageCache, apiUrl);
+          if (cachedCatalogPage && Array.isArray(cachedCatalogPage.items)) {
+            var cachedIncoming = cachedCatalogPage.items;
+            registerCatalogItems(cachedIncoming);
+            if (replace) {
+              state.products = cachedIncoming.slice();
+            } else {
+              var seenCached = {};
+              state.products.forEach(function (it) {
+                seenCached[it.goodsId] = true;
+              });
+              cachedIncoming.forEach(function (it) {
+                if (!seenCached[it.goodsId]) {
+                  seenCached[it.goodsId] = true;
+                  state.products.push(it);
+                }
+              });
+            }
+            state.page = targetPage;
+            state.hasMore = Boolean(cachedCatalogPage.hasMore) && cachedIncoming.length > 0;
+            state.loadingInitial = false;
+            state.loadingMore = false;
+            state.catalogError = null;
+            renderCatalog();
+            return;
+          }
+
+          if (replace) {
+            state.loadingInitial = true;
+            state.catalogError = null;
+          } else {
+            state.loadingMore = true;
+          }
+          renderCatalog();
 
           fetch(apiUrl)
             .then(function (res) {
@@ -11587,6 +11793,15 @@
               var incoming = Array.isArray(result.data.items)
                 ? result.data.items
                 : [];
+              if (incoming.length > 0) {
+                setCachedClientEntry(
+                  clientCatalogPageCache,
+                  apiUrl,
+                  { items: incoming, hasMore: Boolean(result.data.hasMore) },
+                  CLIENT_CATALOG_CACHE_TTL_MS,
+                  32
+                );
+              }
               registerCatalogItems(incoming);
               if (replace) {
                 state.products = incoming;
@@ -12114,7 +12329,11 @@
           });
 
           // 2. Customer Photo Reviews (STRICTLY stars + photos only, ZERO comment text, ZERO external source mention)
-          photoOnlyReviews.forEach(function (rv) {
+          var visibleLimit = Math.max(24, Number(state.visiblePhotoReviewsLimit) || 24);
+          var displayedPhotoRevs = photoOnlyReviews.slice(0, visibleLimit);
+          var remainingPhotoRevs = Math.max(0, photoOnlyReviews.length - displayedPhotoRevs.length);
+
+          displayedPhotoRevs.forEach(function (rv) {
             var rvImgs = rv.images.slice(0, 6);
             var imgsHtml = '<div class="pm-review-photos">';
             rvImgs.forEach(function (im) {
@@ -12130,7 +12349,7 @@
                 escapeHtml(thumbU) +
                 '" data-fallback-full="' +
                 escapeHtml(fallbackFull) +
-                '" alt="صورة من زبون" loading="lazy" referrerpolicy="no-referrer" onerror="window.__fenderHandleReviewImgErr && window.__fenderHandleReviewImgErr(this)" />' +
+                '" alt="صورة من زبون" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="window.__fenderHandleReviewImgErr && window.__fenderHandleReviewImgErr(this)" />' +
                 '</button>';
             });
             imgsHtml += '</div>';
@@ -12151,8 +12370,23 @@
 
           var bodyHtml = '';
           if (cardsHtml) {
-            bodyHtml = '<div class="pm-reviews-grid">' + cardsHtml + '</div>';
-          } else if (state.detailLoading || fsEntry.loading) {
+            bodyHtml =
+              '<div class="pm-reviews-grid">' +
+              cardsHtml +
+              '</div>' +
+              (remainingPhotoRevs > 0
+                ? '<button type="button" class="pm-reviews-more-btn" data-show-more-photo-reviews="1">' +
+                  icon('plus', 14) +
+                  '<span>عرض المزيد من صور الزبائن (+' +
+                  remainingPhotoRevs +
+                  ' تقييم بالصور)</span></button>'
+                : '') +
+              (state.photoReviewsLoading
+                ? '<div style="display:flex;align-items:center;justify-content:center;gap:6px;padding:6px 0;font-size:11.5px;color:#66665f;">' +
+                  icon('loader', 14) +
+                  '<span>جاري جلب المزيد من صور الزبائن...</span></div>'
+                : '');
+          } else if (state.detailLoading || state.photoReviewsLoading || fsEntry.loading) {
             bodyHtml =
               '<div style="display:flex;align-items:center;justify-content:center;gap:8px;padding:18px;font-size:12px;color:#66665f;">' +
               icon('loader', 16) +
@@ -12165,7 +12399,7 @@
           }
 
           return (
-            '<div class="pm-reviews-section">' +
+            '<div id="pm-reviews-slot" class="pm-reviews-section">' +
             '<div class="pm-reviews-header">' +
             '<div style="display:flex;flex-direction:column;gap:2px;">' +
             '<h3 style="margin:0;font-size:13.5px;font-weight:800;color:#0d0d0d;">آراء الزبائن وصورهم</h3>' +
@@ -12173,7 +12407,7 @@
             (photoOnlyReviews.length + fenderReviews.length > 0
               ? (photoOnlyReviews.length + fenderReviews.length) +
                 ' تقييم بالصور' +
-                (totalPhotoCount > 0 ? ' · ' + totalPhotoCount + ' صورة' : '')
+                (totalPhotoCount > 0 ? ' · ' + totalPhotoCount + ' صورة حقيقية' : '')
               : 'تقييمات النجوم وصور المشترين') +
             '</span></div>' +
             (combinedRating > 0
@@ -12318,8 +12552,12 @@
         }
 
         var CLIENT_STOCK_CACHE_TTL_MS = 90000;
+        var CLIENT_CATALOG_CACHE_TTL_MS = 300000;
+        var CLIENT_REVIEWS_CACHE_TTL_MS = 600000;
         var clientLiveStockCache = {};
         var clientDetailCache = {};
+        var clientCatalogPageCache = {};
+        var clientPhotoReviewsCache = {};
 
         function getCachedClientEntry(store, key) {
           var entry = store && store[key];
@@ -12453,6 +12691,80 @@
             .catch(function () {});
         }
 
+        function refreshProductReviewsSlotOnly() {
+          var slot = document.getElementById('pm-reviews-slot');
+          if (!slot || !state.selectedProduct) return;
+          var tmp = document.createElement('div');
+          tmp.innerHTML = renderProductReviewsSectionHtml(state.selectedProduct, state.productDetail);
+          var nextEl = tmp.firstElementChild;
+          if (nextEl && slot.parentNode) {
+            slot.parentNode.replaceChild(nextEl, slot);
+          }
+        }
+
+        function loadMoreProductPhotoReviews(goodsId, colorsList) {
+          if (!state.hasLiveApi || !/^\d{4,20}$/.test(String(goodsId || ''))) return;
+          var cachedRevs = getCachedClientEntry(clientPhotoReviewsCache, goodsId);
+          if (cachedRevs && Array.isArray(cachedRevs.reviews)) {
+            state.photoReviewsLoading = false;
+            if (state.activeGoodsId === goodsId && state.productDetail) {
+              state.productDetail.photoReviews = cachedRevs.reviews;
+              refreshProductReviewsSlotOnly();
+            }
+            return;
+          }
+
+          var sibIds = Array.isArray(colorsList)
+            ? colorsList
+                .map(function (c) {
+                  return c && c.goodsId ? String(c.goodsId).trim() : '';
+                })
+                .filter(function (id) {
+                  return /^\d{4,20}$/.test(id) && id !== goodsId;
+                })
+                .slice(0, 16)
+            : [];
+
+          state.photoReviewsLoading = true;
+          refreshProductReviewsSlotOnly();
+
+          var revUrl =
+            './api/fender/product/' +
+            encodeURIComponent(goodsId) +
+            '/reviews' +
+            (sibIds.length > 0 ? '?siblings=' + encodeURIComponent(sibIds.join(',')) : '');
+
+          fetch(revUrl)
+            .then(function (r) {
+              return r.ok ? r.json() : null;
+            })
+            .then(function (data) {
+              if (!data || !Array.isArray(data.reviews)) return;
+              setCachedClientEntry(clientPhotoReviewsCache, goodsId, data, CLIENT_REVIEWS_CACHE_TTL_MS, 80);
+              var detEntry = getCachedClientEntry(clientDetailCache, goodsId);
+              if (detEntry && data.reviews.length > (detEntry.photoReviews ? detEntry.photoReviews.length : 0)) {
+                detEntry.photoReviews = data.reviews;
+              }
+              if (state.activeGoodsId === goodsId && state.productDetail) {
+                if (
+                  data.reviews.length >=
+                  (Array.isArray(state.productDetail.photoReviews)
+                    ? state.productDetail.photoReviews.length
+                    : 0)
+                ) {
+                  state.productDetail.photoReviews = data.reviews;
+                }
+              }
+            })
+            .catch(function () {})
+            .finally(function () {
+              if (state.activeGoodsId === goodsId) {
+                state.photoReviewsLoading = false;
+                refreshProductReviewsSlotOnly();
+              }
+            });
+        }
+
         function openProductModal(product) {
           stopModalLiveStockPolling();
           state.selectedProduct = product;
@@ -12462,6 +12774,8 @@
           state.detailQuantity = 1;
           state.detailJustAdded = false;
           state.detailError = null;
+          state.photoReviewsLoading = false;
+          state.visiblePhotoReviewsLimit = 24;
           state.selectedSize = null;
           if (
             state.productDetail &&
@@ -12499,6 +12813,10 @@
           for (var pi = 0; pi < state.products.length; pi++) {
             if (state.products[pi].goodsId === goodsId) {
               state.products[pi].inStock = resolvedInStock;
+              if (detailData.maxPriceUsd && detailData.maxPriceUsd > 0) {
+                state.products[pi].maxPriceUsd = detailData.maxPriceUsd;
+                state.products[pi].sortPriceUsd = detailData.maxPriceUsd;
+              }
             }
           }
           if (!resolvedInStock) renderCatalog();
@@ -12526,6 +12844,9 @@
             state.detailError = null;
             applyLoadedProductDetail(goodsId, cachedDetail);
             renderProductModal();
+            if (!getCachedClientEntry(clientPhotoReviewsCache, goodsId)) {
+              loadMoreProductPhotoReviews(goodsId, cachedDetail.colors);
+            }
             return;
           }
           state.detailLoading = true;
@@ -12559,6 +12880,7 @@
                 100
               );
               applyLoadedProductDetail(goodsId, result.data);
+              loadMoreProductPhotoReviews(goodsId, result.data.colors);
             })
             .catch(function (err) {
               if (state.activeGoodsId !== goodsId) return;
@@ -12737,6 +13059,22 @@
             detail.sizes.forEach(function (sz, idx) {
               var isSel =
                 state.selectedSize && state.selectedSize.id === sz.id;
+              var szPriceTag = '';
+              if (sz.priceIqdDirect > 0 || (sz.priceUsd && sz.priceUsd > 0)) {
+                var rawSzIqd =
+                  sz.priceIqdDirect > 0
+                    ? applyPriceIncreaseIqd(sz.priceIqdDirect)
+                    : toIqd(sz.priceUsd);
+                var effSzIqd = itemIsClothing
+                  ? Math.max(250, Math.round(rawSzIqd * CLOTHING_DISCOUNT_MULTIPLIER))
+                  : rawSzIqd;
+                if (effSzIqd > 0) {
+                  szPriceTag =
+                    '<span class="size-chip-price tabular-nums">· ' +
+                    escapeHtml(formatIqd(effSzIqd)) +
+                    '</span>';
+                }
+              }
               sizesHtml +=
                 '<button type="button" class="size-chip' +
                 (isSel ? ' active' : '') +
@@ -12746,6 +13084,7 @@
                 (!sz.inStock ? ' disabled' : '') +
                 '>' +
                 escapeHtml(sz.name) +
+                szPriceTag +
                 '</button>';
             });
             sizesHtml += '</div>';
@@ -12954,6 +13293,12 @@
                 escapeHtml(state.detailError) +
                 '</div>'
               : '') +
+            '<div class="detail-option-warning" role="note">' +
+            '<span class="detail-option-warning-ico" aria-hidden="true">!</span>' +
+            '<div>' +
+            '<strong class="detail-option-warning-title">تنبيه مهم قبل الاختيار والإضافة للسلة</strong>' +
+            'يرجى الانتباه جيداً للصورة والخيار المحدد (اللون / النوع / القياس) وسعره قبل الإضافة للسلة؛ لأن بعض المنتجات تتضمن عدة خيارات بأسعار مختلفة (مثل إكسسوار أو قلادة صغيرة بسعر أقل مقارنة بالقطعة الكاملة كالحقيبة)، فتأكد أن الخيار الذي اخترته يطابق طلبك بالضبط.' +
+            '</div></div>' +
             colorsHtml +
             sizesHtml +
             '<div style="display:flex;align-items:center;justify-content:space-between;gap:16px;padding-top:4px;">' +
@@ -17209,7 +17554,7 @@
           hydrateReceiptThumbnails(els.adminModalContent);
         }
 
-        // Splash screen 3.2s lifecycle
+        // Fast non-blocking splash screen lifecycle (450ms total for rapid site entry)
         var splashDone = false;
         function finishSplash() {
           if (splashDone) return;
@@ -17218,12 +17563,12 @@
           setTimeout(function () {
             els.splash.classList.add('hidden');
             scheduleWelcomePopupCheck();
-          }, 300);
+          }, 220);
         }
         setTimeout(function () {
           if (!splashDone) els.splash.classList.add('exiting');
-        }, 2900);
-        setTimeout(finishSplash, 3200);
+        }, 250);
+        setTimeout(finishSplash, 450);
         els.splashSkip.addEventListener('click', finishSplash);
 
         // Infinite scroll observer for bottom sentinel
@@ -17475,6 +17820,13 @@
             }
             return;
           }
+          var morePhotoRevBtn = target.closest('[data-show-more-photo-reviews]');
+          if (morePhotoRevBtn) {
+            state.visiblePhotoReviewsLimit =
+              (Number(state.visiblePhotoReviewsLimit) || 24) + 24;
+            refreshProductReviewsSlotOnly();
+            return;
+          }
           var colorBtn = target.closest('[data-color-gid]');
           if (colorBtn) {
             var newGid = colorBtn.getAttribute('data-color-gid');
@@ -17482,6 +17834,7 @@
             if (newGid && newGid !== state.activeGoodsId) {
               state.activeGoodsId = newGid;
               state.detailJustAdded = false;
+              state.visiblePhotoReviewsLimit = 24;
               if (state.hasLiveApi) {
                 state.selectedSize = null;
                 loadLiveProductDetail(newGid);
@@ -18802,40 +19155,78 @@
         checkSharedCartParam();
         void initFirebase();
 
-        // 2. Opportunistically detect live Express backend (skipped on github.io / file://)
+        // 2. Parallel boot: detect Express backend & prefetch default live catalog simultaneously (zero waterfall!)
         var canProbeBackend =
           window.location.protocol !== 'file:' &&
           !/github\.io$/i.test(window.location.hostname || '');
 
         if (canProbeBackend && typeof AbortController !== 'undefined') {
+          var initCatalogUrl =
+            './api/fender/catalog?channel=all&page=1&sort=' +
+            encodeURIComponent(state.sortMode || 'price-asc');
           var ctrl = new AbortController();
           setTimeout(function () {
             ctrl.abort();
-          }, 3500);
-          fetch('./api/fender/channels', { signal: ctrl.signal })
+          }, 4500);
+
+          var channelsPromise = fetch('./api/fender/channels', { signal: ctrl.signal })
             .then(function (r) {
               if (!r.ok) throw new Error('no_api');
               return r.json();
             })
-            .then(function (data) {
-              if (
-                data &&
-                Array.isArray(data.departments) &&
-                data.departments.length > 0
-              ) {
-                state.hasLiveApi = true;
-                state.departments = data.departments;
-                if (Array.isArray(data.trends)) state.trends = data.trends;
-                renderNavAndTabs();
-                checkSharedCartParam();
-                if (!state.activeSearchQuery) {
-                  fetchChannelPage(state.activeChannel, 1, true);
-                }
-              }
+            .catch(function () {
+              return null;
+            });
+
+          var initialCatalogPromise = fetch(initCatalogUrl)
+            .then(function (r) {
+              return r.ok ? r.json() : null;
             })
             .catch(function () {
-              // Stay silently in self-contained static mode
+              return null;
             });
+
+          channelsPromise.then(function (data) {
+            if (
+              data &&
+              Array.isArray(data.departments) &&
+              data.departments.length > 0
+            ) {
+              state.hasLiveApi = true;
+              state.departments = data.departments;
+              if (Array.isArray(data.trends)) state.trends = data.trends;
+              renderNavAndTabs();
+              checkSharedCartParam();
+            }
+          });
+
+          initialCatalogPromise.then(function (catData) {
+            if (!catData || !Array.isArray(catData.items) || catData.items.length === 0) {
+              return;
+            }
+            state.hasLiveApi = true;
+            setCachedClientEntry(
+              clientCatalogPageCache,
+              initCatalogUrl,
+              { items: catData.items, hasMore: Boolean(catData.hasMore) },
+              CLIENT_CATALOG_CACHE_TTL_MS,
+              32
+            );
+            registerCatalogItems(catData.items);
+            if (
+              state.activeChannel === 'all' &&
+              !state.activeSearchQuery &&
+              !state.activeSubcategory &&
+              !state.activeBrand &&
+              state.page === 1
+            ) {
+              state.products = catData.items;
+              state.hasMore = Boolean(catData.hasMore);
+              state.loadingInitial = false;
+              state.catalogError = null;
+              renderCatalog();
+            }
+          });
         }
 
         // Anti-cloning / anti-scraping browser deterrence (keeps form inputs/copy buttons working)
