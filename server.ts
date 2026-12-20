@@ -114,6 +114,8 @@ function createRateLimiter(bucketName: string, maxRequests: number, windowMs: nu
 }
 
 const ALLOWED_APP_HOSTS = new Set([
+  'vndriq.store',
+  'www.vndriq.store',
   'vndr-store.onrender.com',
   'www.vndr-store.onrender.com',
   'ais-dev-qsg5bczeyxghlfzpmegnxi-3890821904.europe-west3.run.app',
@@ -1150,6 +1152,13 @@ async function startServer() {
       const file = req.file;
       if (!file || !file.buffer || file.buffer.byteLength === 0) {
         res.status(400).json({ error: 'لم يتم إرفاق أي ملف صورة للرفع.' });
+        return;
+      }
+
+      if (purpose === 'receipt' && file.buffer.byteLength >= 100 * 1024) {
+        res.status(400).json({
+          error: 'يجب أن يكون حجم صورة إيصال العربون أقل من 100 كيلوبايت قبل الرفع.',
+        });
         return;
       }
 
