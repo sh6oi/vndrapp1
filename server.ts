@@ -9,6 +9,7 @@ import { getAuth as getFirebaseAdminAuth } from 'firebase-admin/auth';
 import { createServer as createViteServer } from 'vite';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
+import zlib from 'node:zlib';
 import {
   CORE_SHEIN_CHANNELS,
   applySyncedStockToItems,
@@ -19,6 +20,7 @@ import {
   getIndexedCatalogItemPrice,
   searchSheinLive,
   startSilentStockSyncScheduler,
+  syncBatchLiveStock,
 } from './server/sheinCatalog.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -870,10 +872,222 @@ function sanitizeSharedCartItem(raw: unknown): SharedFenderCartItem | null {
   };
 }
 
+const rateBucketsSweepInterval = setInterval(() => {
+  const now = Date.now();
+  for (const [key, bucket] of rateBuckets.entries()) {
+    if (!bucket || now >= bucket.resetAt) {
+      rateBuckets.delete(key);
+    }
+  }
+}, 5 * 60 * 1000);
+if (typeof rateBucketsSweepInterval.unref === 'function') {
+  rateBucketsSweepInterval.unref();
+}
+
+const COMPRESSIBLE_CONTENT_TYPE_RE =
+  /^(?:text\/(?:html|css|plain|javascript|xml)|application\/(?:json|javascript|xml|x-javascript)|image\/svg\+xml)/i;
+
+function createHttpCompressionMiddleware() {
+  return (req: Request, res: Response, next: () => void) => {
+    if (req.method === 'HEAD' || req.method === 'OPTIONS') {
+      next();
+      return;
+    }
+    const acceptEncoding = String(req.headers['accept-encoding'] || '').toLowerCase();
+    const chosenEncoding: 'br' | 'gzip' | null = /\bbr\b/.test(acceptEncoding)
+      ? 'br'
+      : /\bgzip\b/.test(acceptEncoding)
+        ? 'gzip'
+        : null;
+
+    if (!chosenEncoding) {
+      next();
+      return;
+    }
+
+    const origWrite = res.write.bind(res);
+    const origEnd = res.end.bind(res);
+    const origOn = res.on.bind(res);
+    const origWriteHead = res.writeHead.bind(res);
+
+    let decided = false;
+    let compressStream: zlib.BrotliCompress | zlib.Gzip | null = null;
+    let streamEnded = false;
+
+    const appendVaryAcceptEncoding = () => {
+      const prevVary = res.getHeader('Vary');
+      if (!prevVary) {
+        res.setHeader('Vary', 'Accept-Encoding');
+      } else {
+        const str = Array.isArray(prevVary) ? prevVary.join(', ') : String(prevVary);
+        if (!/\baccept-encoding\b/i.test(str)) {
+          res.setHeader('Vary', `${str}, Accept-Encoding`);
+        }
+      }
+    };
+
+    const initCompressionIfEligible = (firstChunkLen: number): boolean => {
+      if (decided) return compressStream !== null;
+      decided = true;
+
+      if (
+        res.headersSent ||
+        res.statusCode < 200 ||
+        res.statusCode === 204 ||
+        res.statusCode === 304 ||
+        res.getHeader('Content-Encoding')
+      ) {
+        return false;
+      }
+
+      const contentType = String(res.getHeader('Content-Type') || '');
+      if (!COMPRESSIBLE_CONTENT_TYPE_RE.test(contentType)) {
+        return false;
+      }
+
+      const rawLen = res.getHeader('Content-Length');
+      const declaredLen = rawLen !== undefined ? Number(rawLen) : NaN;
+      if (Number.isFinite(declaredLen) && declaredLen < 1024) {
+        return false;
+      }
+      if (!Number.isFinite(declaredLen) && firstChunkLen > 0 && firstChunkLen < 1024 && streamEnded) {
+        return false;
+      }
+
+      res.removeHeader('Content-Length');
+      res.setHeader('Content-Encoding', chosenEncoding);
+      appendVaryAcceptEncoding();
+
+      const compressor =
+        chosenEncoding === 'br'
+          ? zlib.createBrotliCompress({
+              params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 4 },
+            })
+          : zlib.createGzip({ level: 6 });
+
+      compressor.on('data', (chunk: Buffer) => {
+        if (!origWrite(chunk)) {
+          compressor.pause();
+        }
+      });
+      compressor.on('end', () => {
+        origEnd();
+      });
+      compressor.on('error', () => {
+        if (!res.writableEnded) {
+          origEnd();
+        }
+      });
+      origOn('drain', () => {
+        compressor.resume();
+      });
+
+      compressStream = compressor;
+      return true;
+    };
+
+    res.writeHead = function (
+      statusCode: number,
+      statusMessageOrHeaders?: unknown,
+      maybeHeaders?: unknown
+    ): Response {
+      res.statusCode = statusCode;
+      const headersObj =
+        statusMessageOrHeaders && typeof statusMessageOrHeaders === 'object'
+          ? (statusMessageOrHeaders as Record<string, string | number | readonly string[]>)
+          : maybeHeaders && typeof maybeHeaders === 'object'
+            ? (maybeHeaders as Record<string, string | number | readonly string[]>)
+            : null;
+      if (headersObj && !Array.isArray(headersObj)) {
+        for (const [k, v] of Object.entries(headersObj)) {
+          if (v !== undefined) res.setHeader(k, v as string | number | readonly string[]);
+        }
+      }
+      initCompressionIfEligible(2048);
+      if (typeof statusMessageOrHeaders === 'string') {
+        return origWriteHead(statusCode, statusMessageOrHeaders);
+      }
+      return origWriteHead(statusCode);
+    } as typeof res.writeHead;
+
+    res.write = function (
+      chunk: unknown,
+      encodingOrCb?: BufferEncoding | ((error?: Error | null) => void),
+      cb?: (error?: Error | null) => void
+    ): boolean {
+      const bufLen =
+        typeof chunk === 'string'
+          ? Buffer.byteLength(chunk)
+          : Buffer.isBuffer(chunk)
+            ? chunk.length
+            : 0;
+      if (initCompressionIfEligible(bufLen) && compressStream) {
+        if (typeof encodingOrCb === 'function') {
+          return compressStream.write(chunk as Uint8Array | string, encodingOrCb);
+        }
+        return encodingOrCb
+          ? compressStream.write(chunk as Uint8Array | string, encodingOrCb, cb)
+          : compressStream.write(chunk as Uint8Array | string, cb);
+      }
+      return origWrite(chunk as Uint8Array | string, encodingOrCb as BufferEncoding, cb);
+    } as typeof res.write;
+
+    res.end = function (
+      chunk?: unknown,
+      encodingOrCb?: BufferEncoding | (() => void),
+      cb?: () => void
+    ): Response {
+      streamEnded = true;
+      const hasChunk = chunk !== undefined && chunk !== null && typeof chunk !== 'function';
+      const bufLen = hasChunk
+        ? typeof chunk === 'string'
+          ? Buffer.byteLength(chunk)
+          : Buffer.isBuffer(chunk)
+            ? chunk.length
+            : 0
+        : 0;
+
+      if (initCompressionIfEligible(bufLen) && compressStream) {
+        if (hasChunk) {
+          if (typeof encodingOrCb === 'function') {
+            compressStream.end(chunk as Uint8Array | string, encodingOrCb);
+          } else if (encodingOrCb) {
+            compressStream.end(chunk as Uint8Array | string, encodingOrCb, cb);
+          } else {
+            compressStream.end(chunk as Uint8Array | string, cb);
+          }
+        } else if (typeof chunk === 'function') {
+          compressStream.end(chunk as () => void);
+        } else {
+          compressStream.end();
+        }
+        return res;
+      }
+
+      if (typeof chunk === 'function') {
+        origEnd(chunk as () => void);
+      } else if (typeof encodingOrCb === 'function') {
+        origEnd(chunk as Uint8Array | string, encodingOrCb);
+      } else if (encodingOrCb) {
+        origEnd(chunk as Uint8Array | string, encodingOrCb, cb);
+      } else if (hasChunk) {
+        origEnd(chunk as Uint8Array | string);
+      } else {
+        origEnd();
+      }
+      return res;
+    } as typeof res.end;
+
+    next();
+  };
+}
+
 async function startServer() {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
+  app.set('etag', 'weak');
+  app.use(createHttpCompressionMiddleware());
 
   // Baseline Security Headers (iframe-safe for AI Studio preview, popup-safe for Google Auth)
   app.use((_req: Request, res: Response, next) => {
@@ -992,10 +1206,14 @@ async function startServer() {
       typeof req.query.brand === 'string' && req.query.brand.trim()
         ? req.query.brand.trim().slice(0, 48)
         : '';
+    const sort =
+      typeof req.query.sort === 'string' && req.query.sort.trim()
+        ? req.query.sort.trim().slice(0, 24)
+        : 'price-asc';
     const page = Number.parseInt(String(req.query.page ?? '1'), 10) || 1;
 
     try {
-      const data = await fetchSheinCatalogPage({ channel, sub, brand, page });
+      const data = await fetchSheinCatalogPage({ channel, sub, brand, sort, page });
       data.items = applySyncedStockToItems(data.items);
       res.json(data);
     } catch {
@@ -1013,7 +1231,8 @@ async function startServer() {
     }
 
     try {
-      const detail = await fetchSheinProductDetail(goodsId);
+      res.setHeader('Cache-Control', 'no-store');
+      const detail = await fetchSheinProductDetail(goodsId, true, true);
       res.json(detail);
     } catch {
       res.status(502).json({
@@ -1025,13 +1244,17 @@ async function startServer() {
   const handleSearch = async (req: Request, res: Response) => {
     const q =
       typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 200) : '';
+    const sort =
+      typeof req.query.sort === 'string' && req.query.sort.trim()
+        ? req.query.sort.trim().slice(0, 24)
+        : 'price-asc';
     if (!q) {
       res.json({ items: [], suggestions: [] });
       return;
     }
 
     try {
-      const result = await searchSheinLive(q);
+      const result = await searchSheinLive(q, sort);
       res.json(result);
     } catch {
       res.status(502).json({
@@ -1082,7 +1305,12 @@ async function startServer() {
       }
 
       const purposeRaw = typeof req.body?.purpose === 'string' ? req.body.purpose.trim() : 'receipt';
-      const purpose = purposeRaw === 'product' ? 'product' : 'receipt';
+      const purpose =
+        purposeRaw === 'product'
+          ? 'product'
+          : purposeRaw === 'review'
+            ? 'review'
+            : 'receipt';
       if (purpose === 'product' && !caller.isAdmin) {
         res.status(403).json({ error: 'غير مصرح لك برفع صور المنتجات. الصلاحية للإدارة فقط.' });
         return;
@@ -1106,17 +1334,18 @@ async function startServer() {
       if (!r2Token) {
         res.status(503).json({
           code: 'R2_NOT_CONFIGURED',
-          fallback: purpose === 'receipt' ? 'firestore' : undefined,
+          fallback: purpose === 'receipt' || purpose === 'review' ? 'firestore' : undefined,
           error:
-            purpose === 'receipt'
-              ? 'تعذر رفع الإيصال عبر R2، جاري الحفظ الآمن البديل.'
+            purpose === 'receipt' || purpose === 'review'
+              ? 'جاري الحفظ الآمن البديل للصورة.'
               : 'خدمة تخزين الصور R2 غير مهيأة بعد: يرجى ضبط R2_ADMIN_TOKEN في متغيرات البيئة على الخادم.',
         });
         return;
       }
 
       try {
-        const safePrefix = purpose === 'product' ? 'product' : 'receipt';
+        const safePrefix =
+          purpose === 'product' ? 'product' : purpose === 'review' ? 'review' : 'receipt';
         const randTag = crypto.randomBytes(4).toString('hex');
         const safeFilename = `${safePrefix}-${Date.now()}-${randTag}.${detected.ext}`;
 
@@ -1247,7 +1476,35 @@ async function startServer() {
   app.get('/api/fender/product/:goodsId', handleProductDetail);
   app.get('/api/fender/search', handleSearch);
 
+  const stockSyncLimiter = createRateLimiter('stockSync', 60, 60_000);
+
+  app.post('/api/fender/stock/sync', stockSyncLimiter, async (req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    const rawIds = Array.isArray(req.body?.goodsIds) ? req.body.goodsIds : [];
+    const forceFresh = req.body?.force === true;
+    const ids = Array.from(
+      new Set(
+        rawIds
+          .map((x: unknown) => String(x || '').trim())
+          .filter((id: string) => /^\d{4,20}$/.test(id))
+      )
+    ).slice(0, 30) as string[];
+
+    if (ids.length === 0) {
+      res.json({ stock: {} });
+      return;
+    }
+
+    try {
+      const stock = await syncBatchLiveStock(ids, forceFresh);
+      res.json({ stock });
+    } catch {
+      res.json({ stock: {} });
+    }
+  });
+
   app.post('/api/fender/verify-prices', sensitiveApiLimiter, async (req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
     const caller = await requireVerifiedFirebaseUser(req);
     if (!caller) {
       res.status(401).json({ error: 'يرجى تسجيل الدخول للتحقق من الأسعار.' });
@@ -1262,34 +1519,76 @@ async function startServer() {
       )
     ).slice(0, 40) as string[];
 
-    const prices: Record<string, { priceUsd: number; originalPriceUsd: number | null; inStock: boolean }> = {};
+    const prices: Record<
+      string,
+      {
+        priceUsd: number;
+        originalPriceUsd: number | null;
+        inStock: boolean;
+        stockCount?: number;
+        sizes?: Array<{ id: string; name: string; skuCode: string; stock: number; inStock: boolean }>;
+      }
+    > = {};
     const missingIds: string[] = [];
     for (const gid of ids) {
       const info = getIndexedCatalogItemPrice(gid);
       if (info) {
-        prices[gid] = info;
+        prices[gid] = { ...info };
       } else {
         missingIds.push(gid);
       }
     }
 
+    const liveStockPromise = syncBatchLiveStock(ids);
+
     if (missingIds.length > 0) {
       const fetchMissing = Promise.allSettled(
         missingIds.slice(0, 12).map(async (gid) => {
-          const detail = await fetchSheinProductDetail(gid);
+          const detail = await fetchSheinProductDetail(gid, true, true);
           if (detail && detail.priceUsd > 0) {
             prices[gid] = {
               priceUsd: detail.priceUsd,
               originalPriceUsd: detail.originalPriceUsd,
               inStock: detail.inStock !== false,
+              stockCount: detail.stockCount,
+              sizes: detail.sizes.map((s) => ({
+                id: s.id,
+                name: s.name,
+                skuCode: s.skuCode,
+                stock: s.stock,
+                inStock: s.inStock,
+              })),
             };
           }
         })
       );
       await Promise.race([
         fetchMissing,
-        new Promise<void>((resolve) => setTimeout(resolve, 2500)),
+        new Promise<void>((resolve) => setTimeout(resolve, 3500)),
       ]);
+    }
+
+    const liveStockMap = await Promise.race([
+      liveStockPromise,
+      new Promise<Record<string, never>>((resolve) => setTimeout(() => resolve({}), 4500)),
+    ]);
+
+    for (const gid of ids) {
+      const live = liveStockMap[gid];
+      if (!live) continue;
+      if (prices[gid]) {
+        prices[gid].inStock = live.inStock;
+        prices[gid].stockCount = live.stockCount;
+        prices[gid].sizes = live.sizes;
+      } else {
+        prices[gid] = {
+          priceUsd: 0,
+          originalPriceUsd: null,
+          inStock: live.inStock,
+          stockCount: live.stockCount,
+          sizes: live.sizes,
+        };
+      }
     }
 
     res.json({ prices });
@@ -1325,6 +1624,106 @@ async function startServer() {
       }
       res.status(502).json({
         error: 'تعذر توليد رابط سلة شي إن حالياً. يمكنك فتح المنتجات بشكل فردي أو المحاولة لاحقاً.',
+      });
+    }
+  });
+
+  app.post('/api/admin/resolve-product-url', sensitiveApiLimiter, async (req: Request, res: Response) => {
+    const caller = await requireVerifiedFirebaseUser(req);
+    if (!caller) {
+      res.status(401).json({ error: 'يرجى تسجيل الدخول بحساب الإدارة أولاً.' });
+      return;
+    }
+    if (!caller.isAdmin) {
+      res.status(403).json({ error: 'هذه الميزة مخصصة لحساب الإدارة فقط.' });
+      return;
+    }
+
+    const rawInput = typeof req.body?.url === 'string' ? req.body.url.trim() : '';
+    if (!rawInput || rawInput.length > 2000) {
+      res.status(400).json({ error: 'يرجى لصق رابط منتج صالح أو معرف المنتج.' });
+      return;
+    }
+
+    const extractGoodsIdFromText = (text: string): string => {
+      if (/^\d{4,20}$/.test(text.trim())) return text.trim();
+      const patterns = [
+        /-p-(\d{4,20})(?:\.html|\b)/i,
+        /[?&](?:goods_id|goodsId|productId|product)=(\d{4,20})\b/i,
+        /\/p\/(\d{4,20})\b/i,
+        /"goods_id"\s*:\s*"?(\d{4,20})"?/i,
+        /goods_detail\?[^"'\\s]*goods_id=(\d{4,20})/i,
+      ];
+      for (const re of patterns) {
+        const m = text.match(re);
+        if (m?.[1]) return m[1];
+      }
+      return '';
+    };
+
+    try {
+      let goodsId = extractGoodsIdFromText(rawInput);
+
+      if (!goodsId) {
+        const sheinUrl = extractSheinUrl(rawInput);
+        if (sheinUrl) {
+          const hop = await safeSheinFetch(sheinUrl, {
+            method: 'GET',
+            headers: {
+              'User-Agent':
+                'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1',
+              Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+              'Accept-Language': 'ar-AE,ar;q=0.9,en-US;q=0.8',
+            },
+          });
+          goodsId = extractGoodsIdFromText(hop.finalUrl.toString());
+          if (!goodsId) {
+            const html = await hop.response.text();
+            goodsId = extractGoodsIdFromText(html.slice(0, 60000));
+          }
+        }
+      }
+
+      if (!goodsId) {
+        res.status(400).json({
+          error: 'تعذر استخراج رقم المنتج تلقائياً من الرابط. يمكنك كتابة تفاصيل المنتج البديل يدوياً أدناه.',
+        });
+        return;
+      }
+
+      const detail = await fetchSheinProductDetail(goodsId, true, true);
+      const sizes = Array.isArray(detail.sizes) ? detail.sizes : [];
+      const firstSize =
+        sizes.find((s) => s.inStock)?.name || sizes[0]?.name || '';
+      const firstSku =
+        sizes.find((s) => s.inStock && s.skuCode)?.skuCode ||
+        sizes[0]?.skuCode ||
+        detail.sku ||
+        '';
+      const firstColor =
+        Array.isArray(detail.colors) && detail.colors[0]?.name
+          ? detail.colors[0].name
+          : '';
+
+      res.json({
+        goodsId,
+        name: detail.name || `منتج #${goodsId}`,
+        image: (Array.isArray(detail.images) ? detail.images[0] : '') || '',
+        priceUsd: Number(detail.priceUsd || 0),
+        originalPriceUsd: Number(detail.originalPriceUsd || detail.priceUsd || 0),
+        sku: firstSku || detail.sku || '',
+        size: firstSize,
+        colorName: firstColor,
+        sizes: sizes.map((s) => ({
+          name: s.name,
+          inStock: s.inStock,
+          skuCode: s.skuCode || '',
+        })),
+        sheinUrl: `https://m.shein.com/ar/product-p-${encodeURIComponent(goodsId)}.html?countryCode=AE`,
+      });
+    } catch {
+      res.status(502).json({
+        error: 'تعذر جلب تفاصيل المنتج تلقائياً حالياً. يمكنك إضافة الرابط وتفاصيل المنتج البديل يدوياً.',
       });
     }
   });
@@ -1480,22 +1879,26 @@ async function startServer() {
     const distPath = path.resolve(__dirname, 'dist');
     app.use(
       express.static(distPath, {
+        etag: true,
+        lastModified: true,
         setHeaders: (res, filePath) => {
           if (filePath.endsWith('.html')) {
-            res.setHeader('Cache-Control', 'no-store');
+            res.setHeader('Cache-Control', 'public, no-cache, must-revalidate');
+          } else if (/[\\/]assets[\\/]/.test(filePath)) {
+            res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
           }
         },
       })
     );
     app.get('*', (_req: Request, res: Response) => {
-      res.setHeader('Cache-Control', 'no-store');
+      res.setHeader('Cache-Control', 'public, no-cache, must-revalidate');
       res.sendFile(path.join(distPath, 'index.html'));
     });
   }
 
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`Server listening on http://0.0.0.0:${PORT}`);
-    // Silently verify stock availability every 12 hours in the background
+    // Silently verify stock availability every 30 minutes in the background
     try {
       const htmlPath = path.resolve(__dirname, 'index.html');
       const htmlRaw = fs.readFileSync(htmlPath, 'utf8');

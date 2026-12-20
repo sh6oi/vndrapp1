@@ -47,6 +47,22 @@
           "type": "string",
           "maxLength": 64
         },
+        "referralCodeUsed": {
+          "type": "boolean"
+        },
+        "usedReferralCode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 24,
+          "pattern": "^FN[A-Z0-9_\\-]+$"
+        },
+        "lastReferralOrderId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "ordersCount": {
+          "type": "integer"
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time"
@@ -60,7 +76,7 @@
     },
     "ReferralCode": {
       "title": "ReferralCode",
-      "description": "Unique friend referral code issued per registered user; grants 5% friend discount and 3% owner reward after shipment without exposing private owner PII or earnings",
+      "description": "Unique friend referral code issued per registered user; grants one-time 3% friend discount on orders exceeding 100,000 IQD and fixed 3,000 IQD owner reward after full delivery without exposing private owner PII or earnings",
       "type": "object",
       "properties": {
         "code": {
@@ -227,7 +243,7 @@
     },
     "FenderOrder": {
       "title": "FenderOrder",
-      "description": "Customer order saved in Firestore with free Iraq delivery, first-order 10% discount, referral reward, store wallet usage, minimum 5 items, and 10% deposit verification",
+      "description": "Customer order saved in Firestore with free Iraq delivery for the first 3 orders or orders exceeding 10 items (5,000 IQD otherwise), no first-order 10% discount, referral reward, store wallet usage, minimum 5 items, and 10% deposit verification",
       "type": "object",
       "properties": {
         "orderId": {
@@ -390,7 +406,7 @@
     },
     "PromoCoupon": {
       "title": "PromoCoupon",
-      "description": "Admin-managed promo discount code validated on checkout",
+      "description": "Admin-managed promo discount code validated on checkout with optional minimum order threshold in IQD",
       "type": "object",
       "properties": {
         "code": {
@@ -406,6 +422,10 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 120
+        },
+        "minOrderIqd": {
+          "type": "integer",
+          "description": "Optional minimum order amount in IQD required to activate the coupon (0 or omitted means no minimum)"
         },
         "active": {
           "type": "boolean"
@@ -543,7 +563,7 @@
     },
     "WalletLog": {
       "title": "WalletLog",
-      "description": "Immutable admin-issued wallet credit, compensation, or 3% referral reward entry",
+      "description": "Immutable admin-issued wallet credit, compensation, or fixed 3,000 IQD referral reward entry",
       "type": "object",
       "properties": {
         "logId": { "type": "string", "minLength": 1, "maxLength": 128 },
@@ -612,6 +632,115 @@
         }
       },
       "required": ["orderId", "trackingCode", "updatedAt"]
+    },
+    "ProductReview": {
+      "title": "ProductReview",
+      "description": "Verified post-delivery customer product rating with star count (1-5) and optional customer photos; strictly created only for orders with status delivered",
+      "type": "object",
+      "properties": {
+        "reviewId": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "orderId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "goodsId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "productName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 220
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "reviewerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "rating": {
+          "type": "integer"
+        },
+        "images": {
+          "type": "array"
+        },
+        "verifiedPurchase": {
+          "type": "boolean"
+        },
+        "approved": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "reviewId",
+        "orderId",
+        "goodsId",
+        "productName",
+        "ownerId",
+        "reviewerName",
+        "rating",
+        "images",
+        "verifiedPurchase",
+        "approved",
+        "createdAt"
+      ]
+    },
+    "ReviewImage": {
+      "title": "ReviewImage",
+      "description": "Fallback customer review image document stored when Cloudflare R2 is not configured; strictly created by verified owners of delivered orders",
+      "type": "object",
+      "properties": {
+        "imageId": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 50,
+          "pattern": "^RV[A-Z0-9]{6,48}$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "orderId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "mimeType": {
+          "type": "string",
+          "enum": ["image/jpeg", "image/webp", "image/png"]
+        },
+        "imageBase64": {
+          "type": "string",
+          "minLength": 100,
+          "maxLength": 220000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["imageId", "ownerId", "orderId", "mimeType", "imageBase64", "createdAt"]
     }
   },
   "firestore": {
@@ -625,11 +754,11 @@
     },
     "/users/{userId}/walletLogs/{logId}": {
       "schema": { "$ref": "#/entities/WalletLog" },
-      "description": "Admin-issued wallet credits, damaged/lost shipping compensations, and 3% referral rewards"
+      "description": "Admin-issued wallet credits, damaged/lost shipping compensations, and fixed 3,000 IQD referral rewards"
     },
     "/referrals/{code}": {
       "schema": { "$ref": "#/entities/ReferralCode" },
-      "description": "Friend referral codes (5% friend discount, 3% referrer reward upon order shipment; verified-user lookup without exposing owner PII or earnings)"
+      "description": "Friend referral codes (one-time 3% friend discount on orders exceeding 100,000 IQD, fixed 3,000 IQD referrer reward upon full delivery; verified-user lookup without exposing owner PII or earnings)"
     },
     "/carts/{userId}": {
       "schema": { "$ref": "#/entities/UserCart" },
@@ -637,7 +766,7 @@
     },
     "/orders/{orderId}": {
       "schema": { "$ref": "#/entities/FenderOrder" },
-      "description": "Submitted Fender Store orders with Iraqi governorate, delivery address, first-order/referral discounts, wallet deduction, minimum 5 items, and 10% deposit proof"
+      "description": "Submitted Fender Store orders with Iraqi governorate, delivery address, delivery fee (0 IQD for first 3 orders or >10 items; 5,000 IQD otherwise), referral/coupon discounts, wallet deduction, minimum 5 items, and 10% deposit proof"
     },
     "/adminOrderMeta/{orderId}": {
       "schema": { "$ref": "#/entities/AdminOrderMeta" },
@@ -649,7 +778,7 @@
     },
     "/coupons/{code}": {
       "schema": { "$ref": "#/entities/PromoCoupon" },
-      "description": "Admin-managed promo discount codes (single get allowed on checkout, list restricted to admin)"
+      "description": "Admin-managed promo discount codes with optional minOrderIqd threshold (single get allowed on checkout, list restricted to admin)"
     },
     "/products/{productId}": {
       "schema": { "$ref": "#/entities/AdminProduct" },
@@ -658,6 +787,14 @@
     "/settings/{docId}": {
       "schema": { "$ref": "#/entities/StoreSettings" },
       "description": "Public storefront support & deposit payment configuration (docId: store)"
+    },
+    "/productReviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/ProductReview" },
+      "description": "Verified customer product ratings and photos submitted after order delivery (public read when approved, create gated on delivered order ownership)"
+    },
+    "/reviewImages/{imageId}": {
+      "schema": { "$ref": "#/entities/ReviewImage" },
+      "description": "Fallback customer review image vault when Cloudflare R2 is unavailable (public single get by valid ID, create gated on delivered order ownership)"
     }
   }
 }

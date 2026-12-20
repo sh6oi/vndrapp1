@@ -78,6 +78,57 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    function isValidReviewImageDocId(id) {
+      return id is string
+        && id.size() >= 8
+        && id.size() <= 50
+        && id.matches('^RV[A-Z0-9]{6,48}$');
+    }
+
+    function isValidReviewImageUrl(url) {
+      return url is string
+        && url.size() >= 10
+        && url.size() <= 500
+        && (
+          url.matches('^reviewimg://RV[A-Z0-9]{6,48}$')
+          || url.matches('^https://asiaex-image-api\\.goosiq10\\.workers\\.dev/image/.+$')
+        );
+    }
+
+    function isValidReviewImage(data, imageId) {
+      return data.keys().hasAll(['imageId', 'ownerId', 'orderId', 'mimeType', 'imageBase64', 'createdAt'])
+        && data.keys().hasOnly(['imageId', 'ownerId', 'orderId', 'mimeType', 'imageBase64', 'createdAt'])
+        && data.imageId is string && data.imageId == imageId && isValidReviewImageDocId(data.imageId)
+        && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == request.auth.uid
+        && data.orderId is string && data.orderId.size() >= 4 && data.orderId.size() <= 64 && isValidId(data.orderId)
+        && data.mimeType is string && data.mimeType in ['image/jpeg', 'image/webp', 'image/png']
+        && data.imageBase64 is string && data.imageBase64.size() >= 100 && data.imageBase64.size() <= 220000
+        && data.createdAt is timestamp;
+    }
+
+    function isValidProductReview(data, reviewId) {
+      return data.keys().hasAll([
+          'reviewId', 'orderId', 'goodsId', 'productName', 'ownerId',
+          'reviewerName', 'rating', 'images', 'verifiedPurchase', 'approved', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'reviewId', 'orderId', 'goodsId', 'productName', 'ownerId',
+          'reviewerName', 'rating', 'images', 'verifiedPurchase', 'approved', 'createdAt'
+        ])
+        && data.orderId is string && data.orderId.size() >= 4 && data.orderId.size() <= 64 && isValidId(data.orderId)
+        && data.goodsId is string && data.goodsId.size() >= 1 && data.goodsId.size() <= 64 && isValidId(data.goodsId)
+        && data.reviewId is string && data.reviewId == reviewId && data.reviewId == (data.orderId + '__' + data.goodsId)
+        && data.productName is string && data.productName.size() >= 1 && data.productName.size() <= 220
+        && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == request.auth.uid
+        && data.reviewerName is string && data.reviewerName.size() >= 1 && data.reviewerName.size() <= 60
+        && data.rating is int && data.rating >= 1 && data.rating <= 5
+        && data.images is list && data.images.size() <= 4
+        && (data.images.size() == 0 || isValidReviewImageUrl(data.images[0]))
+        && data.verifiedPurchase == true
+        && data.approved == true
+        && data.createdAt is timestamp;
+    }
+
     function isValidIraqiGovernorate(gov) {
       return gov is string && gov in [
         'بغداد',
@@ -111,6 +162,8 @@ service cloud.firestore {
           'uid', 'displayName', 'photoUrl', 'role', 'referralCode',
           'walletBalanceIqd', 'firstOrderUsed', 'lastWalletOrderId',
           'lastWalletOrderDeductedIqd', 'lastFirstOrderId',
+          'referralCodeUsed', 'usedReferralCode', 'lastReferralOrderId',
+          'ordersCount',
           'createdAt', 'updatedAt'
         ])
         && data.uid is string && data.uid == userId
@@ -123,6 +176,10 @@ service cloud.firestore {
         && (!('lastWalletOrderId' in data) || (isValidId(data.lastWalletOrderId) && data.lastWalletOrderId.size() <= 64))
         && (!('lastWalletOrderDeductedIqd' in data) || (data.lastWalletOrderDeductedIqd is int && data.lastWalletOrderDeductedIqd >= 0 && data.lastWalletOrderDeductedIqd <= 50000000))
         && (!('lastFirstOrderId' in data) || (isValidId(data.lastFirstOrderId) && data.lastFirstOrderId.size() <= 64))
+        && (!('referralCodeUsed' in data) || data.referralCodeUsed is bool)
+        && (!('usedReferralCode' in data) || isValidReferralCodeStr(data.usedReferralCode))
+        && (!('lastReferralOrderId' in data) || (isValidId(data.lastReferralOrderId) && data.lastReferralOrderId.size() <= 64))
+        && (!('ordersCount' in data) || (data.ordersCount is int && data.ordersCount >= 0 && data.ordersCount <= 100000))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -138,7 +195,7 @@ service cloud.firestore {
         && data.code is string && data.code == code && isValidReferralCodeStr(data.code)
         && isValidId(data.ownerId)
         && (!('ownerName' in data) || (data.ownerName is string && data.ownerName.size() <= 100))
-        && data.percent is int && data.percent == 5
+        && data.percent is int && (data.percent == 3 || data.percent == 5)
         && data.active is bool
         && (!('totalUses' in data) || (data.totalUses is int && data.totalUses >= 0 && data.totalUses <= 1000000))
         && (!('totalEarnedIqd' in data) || (data.totalEarnedIqd is int && data.totalEarnedIqd >= 0 && data.totalEarnedIqd <= 100000000))
@@ -305,10 +362,11 @@ service cloud.firestore {
 
     function isValidPromoCoupon(data, code) {
       return data.keys().hasAll(['code', 'percent', 'label', 'active', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['code', 'percent', 'label', 'active', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['code', 'percent', 'label', 'minOrderIqd', 'active', 'createdAt', 'updatedAt'])
         && data.code is string && data.code == code && isValidCouponCode(data.code)
         && data.percent is int && data.percent >= 1 && data.percent <= 80
         && data.label is string && data.label.size() >= 1 && data.label.size() <= 120
+        && (!('minOrderIqd' in data) || (data.minOrderIqd is int && data.minOrderIqd >= 0 && data.minOrderIqd <= 100000000))
         && data.active is bool
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -374,28 +432,135 @@ service cloud.firestore {
         && incoming().referralCode == existing().referralCode
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'walletBalanceIqd', 'firstOrderUsed', 'lastWalletOrderId',
-          'lastWalletOrderDeductedIqd', 'lastFirstOrderId', 'updatedAt'
+          'lastWalletOrderDeductedIqd', 'lastFirstOrderId',
+          'referralCodeUsed', 'usedReferralCode', 'lastReferralOrderId',
+          'ordersCount',
+          'updatedAt'
         ])
         && incoming().walletBalanceIqd is int
         && incoming().walletBalanceIqd <= existing().walletBalanceIqd
         && incoming().walletBalanceIqd >= 0
-        && (
-          incoming().firstOrderUsed == existing().firstOrderUsed
-          || (existing().firstOrderUsed == false && incoming().firstOrderUsed == true)
-        )
+        && incoming().firstOrderUsed == existing().firstOrderUsed
         && ('lastWalletOrderId' in incoming())
         && isValidId(incoming().lastWalletOrderId)
         && (!('lastWalletOrderId' in existing()) || incoming().lastWalletOrderId != existing().lastWalletOrderId)
         && ('lastWalletOrderDeductedIqd' in incoming())
         && incoming().lastWalletOrderDeductedIqd is int
         && incoming().lastWalletOrderDeductedIqd == (existing().walletBalanceIqd - incoming().walletBalanceIqd)
+        && ('ordersCount' in incoming())
+        && incoming().ordersCount is int
         && (
-          (existing().firstOrderUsed == false && incoming().firstOrderUsed == true)
-            ? (('lastFirstOrderId' in incoming()) && incoming().lastFirstOrderId == incoming().lastWalletOrderId)
-            : (
-              (!('lastFirstOrderId' in existing()) && !('lastFirstOrderId' in incoming()))
-              || (('lastFirstOrderId' in existing()) && ('lastFirstOrderId' in incoming()) && incoming().lastFirstOrderId == existing().lastFirstOrderId)
+          !('ordersCount' in existing())
+            ? incoming().ordersCount == 1
+            : incoming().ordersCount == (existing().ordersCount + 1)
+        )
+        && existsAfter(/databases/$(database)/documents/orders/$(incoming().lastWalletOrderId))
+        && (
+          (!('lastFirstOrderId' in existing()) && !('lastFirstOrderId' in incoming()))
+          || (('lastFirstOrderId' in existing()) && ('lastFirstOrderId' in incoming()) && incoming().lastFirstOrderId == existing().lastFirstOrderId)
+        )
+        && (
+          (
+            (
+              (!('referralCodeUsed' in existing()) && !('referralCodeUsed' in incoming()))
+              || (('referralCodeUsed' in existing()) && ('referralCodeUsed' in incoming()) && incoming().referralCodeUsed == existing().referralCodeUsed)
             )
+            && (
+              (!('usedReferralCode' in existing()) && !('usedReferralCode' in incoming()))
+              || (('usedReferralCode' in existing()) && ('usedReferralCode' in incoming()) && incoming().usedReferralCode == existing().usedReferralCode)
+            )
+            && (
+              (!('lastReferralOrderId' in existing()) && !('lastReferralOrderId' in incoming()))
+              || (('lastReferralOrderId' in existing()) && ('lastReferralOrderId' in incoming()) && incoming().lastReferralOrderId == existing().lastReferralOrderId)
+            )
+          )
+          ||
+          (
+            (!('referralCodeUsed' in existing()) || existing().referralCodeUsed == false)
+            && ('referralCodeUsed' in incoming()) && incoming().referralCodeUsed == true
+            && ('usedReferralCode' in incoming()) && isValidReferralCodeStr(incoming().usedReferralCode)
+            && ('lastReferralOrderId' in incoming()) && incoming().lastReferralOrderId == incoming().lastWalletOrderId
+            && existsAfter(/databases/$(database)/documents/orders/$(incoming().lastReferralOrderId))
+          )
+        );
+    }
+
+    function isValidOrderDeliveryAndDiscountCreate(data, orderId) {
+      return (!('firstOrderDiscountPercent' in data) || data.firstOrderDiscountPercent == 0)
+        && (!('firstOrderDiscountIqd' in data) || data.firstOrderDiscountIqd == 0)
+        && ('shippingFeeIqd' in data)
+        && (data.shippingFeeIqd == 0 || data.shippingFeeIqd == 5000)
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && (
+          (
+            (
+              !('ordersCount' in get(/databases/$(database)/documents/users/$(request.auth.uid)).data)
+              || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.ordersCount < 3
+            )
+            && data.shippingFeeIqd == 0
+          )
+          ||
+          (
+            ('ordersCount' in get(/databases/$(database)/documents/users/$(request.auth.uid)).data)
+            && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.ordersCount >= 3
+            && data.totalCount > 10
+            && data.shippingFeeIqd == 0
+          )
+          ||
+          (
+            ('ordersCount' in get(/databases/$(database)/documents/users/$(request.auth.uid)).data)
+            && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.ordersCount >= 3
+            && data.totalCount <= 10
+            && data.shippingFeeIqd == 5000
+          )
+        )
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.lastWalletOrderId == orderId
+        && (
+          !('ordersCount' in get(/databases/$(database)/documents/users/$(request.auth.uid)).data)
+            ? getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.ordersCount == 1
+            : getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.ordersCount == (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.ordersCount + 1)
+        );
+    }
+
+    function isValidOrderReferralCreate(data, orderId) {
+      return (
+        !('referralCode' in data)
+        && !('referralOwnerId' in data)
+        && !('referralRewardIqd' in data)
+      )
+      || (
+        ('referralCode' in data)
+        && isValidReferralCodeStr(data.referralCode)
+        && ('referralOwnerId' in data) && isValidId(data.referralOwnerId)
+        && data.referralOwnerId != request.auth.uid
+        && ('referralDiscountPercent' in data) && data.referralDiscountPercent == 3
+        && ('referralRewardIqd' in data) && data.referralRewardIqd == 3000
+        && data.subtotalOriginalIqd > 100000
+        && exists(/databases/$(database)/documents/referrals/$(data.referralCode))
+        && get(/databases/$(database)/documents/referrals/$(data.referralCode)).data.active == true
+        && get(/databases/$(database)/documents/referrals/$(data.referralCode)).data.ownerId == data.referralOwnerId
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && (
+          !('referralCodeUsed' in get(/databases/$(database)/documents/users/$(request.auth.uid)).data)
+          || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.referralCodeUsed == false
+        )
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.referralCodeUsed == true
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.usedReferralCode == data.referralCode
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.lastReferralOrderId == orderId
+      );
+    }
+
+    function isValidOrderCouponCreate(data) {
+      return !('promoCode' in data)
+        || (
+          isValidCouponCode(data.promoCode)
+          && exists(/databases/$(database)/documents/coupons/$(data.promoCode))
+          && get(/databases/$(database)/documents/coupons/$(data.promoCode)).data.active == true
+          && (
+            !('minOrderIqd' in get(/databases/$(database)/documents/coupons/$(data.promoCode)).data)
+            || get(/databases/$(database)/documents/coupons/$(data.promoCode)).data.minOrderIqd == 0
+            || data.subtotalOriginalIqd > get(/databases/$(database)/documents/coupons/$(data.promoCode)).data.minOrderIqd
+          )
         );
     }
 
@@ -414,6 +579,10 @@ service cloud.firestore {
           && incoming().uid == request.auth.uid
           && incoming().walletBalanceIqd == 0
           && incoming().firstOrderUsed == false
+          && (!('referralCodeUsed' in incoming()) || incoming().referralCodeUsed == false)
+          && (!('ordersCount' in incoming()) || incoming().ordersCount == 0)
+          && !('usedReferralCode' in incoming())
+          && !('lastReferralOrderId' in incoming())
           && incoming().createdAt == request.time
           && incoming().updatedAt == request.time
         );
@@ -427,11 +596,11 @@ service cloud.firestore {
           && incoming().createdAt == existing().createdAt
           && incoming().updatedAt == request.time
           && (
-            // Action A: Owner updates profile or performs one-time initialization of referral/wallet/firstOrder fields
+            // Action A: Owner updates profile or performs one-time initialization of referral/wallet/firstOrder/ordersCount fields
             (
               isOwner(userId)
               && incoming().diff(existing()).affectedKeys().hasOnly([
-                'displayName', 'photoUrl', 'referralCode', 'walletBalanceIqd', 'firstOrderUsed', 'updatedAt'
+                'displayName', 'photoUrl', 'referralCode', 'walletBalanceIqd', 'firstOrderUsed', 'referralCodeUsed', 'ordersCount', 'updatedAt'
               ])
               && (!('referralCode' in existing()) || incoming().referralCode == existing().referralCode)
               && (
@@ -444,9 +613,19 @@ service cloud.firestore {
                   ? incoming().firstOrderUsed == false
                   : incoming().firstOrderUsed == existing().firstOrderUsed
               )
+              && (
+                !('referralCodeUsed' in existing())
+                  ? (!('referralCodeUsed' in incoming()) || incoming().referralCodeUsed == false)
+                  : incoming().referralCodeUsed == existing().referralCodeUsed
+              )
+              && (
+                !('ordersCount' in existing())
+                  ? (!('ordersCount' in incoming()) || (incoming().ordersCount is int && incoming().ordersCount >= 0 && incoming().ordersCount <= 1000))
+                  : incoming().ordersCount == existing().ordersCount
+              )
             )
             ||
-            // Action B: Owner spends wallet balance & marks firstOrderUsed atomically with a brand-new order
+            // Action B: Owner spends wallet balance, increments ordersCount, or marks one-time referralCodeUsed atomically with a brand-new order
             isValidUserOrderBatchUpdate(userId)
           )
         );
@@ -512,7 +691,7 @@ service cloud.firestore {
           && !('ownerName' in incoming())
           && !('totalUses' in incoming())
           && !('totalEarnedIqd' in incoming())
-          && incoming().percent == 5
+          && incoming().percent == 3
           && incoming().active == true
           && incoming().createdAt == request.time
           && incoming().updatedAt == request.time
@@ -546,6 +725,9 @@ service cloud.firestore {
           && isVerifiedUser()
           && incoming().ownerId == request.auth.uid
           && isValidOrder(incoming(), orderId)
+          && isValidOrderDeliveryAndDiscountCreate(incoming(), orderId)
+          && isValidOrderReferralCreate(incoming(), orderId)
+          && isValidOrderCouponCreate(incoming())
           && incoming().totalCount >= 5
           && incoming().status == 'pending'
           && !('depositConfirmedAt' in incoming())
@@ -614,6 +796,52 @@ service cloud.firestore {
     match /settings/{docId} {
       allow get: if isAdmin() || docId == 'store';
       allow list, create, update, delete: if isAdmin();
+    }
+
+    // 8. Verified Post-Delivery Product Reviews (public approved reads; create strictly gated on delivered order ownership)
+    match /productReviews/{reviewId} {
+      allow get: if isAdmin() || (isValidId(reviewId) && (resource == null || resource.data.approved == true));
+      allow list: if isAdmin() || resource.data.approved == true || (isSignedIn() && resource.data.ownerId == request.auth.uid);
+      allow create: if isAdmin()
+        || (
+          isValidId(reviewId)
+          && isVerifiedUser()
+          && isValidProductReview(incoming(), reviewId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/orders/$(incoming().orderId))
+          && get(/databases/$(database)/documents/orders/$(incoming().orderId)).data.ownerId == request.auth.uid
+          && get(/databases/$(database)/documents/orders/$(incoming().orderId)).data.status == 'delivered'
+        );
+      allow update: if isAdmin();
+      allow delete: if isAdmin()
+        || (
+          isValidId(reviewId)
+          && isVerifiedUser()
+          && existing().ownerId == request.auth.uid
+        );
+    }
+
+    // 9. Fallback Customer Review Image Vault (public single get by valid ID; create gated on delivered order ownership)
+    match /reviewImages/{imageId} {
+      allow get: if isAdmin() || isValidReviewImageDocId(imageId);
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        || (
+          isValidReviewImageDocId(imageId)
+          && isVerifiedUser()
+          && isValidReviewImage(incoming(), imageId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/orders/$(incoming().orderId))
+          && get(/databases/$(database)/documents/orders/$(incoming().orderId)).data.ownerId == request.auth.uid
+          && get(/databases/$(database)/documents/orders/$(incoming().orderId)).data.status == 'delivered'
+        );
+      allow update: if isAdmin();
+      allow delete: if isAdmin()
+        || (
+          isValidReviewImageDocId(imageId)
+          && isVerifiedUser()
+          && existing().ownerId == request.auth.uid
+        );
     }
   }
 }
