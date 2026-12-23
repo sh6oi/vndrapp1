@@ -40,6 +40,9 @@ const adminApp = getFirebaseAdminApps().length
   : initFirebaseAdminApp({ projectId: FIREBASE_PROJECT_ID });
 const adminAuth = getFirebaseAdminAuth(adminApp);
 
+const DEFAULT_GEMINI_VISUAL_MODEL = 'gemini-3.5-flash-lite';
+const FALLBACK_GEMINI_VISUAL_MODEL = 'gemini-3.1-flash-lite';
+
 let cachedGeminiAi: GoogleGenAI | null = null;
 function getGeminiClient(): GoogleGenAI | null {
   const apiKey = (process.env.GEMINI_API_KEY || '').trim();
@@ -51,6 +54,16 @@ function getGeminiClient(): GoogleGenAI | null {
     });
   }
   return cachedGeminiAi;
+}
+
+function isGeminiQuotaExhaustedError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') {
+    return typeof err === 'string' && /429|RESOURCE_EXHAUSTED/i.test(err);
+  }
+  const e = err as { status?: unknown; statusCode?: unknown; code?: unknown; message?: unknown };
+  if (e.status === 429 || e.statusCode === 429 || e.code === 429) return true;
+  const msg = typeof e.message === 'string' ? e.message : '';
+  return /429|RESOURCE_EXHAUSTED/i.test(msg);
 }
 
 const r2UploadMiddleware = multer({
@@ -1382,9 +1395,14 @@ async function startServer() {
 
     const allowedChannels = CORE_SHEIN_CHANNELS.map((c) => c.id);
 
-    try {
-      const interaction = await ai.interactions.create({
-        model: 'gemini-helium',
+    const primaryModel =
+      (process.env.GEMINI_MODEL || DEFAULT_GEMINI_VISUAL_MODEL).trim() ||
+      DEFAULT_GEMINI_VISUAL_MODEL;
+
+    const imageBase64 = file.buffer.toString('base64');
+    const createVisualInteraction = (model: string) =>
+      ai.interactions.create({
+        model,
         store: false,
         system_instruction:
           'You are an expert e-commerce visual product matcher for an Arabic online store in Iraq. ' +
@@ -1395,7 +1413,7 @@ async function startServer() {
           {
             type: 'image',
             mime_type: detected.mime,
-            data: file.buffer.toString('base64'),
+            data: imageBase64,
           },
           {
             type: 'text',
@@ -1450,6 +1468,24 @@ async function startServer() {
           },
         },
       });
+
+    try {
+      let usedModel = primaryModel;
+      let interaction;
+      try {
+        interaction = await createVisualInteraction(primaryModel);
+      } catch (primaryErr) {
+        if (
+          isGeminiQuotaExhaustedError(primaryErr) &&
+          primaryModel !== FALLBACK_GEMINI_VISUAL_MODEL
+        ) {
+          usedModel = FALLBACK_GEMINI_VISUAL_MODEL;
+          interaction = await createVisualInteraction(FALLBACK_GEMINI_VISUAL_MODEL);
+        } else {
+          throw primaryErr;
+        }
+      }
+      console.log(`[visual-search] model=${usedModel}`);
 
       const rawJsonText = (interaction.output_text || '').trim();
       let parsed: {
@@ -1567,7 +1603,7 @@ async function startServer() {
       });
     } catch (err) {
       const errMsg = err instanceof Error ? err.message : '';
-      if (/429|RESOURCE_EXHAUSTED/i.test(errMsg)) {
+      if (isGeminiQuotaExhaustedError(err)) {
         res.status(429).json({
           error: 'تم تجاوز حد طلبات البحث بالصور مؤقتاً. يرجى المحاولة بعد قليل.',
         });
