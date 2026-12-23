@@ -1108,13 +1108,18 @@ async function startServer() {
       typeof req.query.sort === 'string' && req.query.sort.trim()
         ? req.query.sort.trim().slice(0, 24)
         : 'price-asc';
+    const pageRaw = Number(req.query.page || 1);
+    const page =
+      Number.isFinite(pageRaw) && pageRaw >= 1
+        ? Math.min(20, Math.floor(pageRaw))
+        : 1;
     if (!q) {
-      res.json({ items: [], suggestions: [] });
+      res.json({ items: [], suggestions: [], hasMore: false });
       return;
     }
 
     try {
-      const result = await searchSheinLive(q, sort);
+      const result = await searchSheinLive(q, sort, page);
       res.setHeader('Cache-Control', 'public, max-age=120, stale-while-revalidate=300');
       res.json(result);
     } catch {
@@ -1388,10 +1393,8 @@ async function startServer() {
       return;
     }
 
-    const sort =
-      typeof req.body?.sort === 'string' && req.body.sort.trim()
-        ? req.body.sort.trim().slice(0, 24)
-        : 'price-asc';
+    // Always query by relevance ('default') first so the closest visually similar products appear at the top.
+    const visualSearchSort = 'default';
 
     const allowedChannels = CORE_SHEIN_CHANNELS.map((c) => c.id);
 
@@ -1540,15 +1543,17 @@ async function startServer() {
       }
 
       const primaryRuns = await Promise.allSettled(
-        activeQueries.map((q) => searchSheinLive(q, sort))
+        activeQueries.map((q) => searchSheinLive(q, visualSearchSort, 1))
       );
 
       const scoreMap = new Map<string, { item: any; score: number }>();
       const suggestionSet = new Set<string>();
+      let anyHasMore = false;
 
       primaryRuns.forEach((run, runIdx) => {
         if (run.status !== 'fulfilled') return;
-        const baseWeight = runIdx === 0 ? 100 : 85;
+        if (run.value.hasMore) anyHasMore = true;
+        const baseWeight = runIdx === 0 ? 120 : 105;
         (run.value.suggestions || []).forEach((s) => {
           const cleanS = cleanStr(s, 48);
           if (cleanS) suggestionSet.add(cleanS);
@@ -1556,25 +1561,26 @@ async function startServer() {
         (run.value.items || []).forEach((item, itemIdx) => {
           if (!item || !item.goodsId) return;
           const prev = scoreMap.get(item.goodsId);
-          const addScore = baseWeight - Math.min(40, itemIdx);
+          const addScore = baseWeight - Math.min(55, itemIdx);
           if (prev) {
-            prev.score += addScore + 50; // Boost items matched by both Arabic and English visual queries
+            prev.score += addScore + 65; // Strongly boost items matched by both Arabic and English visual queries
           } else {
             scoreMap.set(item.goodsId, { item, score: addScore });
           }
         });
       });
 
-      if (scoreMap.size < 14 && broadQueryAr && !activeQueries.includes(broadQueryAr)) {
+      if (scoreMap.size < 48 && broadQueryAr && !activeQueries.includes(broadQueryAr)) {
         try {
-          const broadRes = await searchSheinLive(broadQueryAr, sort);
+          const broadRes = await searchSheinLive(broadQueryAr, visualSearchSort, 1);
+          if (broadRes.hasMore) anyHasMore = true;
           (broadRes.suggestions || []).forEach((s) => {
             const cleanS = cleanStr(s, 48);
             if (cleanS) suggestionSet.add(cleanS);
           });
           (broadRes.items || []).forEach((item, itemIdx) => {
             if (!item || !item.goodsId || scoreMap.has(item.goodsId)) return;
-            scoreMap.set(item.goodsId, { item, score: 45 - Math.min(35, itemIdx) });
+            scoreMap.set(item.goodsId, { item, score: 55 - Math.min(45, itemIdx) });
           });
         } catch {
           // Keep primary matches if fallback broad search fails
@@ -1584,7 +1590,7 @@ async function startServer() {
       const rankedItems = Array.from(scoreMap.values())
         .sort((a, b) => b.score - a.score)
         .map((entry) => entry.item)
-        .slice(0, 72);
+        .slice(0, 120);
 
       const syncedItems = applySyncedStockToItems(rankedItems);
 
@@ -1592,13 +1598,20 @@ async function startServer() {
         new Set([primaryQueryAr, broadQueryAr, ...Array.from(suggestionSet)].filter(Boolean))
       ).slice(0, 6);
 
+      const searchQueries = Array.from(
+        new Set([primaryQueryAr, secondaryQueryEn, broadQueryAr].filter(Boolean))
+      ).slice(0, 3);
+
       res.json({
         summary: arabicSummary,
         primaryQuery: primaryQueryAr || broadQueryAr || secondaryQueryEn,
+        searchQueries,
         alternativeQueries,
         attributes,
         categoryId,
         items: syncedItems,
+        totalFound: syncedItems.length,
+        hasMore: anyHasMore && searchQueries.length > 0,
         suggestions: alternativeQueries,
       });
     } catch (err) {

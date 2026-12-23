@@ -3540,42 +3540,50 @@ export async function fetchSheinProductPhotoReviews(
 
 export async function searchSheinLive(
   rawQuery: string,
-  rawSort?: string
+  rawSort?: string,
+  rawPage?: number
 ): Promise<{
   items: LiveSheinCatalogItem[];
   suggestions: string[];
+  hasMore: boolean;
 }> {
   const query = rawQuery.trim();
-  if (!query) return { items: [], suggestions: [] };
+  if (!query) return { items: [], suggestions: [], hasMore: false };
   const sortMode = normalizeCatalogSortMode(rawSort);
+  const page =
+    Number.isFinite(Number(rawPage)) && Number(rawPage) >= 1
+      ? Math.min(20, Math.floor(Number(rawPage)))
+      : 1;
 
-  // 1. Direct SHEIN product URL or numeric goods_id lookup
-  const directIdMatch =
-    query.match(/-p-(\d{5,20})\.html/i) ||
-    query.match(/^\d{5,20}$/);
-  if (directIdMatch) {
-    const targetId = directIdMatch[1] || directIdMatch[0];
-    try {
-      const detail = await fetchSheinProductDetail(targetId);
-      if (detail.images[0] && detail.priceUsd > 0) {
-        const directItem: LiveSheinCatalogItem = {
-          goodsId: detail.goodsId,
-          sku: detail.sku,
-          name: detail.name,
-          categoryName: detail.categoryName,
-          image: detail.images[0],
-          hoverImage: detail.images[1] || null,
-          priceUsd: detail.priceUsd,
-          originalPriceUsd: detail.originalPriceUsd,
-          discountPercent: detail.discountPercent,
-          rating: detail.rating,
-          reviewCount: detail.reviewCount,
-        };
-        indexProducts([directItem]);
-        return { items: [directItem], suggestions: [] };
+  // 1. Direct SHEIN product URL or numeric goods_id lookup (page 1 only)
+  if (page === 1) {
+    const directIdMatch =
+      query.match(/-p-(\d{5,20})\.html/i) ||
+      query.match(/^\d{5,20}$/);
+    if (directIdMatch) {
+      const targetId = directIdMatch[1] || directIdMatch[0];
+      try {
+        const detail = await fetchSheinProductDetail(targetId);
+        if (detail.images[0] && detail.priceUsd > 0) {
+          const directItem: LiveSheinCatalogItem = {
+            goodsId: detail.goodsId,
+            sku: detail.sku,
+            name: detail.name,
+            categoryName: detail.categoryName,
+            image: detail.images[0],
+            hoverImage: detail.images[1] || null,
+            priceUsd: detail.priceUsd,
+            originalPriceUsd: detail.originalPriceUsd,
+            discountPercent: detail.discountPercent,
+            rating: detail.rating,
+            reviewCount: detail.reviewCount,
+          };
+          indexProducts([directItem]);
+          return { items: [directItem], suggestions: [], hasMore: false };
+        }
+      } catch {
+        // fall through to keyword search
       }
-    } catch {
-      // fall through to keyword search
     }
   }
 
@@ -3583,16 +3591,18 @@ export async function searchSheinLive(
   const headers = buildApiHeaders(session);
   const sheinSort = mapSortModeToSheinParam(sortMode);
 
-  // 2. Call SHEIN's live Arabic keyword search API + keyword suggestions in parallel
+  // 2. Call SHEIN's live Arabic keyword search API (+ keyword suggestions on page 1) in parallel
   const [kwSearchResult, sugResult] = await Promise.allSettled([
     fetchWithTimeout(
-      `https://m.shein.com/ar/bff-api/product/get_products_by_keywords?_ver=1.1.8&_lang=ar&keywords=${encodeURIComponent(query)}&page=1&limit=80&sort=${sheinSort}`,
+      `https://m.shein.com/ar/bff-api/product/get_products_by_keywords?_ver=1.1.8&_lang=ar&keywords=${encodeURIComponent(query)}&page=${page}&limit=80&sort=${sheinSort}`,
       { method: 'GET', headers }
     ).then((r) => r.json() as Promise<{ code?: string; info?: { products?: Record<string, unknown>[] } }>),
-    fetchWithTimeout(
-      `https://m.shein.com/ar/bff-api/product/search/v3/get_keywords?_ver=1.1.8&_lang=ar&keywords=${encodeURIComponent(query)}`,
-      { method: 'GET', headers }
-    ).then((r) => r.json() as Promise<{ info?: { keywords?: { keyword?: string; text?: string }[] } }>),
+    page === 1
+      ? fetchWithTimeout(
+          `https://m.shein.com/ar/bff-api/product/search/v3/get_keywords?_ver=1.1.8&_lang=ar&keywords=${encodeURIComponent(query)}`,
+          { method: 'GET', headers }
+        ).then((r) => r.json() as Promise<{ info?: { keywords?: { keyword?: string; text?: string }[] } }>)
+      : Promise.resolve({ info: { keywords: [] } }),
   ]);
 
   let suggestions: string[] = [];
@@ -3619,9 +3629,17 @@ export async function searchSheinLive(
           applySyncedStockToItems(liveItems),
           sortMode
         );
-        return { items: sortedLive, suggestions };
+        return {
+          items: sortedLive,
+          suggestions,
+          hasMore: rawProducts.length >= 20 && page < 15,
+        };
       }
     }
+  }
+
+  if (page > 1) {
+    return { items: [], suggestions: [], hasMore: false };
   }
 
   // 3. Fallback: match against indexed real items & matching trend tabs
@@ -3668,6 +3686,7 @@ export async function searchSheinLive(
       sortMode
     ),
     suggestions,
+    hasMore: false,
   };
 }
 

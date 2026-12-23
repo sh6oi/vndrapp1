@@ -12149,6 +12149,12 @@
                 Array.isArray(vs.attributes) && vs.attributes.length > 0
                   ? vs.attributes.join(' · ')
                   : '';
+              var vsCountText =
+                displayed.length > 0
+                  ? 'تم العثور على ' +
+                    displayed.length.toLocaleString('en-US') +
+                    ' منتج مشابه · اضغط على أي منتج للدخول إلى صفحته وتفاصيله'
+                  : 'اضغط على أي منتج للدخول إلى صفحته وتفاصيله';
               els.visualSearchBanner.innerHTML =
                 '<div class="visual-search-banner-info">' +
                 (vs.previewUrl
@@ -12160,8 +12166,11 @@
                 '<div style="font-size:13.5px;font-weight:800;color:var(--ink);">' +
                 escapeHtml(vs.summary || 'منتجات مطابقة للصورة') +
                 '</div>' +
+                '<div style="margin-top:3px;font-size:12px;font-weight:600;color:#166534;">' +
+                escapeHtml(vsCountText) +
+                '</div>' +
                 (attrLine
-                  ? '<div style="margin-top:3px;font-size:12px;color:var(--ink-secondary);">' +
+                  ? '<div style="margin-top:2px;font-size:11.5px;color:var(--ink-secondary);">' +
                     escapeHtml(attrLine) +
                     '</div>'
                   : '') +
@@ -12346,21 +12355,29 @@
             els.productGrid.innerHTML = gridHtml;
             els.productGrid.classList.remove('hidden');
 
-            if (!state.activeSearchQuery && !state.visualSearch && state.hasMore) {
+            var canLoadMore = state.visualSearch
+              ? state.hasMore
+              : !state.activeSearchQuery && state.hasMore;
+            if (canLoadMore) {
               els.loadMoreBtn.disabled = state.loadingMore;
               els.loadMoreBtn.innerHTML =
                 (state.loadingMore ? icon('loader', 16) : '') +
                 '<span>' +
-                (state.loadingMore
-                  ? 'جاري تحميل المزيد من منتجات فندر...'
-                  : 'تحميل المزيد من منتجات فندر') +
+                (state.visualSearch
+                  ? state.loadingMore
+                    ? 'جاري تحميل المزيد من المنتجات المشابهة...'
+                    : 'عرض المزيد من المنتجات المشابهة'
+                  : state.loadingMore
+                    ? 'جاري تحميل المزيد من منتجات فندر...'
+                    : 'تحميل المزيد من منتجات فندر') +
                 '</span>';
-              els.loadMoreMeta.textContent =
-                'الصفحة ' +
-                state.page +
-                ' · ' +
-                displayed.length.toLocaleString('en-US') +
-                ' منتج بدون تكرار';
+              els.loadMoreMeta.textContent = state.visualSearch
+                ? displayed.length.toLocaleString('en-US') + ' منتج مشابه معروض بدون تكرار'
+                : 'الصفحة ' +
+                  state.page +
+                  ' · ' +
+                  displayed.length.toLocaleString('en-US') +
+                  ' منتج بدون تكرار';
               els.loadMoreWrap.classList.remove('hidden');
             } else {
               els.loadMoreWrap.classList.add('hidden');
@@ -12669,6 +12686,8 @@
             state.activeSearchQuery = '';
             state.searchInput = '';
             state.searchSuggestions = [];
+            state.sortMode = 'price-asc';
+            syncSortControlsUi();
             els.searchInput.value = '';
             fetchChannelPage(
               state.activeChannel,
@@ -12783,22 +12802,35 @@
                 );
               }
               clearVisualSearch(false);
+              state.hasLiveApi = true;
               var items = Array.isArray(result.data.items) ? result.data.items : [];
               registerCatalogItems(items);
+              var vsQueries = Array.isArray(result.data.searchQueries)
+                ? result.data.searchQueries.filter(Boolean)
+                : result.data.primaryQuery
+                  ? [result.data.primaryQuery]
+                  : [];
               state.visualSearch = {
                 previewUrl: previewUrl,
                 summary: result.data.summary || 'منتجات مشابهة للصورة',
                 primaryQuery: result.data.primaryQuery || '',
+                searchQueries: vsQueries,
+                page: 1,
                 attributes: Array.isArray(result.data.attributes) ? result.data.attributes : [],
                 alternativeQueries: Array.isArray(result.data.alternativeQueries)
                   ? result.data.alternativeQueries
                   : [],
               };
+              // Preserve visual similarity ranking first (user can still re-sort anytime)
+              state.sortMode = 'default';
+              syncSortControlsUi();
               state.activeSearchQuery = result.data.primaryQuery || '';
               state.searchInput = result.data.primaryQuery || '';
               els.searchInput.value = state.searchInput;
               state.products = items;
-              state.hasMore = false;
+              state.page = 1;
+              state.loadingMore = false;
+              state.hasMore = Boolean(result.data.hasMore && vsQueries.length > 0);
               state.catalogError = null;
               state.searchSuggestions = Array.isArray(result.data.suggestions)
                 ? result.data.suggestions
@@ -12819,6 +12851,74 @@
                   ? brandClean(err.message)
                   : 'تعذر تحليل الصورة حالياً. يرجى المحاولة مجدداً.';
               renderVisualSearchModal();
+            });
+        }
+
+        function loadMoreVisualSearchResults() {
+          if (!state.visualSearch || state.loadingMore || !state.hasMore) return;
+          var queries = Array.isArray(state.visualSearch.searchQueries)
+            ? state.visualSearch.searchQueries.slice(0, 2)
+            : [];
+          if (queries.length === 0) {
+            state.hasMore = false;
+            renderCatalog();
+            return;
+          }
+          var reqId = state.reqId;
+          var nextPage = (Number(state.visualSearch.page) || 1) + 1;
+          state.loadingMore = true;
+          renderCatalog();
+
+          Promise.all(
+            queries.map(function (q) {
+              return fetch(
+                './api/fender/search?q=' +
+                  encodeURIComponent(q) +
+                  '&sort=default&page=' +
+                  encodeURIComponent(nextPage)
+              )
+                .then(function (r) {
+                  return r.ok ? r.json() : { items: [], hasMore: false };
+                })
+                .catch(function () {
+                  return { items: [], hasMore: false };
+                });
+            })
+          )
+            .then(function (results) {
+              if (reqId !== state.reqId || !state.visualSearch) return;
+              var existingIds = {};
+              for (var i = 0; i < state.products.length; i++) {
+                existingIds[String(state.products[i].goodsId)] = true;
+              }
+              var added = [];
+              var anyMore = false;
+              results.forEach(function (resObj) {
+                if (resObj && resObj.hasMore) anyMore = true;
+                var list = resObj && Array.isArray(resObj.items) ? resObj.items : [];
+                list.forEach(function (it) {
+                  if (!it || !it.goodsId) return;
+                  var key = String(it.goodsId);
+                  if (existingIds[key]) return;
+                  existingIds[key] = true;
+                  added.push(it);
+                });
+              });
+              if (added.length > 0) {
+                registerCatalogItems(added);
+                state.products = state.products.concat(added);
+              }
+              state.visualSearch.page = nextPage;
+              state.page = nextPage;
+              state.hasMore = anyMore && added.length > 0 && nextPage < 10;
+              state.loadingMore = false;
+              renderCatalog();
+            })
+            .catch(function () {
+              if (reqId !== state.reqId) return;
+              state.loadingMore = false;
+              state.hasMore = false;
+              renderCatalog();
             });
         }
 
@@ -13742,11 +13842,22 @@
             });
         }
 
+        function syncProductUrlParam(goodsId) {
+          try {
+            if (!window.history || !window.history.replaceState) return;
+            var u = new URL(window.location.href);
+            if (goodsId) u.searchParams.set('product', String(goodsId));
+            else u.searchParams.delete('product');
+            window.history.replaceState(null, '', u.pathname + u.search + u.hash);
+          } catch (e) {}
+        }
+
         function openProductModal(product) {
           stopModalLiveStockPolling();
           state.selectedProduct = product;
-          state.activeGoodsId = product.goodsId;
-          state.productDetail = getStaticDetail(product.goodsId, product);
+          state.activeGoodsId = String(product.goodsId || '');
+          syncProductUrlParam(state.activeGoodsId);
+          state.productDetail = getStaticDetail(state.activeGoodsId, product);
           state.activeImageIdx = 0;
           state.detailQuantity = 1;
           state.detailJustAdded = false;
@@ -13771,13 +13882,13 @@
             els.productModalContent && els.productModalContent.querySelector('.modal-scroll');
           if (modalSc) modalSc.scrollTop = 0;
           if (state.hasLiveApi && !product.isCustom) {
-            loadLiveProductDetail(product.goodsId);
+            loadLiveProductDetail(state.activeGoodsId);
             // Gentle 90-second cached refresh only while modal stays open & tab is visible
             modalLiveStockTimer = setInterval(function () {
               pollActiveModalLiveStock(false);
             }, CLIENT_STOCK_CACHE_TTL_MS);
           }
-          void loadFirestoreProductReviews(product.goodsId);
+          void loadFirestoreProductReviews(state.activeGoodsId);
         }
 
         function applyLoadedProductDetail(goodsId, detailData) {
@@ -13881,6 +13992,7 @@
           state.selectedProduct = null;
           state.activeGoodsId = '';
           state.productDetail = null;
+          syncProductUrlParam('');
           els.productModal.classList.add('hidden');
           document.body.style.overflow = '';
         }
@@ -15162,7 +15274,38 @@
         function checkSharedCartParam() {
           var params = new URLSearchParams(window.location.search);
           var shareId = (params.get('cart') || '').trim();
+          var productParam = (params.get('product') || '').trim();
           var hashMatch = window.location.hash.match(/^#cart=(.+)$/);
+
+          if (productParam && !shareId && !hashMatch && /^[A-Za-z0-9_-]{4,64}$/.test(productParam)) {
+            var knownProd =
+              (state.catalogById && state.catalogById[productParam]) ||
+              state.products.find(function (p) {
+                return String(p.goodsId) === productParam;
+              }) ||
+              getCustomProductsForCatalog().find(function (p) {
+                return String(p.goodsId) === productParam;
+              });
+            if (knownProd) {
+              openProductModal(knownProd);
+            } else if (/^\d{4,20}$/.test(productParam)) {
+              state.hasLiveApi = true;
+              openProductModal({
+                goodsId: productParam,
+                sku: '',
+                name: 'جاري تحميل صفحة المنتج...',
+                categoryName: 'فندر',
+                image: '',
+                hoverImage: null,
+                priceUsd: 0,
+                originalPriceUsd: null,
+                discountPercent: 0,
+                rating: 0,
+                reviewCount: 0,
+                inStock: true,
+              });
+            }
+          }
 
           if (hashMatch && hashMatch[1]) {
             var decoded = decodeSharePayload(hashMatch[1]);
@@ -18578,17 +18721,20 @@
                   !state.loadingInitial &&
                   !state.loadingMore &&
                   !state.searchLoading &&
-                  !state.activeSearchQuery &&
                   state.hasMore &&
                   state.products.length > 0
                 ) {
-                  fetchChannelPage(
-                    state.activeChannel,
-                    state.page + 1,
-                    false,
-                    state.activeSubcategory,
-                    state.activeBrand
-                  );
+                  if (state.visualSearch) {
+                    loadMoreVisualSearchResults();
+                  } else if (!state.activeSearchQuery) {
+                    fetchChannelPage(
+                      state.activeChannel,
+                      state.page + 1,
+                      false,
+                      state.activeSubcategory,
+                      state.activeBrand
+                    );
+                  }
                 }
               });
             },
@@ -18713,10 +18859,32 @@
 
           var cardBtn = target.closest('[data-goods-id]');
           if (cardBtn) {
-            var gid = cardBtn.getAttribute('data-goods-id');
-            var prod = state.products.find(function (p) {
-              return p.goodsId === gid;
-            });
+            var gid = String(cardBtn.getAttribute('data-goods-id') || '').trim();
+            if (!gid) return;
+            var prod =
+              state.products.find(function (p) {
+                return String(p.goodsId) === gid;
+              }) ||
+              (state.catalogById && state.catalogById[gid]) ||
+              getCustomProductsForCatalog().find(function (p) {
+                return String(p.goodsId) === gid;
+              });
+            if (!prod && /^\d{4,20}$/.test(gid)) {
+              prod = {
+                goodsId: gid,
+                sku: '',
+                name: 'جاري تحميل صفحة المنتج...',
+                categoryName: 'فندر',
+                image: '',
+                hoverImage: null,
+                priceUsd: 0,
+                originalPriceUsd: null,
+                discountPercent: 0,
+                rating: 0,
+                reviewCount: 0,
+                inStock: true,
+              };
+            }
             if (prod) openProductModal(prod);
             return;
           }
@@ -20092,13 +20260,17 @@
         }
         els.loadMoreBtn.addEventListener('click', function () {
           if (!state.loadingMore && state.hasMore) {
-            fetchChannelPage(
-              state.activeChannel,
-              state.page + 1,
-              false,
-              state.activeSubcategory,
-              state.activeBrand
-            );
+            if (state.visualSearch) {
+              loadMoreVisualSearchResults();
+            } else {
+              fetchChannelPage(
+                state.activeChannel,
+                state.page + 1,
+                false,
+                state.activeSubcategory,
+                state.activeBrand
+              );
+            }
           }
         });
 
