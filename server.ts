@@ -10,6 +10,7 @@ import { createServer as createViteServer } from 'vite';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import compression from 'compression';
+import { GoogleGenAI } from '@google/genai';
 import {
   CORE_SHEIN_CHANNELS,
   applySyncedStockToItems,
@@ -19,6 +20,7 @@ import {
   fetchSheinProductPhotoReviews,
   fetchSheinTrendTabs,
   getIndexedCatalogItemPrice,
+  prewarmCoreChannels,
   searchSheinLive,
   startSilentStockSyncScheduler,
   syncBatchLiveStock,
@@ -37,6 +39,19 @@ const adminApp = getFirebaseAdminApps().length
   ? getFirebaseAdminApp()
   : initFirebaseAdminApp({ projectId: FIREBASE_PROJECT_ID });
 const adminAuth = getFirebaseAdminAuth(adminApp);
+
+let cachedGeminiAi: GoogleGenAI | null = null;
+function getGeminiClient(): GoogleGenAI | null {
+  const apiKey = (process.env.GEMINI_API_KEY || '').trim();
+  if (!apiKey) return null;
+  if (!cachedGeminiAi) {
+    cachedGeminiAi = new GoogleGenAI({
+      apiKey,
+      httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+    });
+  }
+  return cachedGeminiAi;
+}
 
 const r2UploadMiddleware = multer({
   storage: multer.memoryStorage(),
@@ -1021,7 +1036,7 @@ async function startServer() {
     try {
       const data = await fetchSheinCatalogPage({ channel, sub, brand, sort, page });
       data.items = applySyncedStockToItems(data.items);
-      res.setHeader('Cache-Control', 'public, max-age=120, stale-while-revalidate=300');
+      res.setHeader('Cache-Control', 'public, max-age=180, stale-while-revalidate=600');
       res.json(data);
     } catch {
       res.status(502).json({
@@ -1316,6 +1331,259 @@ async function startServer() {
   app.get('/api/fender/product/:goodsId/reviews', handleProductPhotoReviews);
   app.get('/api/fender/product/:goodsId', handleProductDetail);
   app.get('/api/fender/search', handleSearch);
+
+  const visualSearchLimiter = createRateLimiter('visualSearch', 18, 60_000);
+
+  app.post('/api/fender/visual-search', visualSearchLimiter, async (req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      await new Promise<void>((resolve, reject) => {
+        r2UploadMiddleware.single('image')(req, res, (err: unknown) => {
+          if (err) reject(err);
+          else resolve();
+        });
+      });
+    } catch (uploadErr) {
+      const msg = uploadErr instanceof Error ? uploadErr.message : '';
+      if (msg === 'INVALID_IMAGE_TYPE') {
+        res.status(400).json({ error: 'يرجى اختيار صورة صالحة بصيغة JPG أو PNG أو WebP.' });
+        return;
+      }
+      res.status(400).json({ error: 'حجم الصورة كبير جداً (الحد الأقصى 5 ميغابايت).' });
+      return;
+    }
+
+    const file = req.file;
+    if (!file || !file.buffer || file.buffer.byteLength === 0) {
+      res.status(400).json({ error: 'يرجى إرفاق صورة للبحث عن منتجات مشابهة.' });
+      return;
+    }
+
+    const detected = detectImageSignature(file.buffer);
+    if (!detected) {
+      res.status(400).json({
+        error: 'محتوى الملف لا يطابق صورة صالحة بصيغة JPG أو PNG أو WebP.',
+      });
+      return;
+    }
+
+    const ai = getGeminiClient();
+    if (!ai) {
+      res.status(503).json({
+        error: 'خدمة البحث بالصور غير مفعلة حالياً على الخادم. يرجى التأكد من تفعيل مفتاح الخدمة.',
+      });
+      return;
+    }
+
+    const sort =
+      typeof req.body?.sort === 'string' && req.body.sort.trim()
+        ? req.body.sort.trim().slice(0, 24)
+        : 'price-asc';
+
+    const allowedChannels = CORE_SHEIN_CHANNELS.map((c) => c.id);
+
+    try {
+      const interaction = await ai.interactions.create({
+        model: 'gemini-helium',
+        store: false,
+        system_instruction:
+          'You are an expert e-commerce visual product matcher for an Arabic online store in Iraq. ' +
+          'Analyze the main commercial product shown in the user photo (clothing, shoes, bags, electronics, accessories, beauty, home decor, toys, watches, appliances, etc.). ' +
+          'Return concise, high-recall shopping search keywords that accurately match the exact item style, type, color, and target gender/category. ' +
+          'Never mention external marketplace brand names like SHEIN or Amazon.',
+        input: [
+          {
+            type: 'image',
+            mime_type: detected.mime,
+            data: file.buffer.toString('base64'),
+          },
+          {
+            type: 'text',
+            text:
+              `Identify the main product in this photo and generate the best search terms to find visually similar items in our catalog. ` +
+              `Choose the closest categoryId from: ${allowedChannels.join(', ')}.`,
+          },
+        ],
+        generation_config: {
+          thinking_level: 'low',
+        },
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema: {
+            type: 'object',
+            properties: {
+              arabicSummary: {
+                type: 'string',
+                description: 'Natural short Arabic description of the product (3 to 8 words).',
+              },
+              primaryQueryAr: {
+                type: 'string',
+                description: 'Best 2 to 4 word Arabic e-commerce search query including item type and key color/gender.',
+              },
+              secondaryQueryEn: {
+                type: 'string',
+                description: 'Best 2 to 5 word English e-commerce search query for the exact product.',
+              },
+              broadQueryAr: {
+                type: 'string',
+                description: 'Broader 2 to 3 word Arabic fallback query if exact color/style is rare.',
+              },
+              categoryId: {
+                type: 'string',
+                description: 'Closest matching channel ID from the allowed list.',
+              },
+              attributes: {
+                type: 'array',
+                items: { type: 'string' },
+                description: '2 to 4 concise Arabic product attributes (e.g. color, material, style).',
+              },
+            },
+            required: [
+              'arabicSummary',
+              'primaryQueryAr',
+              'secondaryQueryEn',
+              'broadQueryAr',
+              'categoryId',
+              'attributes',
+            ],
+          },
+        },
+      });
+
+      const rawJsonText = (interaction.output_text || '').trim();
+      let parsed: {
+        arabicSummary?: string;
+        primaryQueryAr?: string;
+        secondaryQueryEn?: string;
+        broadQueryAr?: string;
+        categoryId?: string;
+        attributes?: string[];
+      } = {};
+      try {
+        parsed = JSON.parse(rawJsonText);
+      } catch {
+        const match = rawJsonText.match(/\{[\s\S]*\}/);
+        if (match) {
+          parsed = JSON.parse(match[0]);
+        }
+      }
+
+      const cleanStr = (v: unknown, maxLen: number): string =>
+        typeof v === 'string'
+          ? v
+              .replace(/شي\s*[إاأ]ن|shein/gi, '')
+              .replace(/\s+/g, ' ')
+              .trim()
+              .slice(0, maxLen)
+          : '';
+
+      const primaryQueryAr = cleanStr(parsed.primaryQueryAr, 80);
+      const secondaryQueryEn = cleanStr(parsed.secondaryQueryEn, 80);
+      const broadQueryAr = cleanStr(parsed.broadQueryAr, 60);
+      const arabicSummary = cleanStr(parsed.arabicSummary, 100) || primaryQueryAr || 'منتج مطابق للصورة';
+      const categoryId = allowedChannels.includes(String(parsed.categoryId || ''))
+        ? String(parsed.categoryId)
+        : 'all';
+      const attributes = Array.isArray(parsed.attributes)
+        ? parsed.attributes
+            .map((a) => cleanStr(a, 32))
+            .filter(Boolean)
+            .slice(0, 4)
+        : [];
+
+      const activeQueries = [primaryQueryAr, secondaryQueryEn].filter(Boolean);
+      if (activeQueries.length === 0 && broadQueryAr) {
+        activeQueries.push(broadQueryAr);
+      }
+      if (activeQueries.length === 0) {
+        res.status(422).json({
+          error: 'لم نتمكن من التعرف على منتج واضح في هذه الصورة. يرجى تجربة صورة أوضح للمنتج.',
+        });
+        return;
+      }
+
+      const primaryRuns = await Promise.allSettled(
+        activeQueries.map((q) => searchSheinLive(q, sort))
+      );
+
+      const scoreMap = new Map<string, { item: any; score: number }>();
+      const suggestionSet = new Set<string>();
+
+      primaryRuns.forEach((run, runIdx) => {
+        if (run.status !== 'fulfilled') return;
+        const baseWeight = runIdx === 0 ? 100 : 85;
+        (run.value.suggestions || []).forEach((s) => {
+          const cleanS = cleanStr(s, 48);
+          if (cleanS) suggestionSet.add(cleanS);
+        });
+        (run.value.items || []).forEach((item, itemIdx) => {
+          if (!item || !item.goodsId) return;
+          const prev = scoreMap.get(item.goodsId);
+          const addScore = baseWeight - Math.min(40, itemIdx);
+          if (prev) {
+            prev.score += addScore + 50; // Boost items matched by both Arabic and English visual queries
+          } else {
+            scoreMap.set(item.goodsId, { item, score: addScore });
+          }
+        });
+      });
+
+      if (scoreMap.size < 14 && broadQueryAr && !activeQueries.includes(broadQueryAr)) {
+        try {
+          const broadRes = await searchSheinLive(broadQueryAr, sort);
+          (broadRes.suggestions || []).forEach((s) => {
+            const cleanS = cleanStr(s, 48);
+            if (cleanS) suggestionSet.add(cleanS);
+          });
+          (broadRes.items || []).forEach((item, itemIdx) => {
+            if (!item || !item.goodsId || scoreMap.has(item.goodsId)) return;
+            scoreMap.set(item.goodsId, { item, score: 45 - Math.min(35, itemIdx) });
+          });
+        } catch {
+          // Keep primary matches if fallback broad search fails
+        }
+      }
+
+      const rankedItems = Array.from(scoreMap.values())
+        .sort((a, b) => b.score - a.score)
+        .map((entry) => entry.item)
+        .slice(0, 72);
+
+      const syncedItems = applySyncedStockToItems(rankedItems);
+
+      const alternativeQueries = Array.from(
+        new Set([primaryQueryAr, broadQueryAr, ...Array.from(suggestionSet)].filter(Boolean))
+      ).slice(0, 6);
+
+      res.json({
+        summary: arabicSummary,
+        primaryQuery: primaryQueryAr || broadQueryAr || secondaryQueryEn,
+        alternativeQueries,
+        attributes,
+        categoryId,
+        items: syncedItems,
+        suggestions: alternativeQueries,
+      });
+    } catch (err) {
+      const errMsg = err instanceof Error ? err.message : '';
+      if (/429|RESOURCE_EXHAUSTED/i.test(errMsg)) {
+        res.status(429).json({
+          error: 'تم تجاوز حد طلبات البحث بالصور مؤقتاً. يرجى المحاولة بعد قليل.',
+        });
+        return;
+      }
+      if (/403|PERMISSION_DENIED|API_KEY_INVALID/i.test(errMsg)) {
+        res.status(503).json({
+          error: 'تعذر التحقق من صلاحية خدمة تحليل الصور حالياً.',
+        });
+        return;
+      }
+      res.status(502).json({
+        error: 'تعذر تحليل الصورة والبحث عنها حالياً. يرجى المحاولة بصورة أخرى أو بعد لحظات.',
+      });
+    }
+  });
 
   const stockSyncLimiter = createRateLimiter('stockSync', 60, 60_000);
 
@@ -1751,7 +2019,7 @@ async function startServer() {
       startSilentStockSyncScheduler([]);
     }
 
-    // Silently pre-warm the default landing catalog and trend tabs so first visitors get instant RAM cache hits
+    // Silently pre-warm the default landing catalog, trend tabs, and all core departments so opening any category hits RAM cache immediately
     void (async () => {
       try {
         await Promise.allSettled([
@@ -1759,10 +2027,19 @@ async function startServer() {
           fetchSheinCatalogPage({ channel: 'all', sort: 'price-asc', page: 1 }),
         ]);
         await fetchSheinCatalogPage({ channel: 'all', sort: 'price-asc', page: 2 }).catch(() => {});
+        await prewarmCoreChannels();
       } catch {
         // Ignore silent pre-warm errors
       }
     })();
+
+    // Keep core category pages warm in RAM every 25 minutes
+    const prewarmTimer = setInterval(() => {
+      void prewarmCoreChannels().catch(() => {});
+    }, 25 * 60 * 1000);
+    if (typeof prewarmTimer.unref === 'function') {
+      prewarmTimer.unref();
+    }
   });
 }
 

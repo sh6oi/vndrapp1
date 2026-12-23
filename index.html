@@ -36,21 +36,26 @@
       }
 
       :root {
-        --bg: #f6f6f3;
+        --bg: #f6f7f4;
         --surface: #ffffff;
-        --surface-muted: #f5f5f0;
-        --surface-subtle: #f1f1ec;
-        --ink: #0d0d0d;
-        --ink-secondary: #5e5e58;
-        --ink-muted: #7a7a73;
-        --border: #e5e5df;
-        --border-strong: #d4d4cc;
-        --gold: #facc15;
-        --gold-hover: #eab308;
-        --gold-active: #ca8a04;
-        --danger: #b91c1c;
-        --danger-bg: #fef2f2;
-        --danger-border: #fecaca;
+        --surface-muted: #f2f4f0;
+        --surface-subtle: #edf1ec;
+        --ink: #0f2419;
+        --ink-secondary: #4c5c53;
+        --ink-muted: #6c7a72;
+        --border: #dfe5de;
+        --border-strong: #cbd3ca;
+        --gold: #f5c84c;
+        --gold-hover: #e5b434;
+        --gold-active: #c8981f;
+        --pine: #133122;
+        --pine-deep: #0a1b12;
+        --crimson: #9f1b2c;
+        --crimson-dark: #7d1321;
+        --crimson-soft: #fdf2f3;
+        --danger: #b41e32;
+        --danger-bg: #fef2f3;
+        --danger-border: #fecdd3;
         --success: #166534;
         --success-bg: #f0fdf4;
         --success-border: #bbf7d0;
@@ -198,12 +203,15 @@
         animation: fenderFadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
       }
 
-      /* Splash Screen */
+      /* Splash Screen — Winter Holiday Edition */
       .splash-overlay {
         position: fixed;
         inset: 0;
         z-index: 60;
-        background: var(--ink);
+        background:
+          radial-gradient(circle at 50% 18%, rgba(245, 200, 76, 0.16), transparent 46%),
+          radial-gradient(circle at 82% 84%, rgba(159, 27, 44, 0.22), transparent 52%),
+          linear-gradient(160deg, #08160f 0%, #0f291c 56%, #0b1e15 100%);
         color: #ffffff;
         display: flex;
         flex-direction: column;
@@ -225,7 +233,18 @@
         align-items: center;
         justify-content: space-between;
         font-size: 12px;
-        color: #9a9a92;
+        color: #b7c7bd;
+      }
+
+      .splash-holiday-kicker {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        margin-bottom: 14px;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--gold);
+        letter-spacing: 0.02em;
       }
 
       .splash-center {
@@ -236,15 +255,18 @@
       }
 
       .splash-badge {
+        position: relative;
         width: 104px;
         height: 104px;
         border-radius: 18px;
-        background: var(--gold);
-        color: var(--ink);
+        background: linear-gradient(145deg, #f8d46b 0%, #e5b334 100%);
+        color: var(--pine-deep);
         display: flex;
         align-items: center;
         justify-content: center;
-        box-shadow: 0 20px 60px rgba(250, 204, 21, 0.18);
+        box-shadow:
+          0 20px 60px rgba(245, 200, 76, 0.24),
+          0 0 0 1px rgba(255, 255, 255, 0.22);
       }
 
       .splash-title {
@@ -315,14 +337,36 @@
         }
       }
 
-      /* Header — Strict 3-Zone Top Bar */
+      /* Header — Strict 3-Zone Top Bar (Winter Pine & Champagne Gold Holiday Edition) */
       .site-header {
         position: sticky;
         top: 0;
         z-index: 30;
-        background: var(--ink);
+        background:
+          radial-gradient(circle at 18% 0%, rgba(245, 200, 76, 0.13), transparent 40%),
+          radial-gradient(circle at 86% 0%, rgba(159, 27, 44, 0.2), transparent 36%),
+          linear-gradient(90deg, #091a11 0%, #102b1d 50%, #0b1f14 100%);
         color: #ffffff;
-        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        border-bottom: 1px solid rgba(245, 200, 76, 0.22);
+      }
+
+      .site-header::after {
+        content: "";
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: -1px;
+        height: 2.5px;
+        background: linear-gradient(
+          90deg,
+          #9f1b2c 0%,
+          #f5c84c 24%,
+          #19613a 50%,
+          #f5c84c 76%,
+          #9f1b2c 100%
+        );
+        opacity: 0.92;
+        pointer-events: none;
       }
 
       .header-inner {
@@ -354,16 +398,28 @@
       }
 
       .brand-mark {
+        position: relative;
         width: 32px;
         height: 32px;
         border-radius: 8px;
-        background: var(--gold);
-        color: var(--ink);
-        font-weight: 700;
+        background: linear-gradient(145deg, #f8d46b 0%, #e5b334 100%);
+        color: var(--pine-deep);
+        font-weight: 800;
         font-size: 16px;
         display: inline-flex;
         align-items: center;
         justify-content: center;
+        box-shadow: 0 2px 10px rgba(245, 200, 76, 0.25);
+      }
+
+      .brand-santa-hat {
+        position: absolute;
+        top: -9px;
+        right: -7px;
+        width: 21px;
+        height: 17px;
+        pointer-events: none;
+        filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
       }
 
       .brand-name {
@@ -638,6 +694,180 @@
       .search-submit:disabled {
         opacity: 0.6;
         cursor: default;
+      }
+
+      .visual-search-trigger {
+        height: 44px;
+        padding: 0 13px;
+        border-radius: 12px;
+        border: 1px solid var(--border-strong);
+        background: #ffffff;
+        color: var(--ink);
+        font-size: 12.5px;
+        font-weight: 700;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        cursor: pointer;
+        white-space: nowrap;
+        flex-shrink: 0;
+        transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+      }
+
+      .visual-search-trigger:hover {
+        border-color: var(--ink);
+        background: #f6f8f5;
+      }
+
+      .visual-search-trigger.is-active {
+        background: var(--ink);
+        border-color: var(--ink);
+        color: var(--gold);
+      }
+
+      .visual-search-trigger-text {
+        display: none;
+      }
+
+      @media (min-width: 640px) {
+        .visual-search-trigger-text {
+          display: inline;
+        }
+      }
+
+      @media (max-width: 639px) {
+        .visual-search-trigger {
+          height: 42px;
+          width: 42px;
+          padding: 0;
+        }
+      }
+
+      .visual-search-banner {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 12px 14px;
+        border-radius: 14px;
+        background: #ffffff;
+        border: 1px solid var(--border-strong);
+        box-shadow: 0 4px 14px rgba(15, 36, 25, 0.04);
+      }
+
+      .visual-search-banner-info {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-width: 0;
+        flex: 1;
+      }
+
+      .visual-search-thumb {
+        width: 56px;
+        height: 56px;
+        border-radius: 10px;
+        object-fit: cover;
+        flex-shrink: 0;
+        border: 1px solid var(--border);
+        background: var(--surface-muted);
+      }
+
+      .visual-search-dropzone {
+        border: 1.5px dashed var(--border-strong);
+        border-radius: 14px;
+        background: var(--surface-muted);
+        padding: 24px 16px;
+        text-align: center;
+        cursor: pointer;
+        transition: border-color 0.15s ease, background-color 0.15s ease;
+      }
+
+      .visual-search-dropzone:hover,
+      .visual-search-dropzone.is-dragover {
+        border-color: var(--ink);
+        background: #ffffff;
+      }
+
+      .visual-search-actions {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+        margin-top: 14px;
+      }
+
+      .visual-search-pick-btn {
+        height: 44px;
+        padding: 0 14px;
+        border-radius: 12px;
+        border: 1px solid var(--border-strong);
+        background: #ffffff;
+        color: var(--ink);
+        font-size: 13px;
+        font-weight: 700;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        cursor: pointer;
+        transition: border-color 0.15s ease, background-color 0.15s ease;
+      }
+
+      .visual-search-pick-btn.is-primary {
+        background: var(--ink);
+        border-color: var(--ink);
+        color: var(--gold);
+      }
+
+      .visual-search-pick-btn:hover {
+        border-color: var(--ink);
+      }
+
+      .visual-search-scan-wrap {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 14px;
+        padding: 10px 4px;
+        text-align: center;
+      }
+
+      .visual-search-preview-frame {
+        position: relative;
+        width: 156px;
+        height: 156px;
+        border-radius: 16px;
+        overflow: hidden;
+        border: 2px solid var(--gold);
+        background: var(--surface-muted);
+      }
+
+      .visual-search-preview-frame img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+      }
+
+      .visual-search-scan-line {
+        position: absolute;
+        left: 0;
+        right: 0;
+        height: 3px;
+        background: linear-gradient(90deg, transparent, var(--gold), transparent);
+        box-shadow: 0 0 12px var(--gold);
+        animation: visualScanMove 1.4s ease-in-out infinite alternate;
+      }
+
+      @keyframes visualScanMove {
+        0% {
+          transform: translateY(10px);
+        }
+        100% {
+          transform: translateY(140px);
+        }
       }
 
       .quick-actions {
@@ -1056,13 +1286,13 @@
       }
 
       .hero-mini-card.is-gold {
-        background: #fefce8;
-        border-color: #fde047;
+        background: linear-gradient(135deg, #fdf9ec 0%, #faf1d6 100%);
+        border-color: #e6c364;
       }
 
       .hero-mini-card.is-dark {
-        background: #141412;
-        border-color: #2c2c26;
+        background: linear-gradient(135deg, #861626 0%, #5c0d19 100%);
+        border-color: rgba(245, 200, 76, 0.36);
         color: #ffffff;
       }
 
@@ -1132,26 +1362,61 @@
         position: relative;
         border-radius: 18px;
         background:
-          radial-gradient(circle at 18% 20%, rgba(250, 204, 21, 0.2), transparent 52%),
-          radial-gradient(circle at 85% 85%, rgba(250, 204, 21, 0.1), transparent 50%),
-          linear-gradient(135deg, #0d0d0d 0%, #191916 58%, #222015 100%);
-        border: 1px solid rgba(250, 204, 21, 0.3);
+          radial-gradient(circle at 18% 20%, rgba(245, 200, 76, 0.2), transparent 52%),
+          radial-gradient(circle at 85% 85%, rgba(159, 27, 44, 0.24), transparent 50%),
+          linear-gradient(135deg, #091a11 0%, #112d1f 58%, #1a1f16 100%);
+        border: 1px solid rgba(245, 200, 76, 0.42);
         color: #ffffff;
         padding: 20px 44px 36px;
-        min-height: 236px;
+        min-height: 244px;
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 18px;
         overflow: hidden;
+        box-shadow: 0 14px 36px rgba(9, 26, 17, 0.18);
+      }
+
+      .hero-holiday-bg {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        object-position: left center;
+        z-index: 0;
+        opacity: 0.9;
+        pointer-events: none;
+      }
+
+      .hero-holiday-scrim {
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        background: linear-gradient(
+          270deg,
+          rgba(8, 23, 15, 0.94) 0%,
+          rgba(11, 31, 20, 0.86) 44%,
+          rgba(11, 31, 20, 0.46) 74%,
+          rgba(8, 23, 15, 0.2) 100%
+        );
+        pointer-events: none;
       }
 
       @media (max-width: 639px) {
         .hero-main-card {
           padding: 18px 34px 34px;
-          min-height: 204px;
+          min-height: 212px;
           flex-direction: column;
           align-items: flex-start;
+        }
+        .hero-holiday-scrim {
+          background: linear-gradient(
+            270deg,
+            rgba(8, 23, 15, 0.92) 0%,
+            rgba(11, 31, 20, 0.84) 64%,
+            rgba(11, 31, 20, 0.56) 100%
+          );
         }
         .hero-visual-collage {
           display: none !important;
@@ -1159,6 +1424,7 @@
       }
 
       .hero-main-copy {
+        position: relative;
         flex: 1;
         min-width: 0;
         display: flex;
@@ -1179,21 +1445,22 @@
         margin: 0;
         font-size: 22px;
         font-weight: 800;
-        line-height: 1.3;
+        line-height: 1.32;
         color: #ffffff;
+        text-wrap: balance;
       }
 
       @media (min-width: 640px) {
         .hero-headline {
-          font-size: 26px;
+          font-size: 25px;
         }
       }
 
       .hero-subcopy {
         margin: 0;
         font-size: 12.5px;
-        color: #d4d4cc;
-        line-height: 1.6;
+        color: #dce4de;
+        line-height: 1.62;
         max-width: 440px;
       }
 
@@ -1543,9 +1810,9 @@
       }
 
       .quick-sort-chip.is-active {
-        background: #0d0d0d;
-        border-color: #0d0d0d;
-        color: #ffffff;
+        background: var(--ink);
+        border-color: var(--ink);
+        color: var(--gold);
       }
 
       .back-catalog-btn {
@@ -1616,17 +1883,17 @@
         width: 100%;
         height: auto;
         background: #ffffff;
-        border: 1px solid rgba(13, 13, 13, 0.08);
+        border: 1px solid rgba(15, 36, 25, 0.09);
         border-radius: 14px;
         overflow: hidden;
-        box-shadow: 0 2px 10px rgba(13, 13, 13, 0.03);
+        box-shadow: 0 2px 10px rgba(15, 36, 25, 0.035);
         transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease, box-shadow 0.2s ease;
       }
 
       .product-card:hover {
         transform: translateY(-2px);
-        border-color: rgba(13, 13, 13, 0.22);
-        box-shadow: 0 10px 26px rgba(13, 13, 13, 0.07);
+        border-color: rgba(200, 152, 31, 0.45);
+        box-shadow: 0 10px 26px rgba(15, 36, 25, 0.08);
       }
 
       .product-card:active {
@@ -1711,23 +1978,23 @@
         display: inline-flex;
         align-items: center;
         gap: 4px;
-        background: linear-gradient(135deg, #e11d48 0%, #be123c 100%);
+        background: linear-gradient(135deg, #b41e32 0%, #831322 100%);
         color: #ffffff;
-        border: 1px solid rgba(255, 255, 255, 0.28);
+        border: 1px solid rgba(245, 200, 76, 0.45);
         border-radius: 8px;
         padding: 3px 8px;
         font-size: 11px;
         font-weight: 800;
         line-height: 1.35;
         letter-spacing: 0.01em;
-        box-shadow: 0 4px 12px rgba(190, 18, 60, 0.34);
+        box-shadow: 0 4px 12px rgba(131, 19, 34, 0.34);
         white-space: nowrap;
       }
 
       .product-discount-tag.is-hot {
-        background: linear-gradient(135deg, #dc2626 0%, #991b1b 100%);
-        border-color: rgba(250, 204, 21, 0.72);
-        box-shadow: 0 5px 14px rgba(153, 27, 27, 0.4);
+        background: linear-gradient(135deg, #9f1b2c 0%, #680d19 100%);
+        border-color: rgba(245, 200, 76, 0.78);
+        box-shadow: 0 5px 14px rgba(104, 13, 25, 0.42);
       }
 
       .product-discount-tag.is-detail {
@@ -1755,10 +2022,10 @@
         width: 32px;
         height: 32px;
         border-radius: 9px;
-        background: rgba(13, 13, 13, 0.9);
+        background: rgba(15, 36, 25, 0.92);
         color: var(--gold);
-        border: 1px solid rgba(250, 204, 21, 0.32);
-        box-shadow: 0 6px 14px rgba(0, 0, 0, 0.18);
+        border: 1px solid rgba(245, 200, 76, 0.42);
+        box-shadow: 0 6px 14px rgba(9, 26, 17, 0.22);
         display: flex;
         align-items: center;
         justify-content: center;
@@ -2086,10 +2353,30 @@
         color: #464640;
       }
 
-      /* Footer */
+      /* Footer — Winter Pine & Champagne Gold Holiday Edition */
       .site-footer {
-        background: #ffffff;
-        border-top: 1px solid var(--border);
+        position: relative;
+        background: linear-gradient(180deg, #0c2116 0%, #08170f 100%);
+        border-top: 2px solid rgba(245, 200, 76, 0.34);
+        color: #c8d6cd;
+      }
+
+      .site-footer::before {
+        content: "";
+        position: absolute;
+        top: -2px;
+        left: 0;
+        right: 0;
+        height: 2px;
+        background: linear-gradient(
+          90deg,
+          #9f1b2c 0%,
+          #f5c84c 28%,
+          #19613a 52%,
+          #f5c84c 78%,
+          #9f1b2c 100%
+        );
+        pointer-events: none;
       }
 
       .footer-inner {
@@ -2101,7 +2388,7 @@
         justify-content: space-between;
         gap: 16px;
         font-size: 12px;
-        color: #66665f;
+        color: #c8d6cd;
       }
 
       @media (min-width: 640px) {
@@ -2112,17 +2399,19 @@
 
       .footer-brand {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
-        gap: 10px;
+        justify-content: center;
+        gap: 8px 10px;
       }
 
       .footer-mark {
         width: 28px;
         height: 28px;
         border-radius: 8px;
-        background: var(--ink);
-        color: var(--gold);
-        font-weight: 700;
+        background: linear-gradient(145deg, #f8d46b 0%, #e5b334 100%);
+        color: var(--pine-deep);
+        font-weight: 800;
         font-size: 14px;
         display: inline-flex;
         align-items: center;
@@ -2140,15 +2429,16 @@
       .footer-link-btn {
         background: transparent;
         border: 0;
-        color: inherit;
+        color: #dce7e0;
         font-size: 12px;
         font-weight: 600;
         cursor: pointer;
         padding: 0;
+        transition: color 0.15s ease;
       }
 
       .footer-link-btn:hover {
-        color: var(--ink);
+        color: var(--gold);
       }
 
       /* Toast */
@@ -5043,9 +5333,104 @@
         background: #f2f2ec;
       }
 
+      /* Subtle Winter Snowfall & Slim Holiday Ribbon */
+      .holiday-snow-layer {
+        position: fixed;
+        inset: 0;
+        z-index: 24;
+        pointer-events: none;
+        overflow: hidden;
+      }
+
+      .holiday-flake {
+        position: absolute;
+        top: -20px;
+        border-radius: 999px;
+        background: radial-gradient(circle, rgba(255, 255, 255, 0.96) 0%, rgba(226, 238, 245, 0.55) 68%, transparent 100%);
+        box-shadow: 0 0 6px rgba(15, 36, 25, 0.14);
+        will-change: transform, opacity;
+        animation-name: holidaySnowFall;
+        animation-timing-function: linear;
+        animation-iteration-count: infinite;
+      }
+
+      .holiday-flake.is-gold {
+        background: radial-gradient(circle, rgba(255, 232, 163, 0.95) 0%, rgba(245, 200, 76, 0.52) 70%, transparent 100%);
+      }
+
+      @keyframes holidaySnowFall {
+        0% {
+          transform: translate3d(0, -16px, 0);
+          opacity: 0;
+        }
+        10% {
+          opacity: var(--flake-opacity, 0.58);
+        }
+        88% {
+          opacity: var(--flake-opacity, 0.58);
+        }
+        100% {
+          transform: translate3d(var(--flake-drift, 26px), 104vh, 0);
+          opacity: 0;
+        }
+      }
+
+      .holiday-greeting-strip {
+        margin-top: 12px;
+        border-radius: 12px;
+        background: linear-gradient(90deg, #7e1422 0%, #9f1b2c 48%, #123322 100%);
+        border: 1px solid rgba(245, 200, 76, 0.42);
+        color: #ffffff;
+        padding: 8px 14px;
+        min-height: 38px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        font-size: 12px;
+        line-height: 1.5;
+        box-shadow: 0 4px 16px rgba(15, 36, 25, 0.08);
+      }
+
+      .holiday-greeting-copy {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+        font-weight: 600;
+      }
+
+      .holiday-greeting-accent {
+        color: var(--gold);
+        font-weight: 800;
+        white-space: nowrap;
+      }
+
+      .holiday-greeting-close {
+        width: 28px;
+        height: 28px;
+        border-radius: 8px;
+        border: 0;
+        background: rgba(255, 255, 255, 0.12);
+        color: #ffffff;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        flex-shrink: 0;
+        transition: background-color 0.15s ease;
+      }
+
+      .holiday-greeting-close:hover {
+        background: rgba(255, 255, 255, 0.24);
+      }
+
       @media (prefers-reduced-motion: reduce) {
         html {
           scroll-behavior: auto;
+        }
+        .holiday-snow-layer {
+          display: none !important;
         }
         .animate-fender-progress,
         .animate-fender-rise,
@@ -5060,7 +5445,23 @@
     </style>
   </head>
   <body>
-    <!-- 3.2-Second Fender Store Branded Splash Screen -->
+    <!-- Gentle Ambient Winter Snowfall (Compositor-Only, Pointer-Events None) -->
+    <div class="holiday-snow-layer" aria-hidden="true">
+      <span class="holiday-flake" style="left:4%;width:6px;height:6px;animation-duration:15s;animation-delay:-2s;--flake-drift:22px;--flake-opacity:0.55;"></span>
+      <span class="holiday-flake is-gold" style="left:11%;width:5px;height:5px;animation-duration:19s;animation-delay:-9s;--flake-drift:-18px;--flake-opacity:0.5;"></span>
+      <span class="holiday-flake" style="left:18%;width:8px;height:8px;animation-duration:13s;animation-delay:-5s;--flake-drift:30px;--flake-opacity:0.6;"></span>
+      <span class="holiday-flake" style="left:26%;width:5px;height:5px;animation-duration:21s;animation-delay:-14s;--flake-drift:-24px;--flake-opacity:0.45;"></span>
+      <span class="holiday-flake" style="left:34%;width:7px;height:7px;animation-duration:16s;animation-delay:-7s;--flake-drift:26px;--flake-opacity:0.55;"></span>
+      <span class="holiday-flake is-gold" style="left:43%;width:4px;height:4px;animation-duration:18s;animation-delay:-11s;--flake-drift:-15px;--flake-opacity:0.48;"></span>
+      <span class="holiday-flake" style="left:52%;width:8px;height:8px;animation-duration:14s;animation-delay:-3s;--flake-drift:24px;--flake-opacity:0.58;"></span>
+      <span class="holiday-flake" style="left:61%;width:5px;height:5px;animation-duration:20s;animation-delay:-16s;--flake-drift:-22px;--flake-opacity:0.45;"></span>
+      <span class="holiday-flake" style="left:70%;width:7px;height:7px;animation-duration:15.5s;animation-delay:-6s;--flake-drift:20px;--flake-opacity:0.55;"></span>
+      <span class="holiday-flake is-gold" style="left:79%;width:5px;height:5px;animation-duration:17.5s;animation-delay:-12s;--flake-drift:-26px;--flake-opacity:0.5;"></span>
+      <span class="holiday-flake" style="left:87%;width:8px;height:8px;animation-duration:13.5s;animation-delay:-4s;--flake-drift:18px;--flake-opacity:0.6;"></span>
+      <span class="holiday-flake" style="left:94%;width:6px;height:6px;animation-duration:19.5s;animation-delay:-8s;--flake-drift:-20px;--flake-opacity:0.5;"></span>
+    </div>
+
+    <!-- Fender Store Holiday Splash Screen -->
     <div
       id="splash-screen"
       role="status"
@@ -5069,14 +5470,21 @@
     >
       <div class="splash-top">
         <span class="font-latin" style="letter-spacing: 0.22em; font-weight: 600;">
-          FENDER
+          FENDER · 2027
         </span>
-        <span dir="ltr" class="font-latin" style="color: #d4d4ce;">
+        <span dir="ltr" class="font-latin" style="color: #d4dfd8;">
           @vndr1q
         </span>
       </div>
 
       <div class="splash-center animate-fender-rise">
+        <div class="splash-holiday-kicker">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8L12 2z" />
+          </svg>
+          <span>موسم أعياد الكرسمس ورأس السنة الجديدة</span>
+        </div>
+
         <div class="splash-badge">
           <svg viewBox="0 0 80 80" width="60" height="60" aria-hidden="true">
             <rect
@@ -5086,7 +5494,7 @@
               height="68"
               rx="14"
               fill="none"
-              stroke="#0D0D0D"
+              stroke="#0A1B12"
               stroke-width="2.5"
               stroke-opacity="0.22"
             ></rect>
@@ -5094,7 +5502,7 @@
               x="40"
               y="53"
               text-anchor="middle"
-              fill="#0D0D0D"
+              fill="#0A1B12"
               font-size="42"
               font-weight="800"
               font-family="IBM Plex Sans Arabic, sans-serif"
@@ -5105,9 +5513,9 @@
         </div>
 
         <h1 class="splash-title">متجر فندر</h1>
-        <p class="splash-en font-latin">FENDER STORE</p>
+        <p class="splash-en font-latin">HOLIDAY EDITION</p>
         <p class="splash-sub">
-          إلكترونيات، ألعاب، منزل ومطبخ، أزياء وأكثر بالدينار العراقي مع توصيل لكافة محافظات العراق
+          عروض وهدايا أعياد الكرسمس ورأس السنة بالدينار العراقي مع توصيل لكافة محافظات العراق
         </p>
 
         <div class="splash-progress-track">
@@ -5124,7 +5532,14 @@
     <header class="site-header">
       <div class="container header-inner">
         <button type="button" id="brand-home-btn" class="brand-btn">
-          <span aria-hidden="true" class="brand-mark">ف</span>
+          <span aria-hidden="true" class="brand-mark">
+            ف
+            <svg class="brand-santa-hat" viewBox="0 0 32 26" aria-hidden="true">
+              <path d="M4 19C6 9 14 3 24 5c2 .4 4 2.2 4.6 4.2-3.5-1.2-7.2-.2-9.6 2.5-1.8 2-3 4.6-3.4 7.3H4z" fill="#b41e32" />
+              <rect x="2.5" y="17.5" width="16.5" height="4.5" rx="2.25" fill="#ffffff" />
+              <circle cx="27.5" cy="9.5" r="3" fill="#ffffff" />
+            </svg>
+          </span>
           <span class="brand-name">متجر فندر</span>
         </button>
 
@@ -5167,6 +5582,19 @@
                   class="search-clear hidden"
                 ></button>
               </div>
+              <button
+                type="button"
+                id="visual-search-btn"
+                class="visual-search-trigger"
+                title="البحث عن منتجات مشابهة بالصورة"
+                aria-label="البحث عن منتجات مشابهة بالصورة"
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" />
+                  <circle cx="12" cy="13" r="3" />
+                </svg>
+                <span class="visual-search-trigger-text">بحث بالصورة</span>
+              </button>
               <button type="submit" id="search-submit-btn" class="search-submit">
                 بحث
               </button>
@@ -5223,6 +5651,27 @@
         </div>
       </section>
 
+      <!-- Slim Dismissible Christmas & New Year Greeting Strip -->
+      <div class="container">
+        <div id="holiday-greeting-strip" class="holiday-greeting-strip" role="region" aria-label="تهنئة أعياد الكرسمس ورأس السنة">
+          <div class="holiday-greeting-copy">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#f5c84c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0;">
+              <path d="M12 2v20M2 12h20M4.93 4.93l14.14 14.14M19.07 4.93L4.93 19.07" />
+            </svg>
+            <span>
+              <span class="holiday-greeting-accent">أعياد الكرسمس ورأس السنة 2027</span>
+              <span aria-hidden="true"> · </span>
+              توصيل مجاني لأول 3 طلبات وخصم 25% على كافة الملابس
+            </span>
+          </div>
+          <button type="button" id="holiday-ribbon-close" class="holiday-greeting-close" aria-label="إغلاق شريط التهنئة">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+              <path d="M18 6 6 18M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
       <!-- Hero Bento Showcase & Circular Category Medallions -->
       <section
         id="hero-showcase-wrap"
@@ -5278,6 +5727,7 @@
           <button type="button" class="quick-sort-chip" data-sort="newest">الأحدث</button>
         </div>
 
+        <div id="visual-search-banner" class="visual-search-banner hidden"></div>
         <div id="search-suggestions" class="suggestions-row hidden"></div>
         <div id="catalog-error" role="alert" class="empty-box hidden"></div>
         <div id="catalog-skeleton" class="product-grid hidden"></div>
@@ -5361,9 +5811,11 @@
       <div class="container footer-inner">
         <div class="footer-brand">
           <span class="footer-mark">ف</span>
-          <span style="font-weight: 600; color: #0d0d0d;">متجر فندر</span>
+          <span style="font-weight: 700; color: #ffffff;">متجر فندر</span>
           <span aria-hidden="true">·</span>
-          <span>متجر شامل بالدينار العراقي لجميع محافظات العراق</span>
+          <span style="color: #f5c84c; font-weight: 600;">كل عام وأنتم بخير بمناسبة أعياد الكرسمس ورأس السنة</span>
+          <span aria-hidden="true">·</span>
+          <span>توصيل لجميع محافظات العراق</span>
         </div>
 
         <div class="footer-links">
@@ -5383,7 +5835,7 @@
             href="https://www.instagram.com/vndr1q/"
             target="_blank"
             rel="noopener noreferrer"
-            style="display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: #0d0d0d;"
+            style="display: inline-flex; align-items: center; gap: 6px; font-weight: 700; color: #f5c84c;"
           >
             <span id="footer-ig-icon"></span>
             <span dir="ltr" class="font-latin">@vndr1q</span>
@@ -5517,6 +5969,18 @@
       class="modal-backdrop hidden animate-fender-fade"
     >
       <div id="shared-cart-content" class="modal-card narrow" style="background: #ffffff;"></div>
+    </div>
+
+    <!-- Visual Product Search Modal -->
+    <div
+      id="visual-search-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-label="البحث عن منتجات بالصورة"
+      class="modal-backdrop hidden animate-fender-fade"
+      style="z-index: 54;"
+    >
+      <div id="visual-search-modal-content" class="modal-card narrow" style="background: #ffffff;"></div>
     </div>
 
     <script type="module">
@@ -7377,12 +7841,18 @@
           page: 1,
           hasMore: true,
           loadingInitial: false,
+          refreshingChannel: false,
           loadingMore: false,
           catalogError: null,
           searchInput: '',
           activeSearchQuery: '',
           searchSuggestions: [],
           searchLoading: false,
+          visualSearch: null, // null or { previewUrl, summary, primaryQuery, attributes, alternativeQueries }
+          visualSearchOpen: false,
+          visualSearchLoading: false,
+          visualSearchError: null,
+          visualSearchPreviewUrl: '',
           sortMode: 'price-asc',
           cartItems: loadSavedCart(),
           cartOpen: false,
@@ -7537,6 +8007,7 @@
           searchIcon: document.getElementById('search-icon'),
           searchInput: document.getElementById('search-input'),
           searchClearBtn: document.getElementById('search-clear-btn'),
+          visualSearchBtn: document.getElementById('visual-search-btn'),
           searchSubmitBtn: document.getElementById('search-submit-btn'),
           hubAccountBtn: document.getElementById('hub-account-btn'),
           hubAccountIcon: document.getElementById('hub-account-icon'),
@@ -7558,6 +8029,9 @@
           sortIcon: document.getElementById('sort-icon'),
           sortSelect: document.getElementById('sort-select'),
           quickSortBar: document.getElementById('quick-sort-bar'),
+          visualSearchBanner: document.getElementById('visual-search-banner'),
+          visualSearchModal: document.getElementById('visual-search-modal'),
+          visualSearchModalContent: document.getElementById('visual-search-modal-content'),
           searchSuggestions: document.getElementById('search-suggestions'),
           catalogError: document.getElementById('catalog-error'),
           catalogSkeleton: document.getElementById('catalog-skeleton'),
@@ -11058,6 +11532,16 @@
               all.push(it);
             }
           });
+          // Also include already-fetched live products registered in memory for instant 0ms category preview
+          if (state.catalogById) {
+            Object.keys(state.catalogById).forEach(function (gid) {
+              var it = state.catalogById[gid];
+              if (it && it.goodsId && !seen[it.goodsId]) {
+                seen[it.goodsId] = true;
+                all.push(it);
+              }
+            });
+          }
           if (queryText) {
             var q = queryText.toLowerCase();
             var tokens = q.split(/\s+/).filter(Boolean);
@@ -11083,7 +11567,10 @@
             !normalizedCh || normalizedCh === 'all'
               ? all.slice()
               : all.filter(function (it) {
-                  return Array.isArray(it.channels) && it.channels.indexOf(normalizedCh) !== -1;
+                  return (
+                    (Array.isArray(it.channels) && it.channels.indexOf(normalizedCh) !== -1) ||
+                    it.channelHint === normalizedCh
+                  );
                 });
           if (subId && normalizedCh && normalizedCh !== 'all') {
             var subObj = getActiveSubcategoryObj(normalizedCh, subId);
@@ -11128,6 +11615,9 @@
         }
 
         function getActiveChannelLabel() {
+          if (state.visualSearch) {
+            return 'نتائج البحث بالصورة: ' + (state.visualSearch.summary || state.visualSearch.primaryQuery || 'منتجات مشابهة');
+          }
           if (state.activeSearchQuery) {
             return 'نتائج البحث: ' + state.activeSearchQuery;
           }
@@ -11406,26 +11896,26 @@
 
         var HERO_SLIDES = [
           {
-            eyebrow: 'عرض فندر الحصري · توصيل مجاني لأول 3 طلبات',
-            title: 'توصيل مجاني لأول 3 طلبات ولكل طلب يتجاوز 10 منتجات',
+            eyebrow: 'موسم أعياد الكرسمس ورأس السنة 2027 · توصيل مجاني لأول 3 طلبات',
+            title: 'هدايا وعروض الكرسمس ورأس السنة بأقل الأسعار في العراق',
             sub: 'خصم 25% على كافة قطع الملابس · التوصيل مجاني لأول 3 طلبات وبعدها 5,000 د.ع فقط لجميع محافظات العراق (ومجاني دائماً فوق 10 منتجات) · العربون 10% فقط.',
-            ctaText: 'تصفح المنتجات الآن',
+            ctaText: 'تسوق عروض الأعياد',
             ctaAttr: 'data-hero-action="catalog"',
             ghostText: 'تحديد محافظتي وعنواني',
             ghostAttr: 'data-hero-action="address"',
           },
           {
-            eyebrow: 'أقل الأسعار في العراق · خصم 25% على الملابس',
-            title: 'تشكيلات متجددة بأقل الأسعار وخصم 25% على جميع الملابس',
+            eyebrow: 'إطلالات الشتاء ورأس السنة · خصم 25% على الملابس',
+            title: 'تشكيلات شتوية وهدايا رأس السنة بخصم مباشر 25% على جميع الملابس',
             sub: 'استعرض آلاف المنتجات المرتبة من الأقل سعراً مع تثبيت الطلب بعربون 10% فقط والباقي عند الاستلام (أقل طلب 5 منتجات).',
-            ctaText: 'تصفح قسم النساء',
+            ctaText: 'تصفح أزياء النساء',
             ctaAttr: 'data-channel="women"',
             ghostText: 'فتح سلة فندر',
             ghostAttr: 'data-hero-action="cart"',
           },
           {
-            eyebrow: 'محفظة فندر وكود الدعوة · 3% + 3,000 د.ع',
-            title: 'شارك كودك لأصدقائك ليحصلوا على 3% خصم وتربح 3,000 د.ع لمحفظتك',
+            eyebrow: 'هدية رأس السنة للأصدقاء · محفظة فندر 3% + 3,000 د.ع',
+            title: 'شارك كودك في موسم الأعياد ليحصل أصدقاؤك على 3% خصم وتربح 3,000 د.ع',
             sub: 'خصم 3% للطلبات فوق 100,000 د.ع، وتُضاف 3,000 د.ع لمحفظتك تلقائياً بعد تسليم الطلب بالكامل، مع توصيل مجاني لأول 3 طلبات.',
             ctaText: 'عرض محفظتي وكودي',
             ctaAttr: 'data-hero-action="wallet"',
@@ -11453,7 +11943,7 @@
 
         function renderHeroShowcase() {
           if (!els.heroShowcase) return;
-          if (state.activeSearchQuery) {
+          if (state.activeSearchQuery || state.visualSearch) {
             els.heroShowcase.classList.add('hidden');
             return;
           }
@@ -11516,6 +12006,8 @@
 
             var mainCard =
               '<div class="hero-main-card">' +
+              '<img src="/src/assets/images/fender_holiday_hero_1797809721653.jpg" alt="" aria-hidden="true" class="hero-holiday-bg" referrerpolicy="no-referrer" />' +
+              '<div class="hero-holiday-scrim" aria-hidden="true"></div>' +
               '<button type="button" class="hero-arrow-btn prev" data-hero-nav="-1" aria-label="الشريحة السابقة">' +
               icon('chevronRight', 16) +
               '</button>' +
@@ -11552,20 +12044,20 @@
             var leftCol =
               '<div class="hero-side-col">' +
               '<button type="button" class="hero-mini-card is-gold" data-hero-action="address">' +
-              '<span class="hero-mini-icon-box" style="background:#0d0d0d;color:#facc15;">' +
+              '<span class="hero-mini-icon-box" style="background:#0f2419;color:#f5c84c;">' +
               icon('truck', 20) +
               '</span>' +
               '<div><div class="hero-mini-title">توصيل مجاني لأول 3 طلبات</div><div class="hero-mini-sub">بعدها 5,000 د.ع أو مجاني فوق 10 قطع</div></div>' +
               '</button>' +
               '<button type="button" class="hero-mini-card" data-channel="women">' +
               (imgWomen ? '<img src="' + escapeHtml(imgWomen) + '" alt="" class="hero-mini-thumb" referrerpolicy="no-referrer" />' : '') +
-              '<div><div class="hero-mini-title">خصم 25% على الملابس</div><div class="hero-mini-sub">تخفيض مباشر على كافة القطع</div></div>' +
+              '<div><div class="hero-mini-title">خصم 25% على الملابس</div><div class="hero-mini-sub">إطلالات الشتاء والأعياد بتخفيض مباشر</div></div>' +
               '</button>' +
               '<button type="button" class="hero-mini-card is-dark" data-hero-action="wallet">' +
-              '<span class="hero-mini-icon-box" style="background:#facc15;color:#0d0d0d;">' +
+              '<span class="hero-mini-icon-box" style="background:#f5c84c;color:#0f2419;">' +
               icon('wallet', 20) +
               '</span>' +
-              '<div><div class="hero-mini-title">كود 3% + 3,000 د.ع</div><div class="hero-mini-sub">شارك كودك واكسب رصيداً</div></div>' +
+              '<div><div class="hero-mini-title">هدية الدعوة 3% + 3,000 د.ع</div><div class="hero-mini-sub">شارك كودك في الأعياد واكسب رصيداً</div></div>' +
               '</button>' +
               '</div>';
 
@@ -11639,15 +12131,59 @@
               displayed.length.toLocaleString('en-US') +
               ' منتج معروض</span>';
           }
+          if (state.refreshingChannel) {
+            metaHtml +=
+              '<span aria-hidden="true">·</span>' +
+              '<span style="color:#4c5c53;font-weight:600;">جاري تحديث أحدث المنتجات...</span>';
+          }
           els.catalogMeta.innerHTML = metaHtml;
 
-          if (state.activeSearchQuery) {
+          if (els.visualSearchBtn) {
+            els.visualSearchBtn.classList.toggle('is-active', Boolean(state.visualSearch));
+          }
+
+          if (els.visualSearchBanner) {
+            if (state.visualSearch) {
+              var vs = state.visualSearch;
+              var attrLine =
+                Array.isArray(vs.attributes) && vs.attributes.length > 0
+                  ? vs.attributes.join(' · ')
+                  : '';
+              els.visualSearchBanner.innerHTML =
+                '<div class="visual-search-banner-info">' +
+                (vs.previewUrl
+                  ? '<img src="' +
+                    escapeHtml(vs.previewUrl) +
+                    '" alt="صورة البحث" class="visual-search-thumb" />'
+                  : '') +
+                '<div style="min-width:0;">' +
+                '<div style="font-size:13.5px;font-weight:800;color:var(--ink);">' +
+                escapeHtml(vs.summary || 'منتجات مطابقة للصورة') +
+                '</div>' +
+                (attrLine
+                  ? '<div style="margin-top:3px;font-size:12px;color:var(--ink-secondary);">' +
+                    escapeHtml(attrLine) +
+                    '</div>'
+                  : '') +
+                '</div></div>' +
+                '<div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">' +
+                '<button type="button" id="vs-retry-btn" class="action-outline-btn" style="height:36px;padding:0 12px;font-size:12px;">صورة أخرى</button>' +
+                '<button type="button" id="vs-clear-btn" class="back-catalog-btn" style="height:36px;padding:0 12px;font-size:12px;">إلغاء</button>' +
+                '</div>';
+              els.visualSearchBanner.classList.remove('hidden');
+            } else {
+              els.visualSearchBanner.classList.add('hidden');
+              els.visualSearchBanner.innerHTML = '';
+            }
+          }
+
+          if (state.activeSearchQuery || state.visualSearch) {
             els.backToCatalogBtn.classList.remove('hidden');
           } else {
             els.backToCatalogBtn.classList.add('hidden');
           }
 
-          if (state.activeSearchQuery && state.searchSuggestions.length > 0) {
+          if ((state.activeSearchQuery || state.visualSearch) && state.searchSuggestions.length > 0) {
             var sugHtml = '<span style="color:#7a7a73;">اقتراحات البحث:</span>';
             state.searchSuggestions.forEach(function (kw) {
               sugHtml +=
@@ -11667,7 +12203,7 @@
           els.searchSubmitBtn.textContent = state.searchLoading
             ? 'جاري البحث...'
             : 'بحث';
-          els.searchClearBtn.classList.toggle('hidden', !state.searchInput);
+          els.searchClearBtn.classList.toggle('hidden', !state.searchInput && !state.visualSearch);
 
           var isLoading = state.loadingInitial || state.searchLoading;
           els.catalogSkeleton.classList.toggle('hidden', !isLoading);
@@ -11810,7 +12346,7 @@
             els.productGrid.innerHTML = gridHtml;
             els.productGrid.classList.remove('hidden');
 
-            if (!state.activeSearchQuery && state.hasMore) {
+            if (!state.activeSearchQuery && !state.visualSearch && state.hasMore) {
               els.loadMoreBtn.disabled = state.loadingMore;
               els.loadMoreBtn.innerHTML =
                 (state.loadingMore ? icon('loader', 16) : '') +
@@ -11835,6 +12371,76 @@
           }
         }
 
+        var inflightClientPrefetches = {};
+
+        function buildCatalogApiUrl(channel, targetPage, sortMode, subId, brandId) {
+          return (
+            './api/fender/catalog?channel=' +
+            encodeURIComponent(channel) +
+            '&page=' +
+            encodeURIComponent(targetPage) +
+            '&sort=' +
+            encodeURIComponent(sortMode || 'price-asc') +
+            (subId ? '&sub=' + encodeURIComponent(subId) : '') +
+            (brandId ? '&brand=' + encodeURIComponent(brandId) : '')
+          );
+        }
+
+        function prefetchChannelPage(channel, subId, brandId) {
+          if (!state.hasLiveApi || !channel) return;
+          var normalizedCh = channel === 'shoes_bags' ? 'shoes' : channel;
+          var apiUrl = buildCatalogApiUrl(
+            normalizedCh,
+            1,
+            state.sortMode || 'price-asc',
+            subId || '',
+            brandId || ''
+          );
+          if (getCachedClientEntry(clientCatalogPageCache, apiUrl)) return;
+          if (inflightClientPrefetches[apiUrl]) return;
+
+          var p = fetch(apiUrl)
+            .then(function (res) {
+              if (!res.ok) return null;
+              return res.json();
+            })
+            .then(function (data) {
+              if (data && Array.isArray(data.items) && data.items.length > 0) {
+                setCachedClientEntry(
+                  clientCatalogPageCache,
+                  apiUrl,
+                  { items: data.items, hasMore: Boolean(data.hasMore) },
+                  CLIENT_CATALOG_CACHE_TTL_MS,
+                  96
+                );
+                registerCatalogItems(data.items);
+              }
+            })
+            .catch(function () {})
+            .finally(function () {
+              delete inflightClientPrefetches[apiUrl];
+            });
+          inflightClientPrefetches[apiUrl] = p;
+        }
+
+        function scheduleIdleCategoryPrefetch() {
+          var priorityChannels = ['electronics', 'women', 'home', 'beauty', 'toys', 'men'];
+          var idx = 0;
+          function nextStep() {
+            if (idx >= priorityChannels.length) return;
+            var ch = priorityChannels[idx++];
+            prefetchChannelPage(ch, '', '');
+            setTimeout(nextStep, 550);
+          }
+          if (typeof window.requestIdleCallback === 'function') {
+            window.requestIdleCallback(function () {
+              setTimeout(nextStep, 600);
+            });
+          } else {
+            setTimeout(nextStep, 1200);
+          }
+        }
+
         function fetchChannelPage(channel, targetPage, replace, subId, brandId) {
           var reqId = ++state.reqId;
           var effectiveSub = subId !== undefined ? subId : state.activeSubcategory;
@@ -11853,21 +12459,20 @@
             state.page = targetPage;
             state.hasMore = slice.length < allMatched.length;
             state.loadingInitial = false;
+            state.refreshingChannel = false;
             state.loadingMore = false;
             state.catalogError = null;
             renderCatalog();
             return;
           }
 
-          var apiUrl =
-            './api/fender/catalog?channel=' +
-            encodeURIComponent(channel) +
-            '&page=' +
-            encodeURIComponent(targetPage) +
-            '&sort=' +
-            encodeURIComponent(effectiveSort) +
-            (effectiveSub ? '&sub=' + encodeURIComponent(effectiveSub) : '') +
-            (effectiveBrand ? '&brand=' + encodeURIComponent(effectiveBrand) : '');
+          var apiUrl = buildCatalogApiUrl(
+            channel,
+            targetPage,
+            effectiveSort,
+            effectiveSub,
+            effectiveBrand
+          );
 
           var cachedCatalogPage = getCachedClientEntry(clientCatalogPageCache, apiUrl);
           if (cachedCatalogPage && Array.isArray(cachedCatalogPage.items)) {
@@ -11890,15 +12495,36 @@
             state.page = targetPage;
             state.hasMore = Boolean(cachedCatalogPage.hasMore) && cachedIncoming.length > 0;
             state.loadingInitial = false;
+            state.refreshingChannel = false;
             state.loadingMore = false;
             state.catalogError = null;
             renderCatalog();
             return;
           }
 
+          var showedInstantPreview = false;
           if (replace) {
-            state.loadingInitial = true;
             state.catalogError = null;
+            if (targetPage === 1) {
+              var instantMatches = getStaticFilteredItems(
+                channel,
+                '',
+                effectiveSub,
+                effectiveBrand
+              );
+              if (instantMatches.length > 0) {
+                state.products = instantMatches.slice(0, 36);
+                state.page = 1;
+                state.hasMore = true;
+                state.loadingInitial = false;
+                state.refreshingChannel = true;
+                showedInstantPreview = true;
+              }
+            }
+            if (!showedInstantPreview) {
+              state.loadingInitial = true;
+              state.refreshingChannel = false;
+            }
           } else {
             state.loadingMore = true;
           }
@@ -11927,7 +12553,7 @@
                   apiUrl,
                   { items: incoming, hasMore: Boolean(result.data.hasMore) },
                   CLIENT_CATALOG_CACHE_TTL_MS,
-                  32
+                  96
                 );
               }
               registerCatalogItems(incoming);
@@ -11950,7 +12576,9 @@
             })
             .catch(function (err) {
               if (reqId !== state.reqId) return;
-              if (replace && state.products.length === 0) {
+              if (replace && showedInstantPreview && state.products.length > 0) {
+                state.catalogError = null;
+              } else if (replace && state.products.length === 0) {
                 var fallback = getStaticFilteredItems(
                   channel,
                   '',
@@ -11971,14 +12599,232 @@
             .finally(function () {
               if (reqId === state.reqId) {
                 state.loadingInitial = false;
+                state.refreshingChannel = false;
                 state.loadingMore = false;
                 renderCatalog();
               }
             });
         }
 
+        function compressImageForVisualSearch(file) {
+          return new Promise(function (resolve, reject) {
+            if (!file || (file.type && !/^image\//i.test(file.type))) {
+              reject(new Error('يرجى اختيار ملف صورة صالح (JPG / PNG / WebP).'));
+              return;
+            }
+            var img = new Image();
+            var objUrl = URL.createObjectURL(file);
+            img.onload = async function () {
+              URL.revokeObjectURL(objUrl);
+              try {
+                var w = img.naturalWidth || img.width || 600;
+                var h = img.naturalHeight || img.height || 600;
+                var maxDim = 768;
+                var scale = Math.min(1, maxDim / Math.max(w, h));
+                var cw = Math.max(1, Math.round(w * scale));
+                var ch = Math.max(1, Math.round(h * scale));
+                var canvas = document.createElement('canvas');
+                canvas.width = cw;
+                canvas.height = ch;
+                var ctx = canvas.getContext('2d');
+                if (!ctx) {
+                  resolve(file);
+                  return;
+                }
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, cw, ch);
+                ctx.drawImage(img, 0, 0, cw, ch);
+                var webpBlob = await canvasToBlobAsync(canvas, 'image/webp', 0.82);
+                if (webpBlob && webpBlob.size > 0 && webpBlob.type === 'image/webp') {
+                  resolve(new File([webpBlob], 'search.webp', { type: 'image/webp' }));
+                  return;
+                }
+                var jpgBlob = await canvasToBlobAsync(canvas, 'image/jpeg', 0.84);
+                if (jpgBlob && jpgBlob.size > 0) {
+                  resolve(new File([jpgBlob], 'search.jpg', { type: 'image/jpeg' }));
+                  return;
+                }
+                resolve(file);
+              } catch (e) {
+                resolve(file);
+              }
+            };
+            img.onerror = function () {
+              URL.revokeObjectURL(objUrl);
+              reject(new Error('تعذر قراءة الصورة المختارة. يرجى اختيار صورة أخرى.'));
+            };
+            img.src = objUrl;
+          });
+        }
+
+        function clearVisualSearch(shouldReloadCatalog) {
+          if (state.visualSearch && state.visualSearch.previewUrl && state.visualSearch.previewUrl.indexOf('blob:') === 0) {
+            try {
+              URL.revokeObjectURL(state.visualSearch.previewUrl);
+            } catch (e) {}
+          }
+          state.visualSearch = null;
+          state.visualSearchError = null;
+          if (shouldReloadCatalog) {
+            state.activeSearchQuery = '';
+            state.searchInput = '';
+            state.searchSuggestions = [];
+            els.searchInput.value = '';
+            fetchChannelPage(
+              state.activeChannel,
+              1,
+              true,
+              state.activeSubcategory,
+              state.activeBrand
+            );
+          }
+        }
+
+        function renderVisualSearchModal() {
+          if (!els.visualSearchModalContent) return;
+          var bodyHtml = '';
+          if (state.visualSearchLoading) {
+            bodyHtml =
+              '<div class="visual-search-scan-wrap">' +
+              '<div class="visual-search-preview-frame">' +
+              (state.visualSearchPreviewUrl
+                ? '<img src="' + escapeHtml(state.visualSearchPreviewUrl) + '" alt="معاينة الصورة" />'
+                : '') +
+              '<div class="visual-search-scan-line" aria-hidden="true"></div>' +
+              '</div>' +
+              '<div style="font-size:15px;font-weight:800;color:var(--ink);">جاري تحليل الصورة والبحث في المتجر...</div>' +
+              '<div style="font-size:12.5px;color:var(--ink-secondary);max-width:310px;line-height:1.6;">نبحث الآن عن أقرب المنتجات المطابقة للشكل واللون والتصميم بأفضل الأسعار.</div>' +
+              '</div>';
+          } else {
+            bodyHtml =
+              (state.visualSearchError
+                ? '<div style="margin-bottom:12px;padding:10px 12px;border-radius:10px;background:var(--danger-bg);border:1px solid var(--danger-border);color:var(--danger);font-size:12.5px;font-weight:600;line-height:1.5;">' +
+                  escapeHtml(state.visualSearchError) +
+                  '</div>'
+                : '') +
+              '<div id="vs-dropzone" class="visual-search-dropzone">' +
+              '<div style="width:48px;height:48px;margin:0 auto 10px;border-radius:12px;background:var(--ink);color:var(--gold);display:flex;align-items:center;justify-content:center;">' +
+              '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>' +
+              '</div>' +
+              '<div style="font-size:14px;font-weight:800;color:var(--ink);">ارفع صورة أي منتج للبحث عن مثيله</div>' +
+              '<div style="margin-top:5px;font-size:12px;color:var(--ink-secondary);line-height:1.6;">اسحب الصورة هنا أو الصقها مباشرة (Ctrl+V) أو اخترها من جهازك</div>' +
+              '</div>' +
+              '<input id="vs-file-gallery" type="file" accept="image/*" class="hidden" />' +
+              '<input id="vs-file-camera" type="file" accept="image/*" capture="environment" class="hidden" />' +
+              '<div class="visual-search-actions">' +
+              '<button type="button" id="vs-pick-gallery-btn" class="visual-search-pick-btn is-primary">اختيار من الجهاز</button>' +
+              '<button type="button" id="vs-pick-camera-btn" class="visual-search-pick-btn">التقاط بالكاميرا</button>' +
+              '</div>';
+          }
+
+          els.visualSearchModalContent.innerHTML =
+            '<div style="display:flex;align-items:center;justify-content:space-between;padding:16px 18px;border-bottom:1px solid var(--border);">' +
+            '<div><h2 style="margin:0;font-size:16px;font-weight:800;color:var(--ink);">البحث عن طريق الصور</h2>' +
+            '<p style="margin:2px 0 0;font-size:12px;color:var(--ink-secondary);">صوّر أو ارفع صورة المنتج لنعرض لك أقرب النتائج فوراً</p></div>' +
+            '<button type="button" id="vs-close-modal-btn" aria-label="إغلاق" style="width:34px;height:34px;border-radius:10px;border:1px solid var(--border);background:#fff;color:var(--ink);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;">' +
+            icon('x', 16) +
+            '</button></div>' +
+            '<div style="padding:18px;">' +
+            bodyHtml +
+            '</div>';
+        }
+
+        function openVisualSearchModal() {
+          state.visualSearchOpen = true;
+          state.visualSearchError = null;
+          renderVisualSearchModal();
+          if (els.visualSearchModal) {
+            els.visualSearchModal.classList.remove('hidden');
+            document.body.style.overflow = 'hidden';
+          }
+        }
+
+        function closeVisualSearchModal() {
+          state.visualSearchOpen = false;
+          if (els.visualSearchModal) {
+            els.visualSearchModal.classList.add('hidden');
+            document.body.style.overflow = '';
+          }
+        }
+
+        function runVisualSearch(file) {
+          if (!file || state.visualSearchLoading) return;
+          var reqId = ++state.reqId;
+          state.visualSearchLoading = true;
+          state.visualSearchError = null;
+          var previewUrl = '';
+          try {
+            previewUrl = URL.createObjectURL(file);
+          } catch (e) {}
+          state.visualSearchPreviewUrl = previewUrl;
+          renderVisualSearchModal();
+
+          compressImageForVisualSearch(file)
+            .then(function (compressedFile) {
+              var fd = new FormData();
+              fd.append('image', compressedFile, compressedFile.name || 'search.jpg');
+              fd.append('sort', state.sortMode || 'price-asc');
+              return fetch('./api/fender/visual-search', {
+                method: 'POST',
+                body: fd,
+              });
+            })
+            .then(function (res) {
+              return res.json().then(function (data) {
+                return { ok: res.ok, data: data };
+              });
+            })
+            .then(function (result) {
+              if (reqId !== state.reqId) return;
+              if (!result.ok) {
+                throw new Error(
+                  (result.data && result.data.error) ||
+                    'تعذر تحليل الصورة حالياً. يرجى المحاولة بصورة أخرى.'
+                );
+              }
+              clearVisualSearch(false);
+              var items = Array.isArray(result.data.items) ? result.data.items : [];
+              registerCatalogItems(items);
+              state.visualSearch = {
+                previewUrl: previewUrl,
+                summary: result.data.summary || 'منتجات مشابهة للصورة',
+                primaryQuery: result.data.primaryQuery || '',
+                attributes: Array.isArray(result.data.attributes) ? result.data.attributes : [],
+                alternativeQueries: Array.isArray(result.data.alternativeQueries)
+                  ? result.data.alternativeQueries
+                  : [],
+              };
+              state.activeSearchQuery = result.data.primaryQuery || '';
+              state.searchInput = result.data.primaryQuery || '';
+              els.searchInput.value = state.searchInput;
+              state.products = items;
+              state.hasMore = false;
+              state.catalogError = null;
+              state.searchSuggestions = Array.isArray(result.data.suggestions)
+                ? result.data.suggestions
+                : [];
+              state.visualSearchLoading = false;
+              state.visualSearchPreviewUrl = '';
+              closeVisualSearchModal();
+              renderCatalog();
+              if (els.catalogHeading && els.catalogHeading.scrollIntoView) {
+                els.catalogHeading.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              }
+            })
+            .catch(function (err) {
+              if (reqId !== state.reqId) return;
+              state.visualSearchLoading = false;
+              state.visualSearchError =
+                err && err.message
+                  ? brandClean(err.message)
+                  : 'تعذر تحليل الصورة حالياً. يرجى المحاولة مجدداً.';
+              renderVisualSearchModal();
+            });
+        }
+
         function runLiveSearch(queryText) {
           var clean = String(queryText || '').trim();
+          clearVisualSearch(false);
           if (!clean) {
             state.activeSearchQuery = '';
             state.searchSuggestions = [];
@@ -12050,6 +12896,7 @@
 
         function selectChannel(channelId, subId, brandId) {
           var normalizedCh = channelId === 'shoes_bags' ? 'shoes' : channelId;
+          clearVisualSearch(false);
           state.activeSearchQuery = '';
           state.searchInput = '';
           state.searchSuggestions = [];
@@ -12073,7 +12920,9 @@
           if (state.sortMode === cleanSort) return;
           state.sortMode = cleanSort;
           syncSortControlsUi();
-          if (state.activeSearchQuery) {
+          if (state.visualSearch) {
+            renderCatalog();
+          } else if (state.activeSearchQuery) {
             runLiveSearch(state.activeSearchQuery);
           } else {
             fetchChannelPage(
@@ -12680,7 +13529,7 @@
         }
 
         var CLIENT_STOCK_CACHE_TTL_MS = 90000;
-        var CLIENT_CATALOG_CACHE_TTL_MS = 300000;
+        var CLIENT_CATALOG_CACHE_TTL_MS = 720000; // 12 min client RAM cache for instant category switching
         var CLIENT_REVIEWS_CACHE_TTL_MS = 600000;
         var clientLiveStockCache = {};
         var clientDetailCache = {};
@@ -17699,6 +18548,26 @@
         setTimeout(finishSplash, 450);
         els.splashSkip.addEventListener('click', finishSplash);
 
+        // Dismissible holiday greeting strip
+        (function () {
+          var strip = document.getElementById('holiday-greeting-strip');
+          var closeBtn = document.getElementById('holiday-ribbon-close');
+          if (!strip) return;
+          try {
+            if (window.sessionStorage.getItem('fender_holiday_strip_closed_2027') === '1') {
+              strip.classList.add('hidden');
+            }
+          } catch (e) {}
+          if (closeBtn) {
+            closeBtn.addEventListener('click', function () {
+              strip.classList.add('hidden');
+              try {
+                window.sessionStorage.setItem('fender_holiday_strip_closed_2027', '1');
+              } catch (e) {}
+            });
+          }
+        })();
+
         // Infinite scroll observer for bottom sentinel
         if (typeof IntersectionObserver !== 'undefined' && els.infiniteSentinel) {
           var scrollObserver = new IntersectionObserver(
@@ -19086,6 +19955,7 @@
           els.searchClearBtn.classList.toggle('hidden', !state.searchInput);
         });
         els.searchClearBtn.addEventListener('click', function () {
+          clearVisualSearch(false);
           state.searchInput = '';
           state.activeSearchQuery = '';
           state.searchSuggestions = [];
@@ -19099,6 +19969,7 @@
           );
         });
         els.backToCatalogBtn.addEventListener('click', function () {
+          clearVisualSearch(false);
           state.searchInput = '';
           state.activeSearchQuery = '';
           state.searchSuggestions = [];
@@ -19111,6 +19982,103 @@
             state.activeBrand
           );
         });
+        if (els.visualSearchBtn) {
+          els.visualSearchBtn.addEventListener('click', openVisualSearchModal);
+        }
+        if (els.visualSearchBanner) {
+          els.visualSearchBanner.addEventListener('click', function (ev) {
+            var retryBtn = ev.target && ev.target.closest ? ev.target.closest('#vs-retry-btn') : null;
+            if (retryBtn) {
+              openVisualSearchModal();
+              return;
+            }
+            var clearBtn = ev.target && ev.target.closest ? ev.target.closest('#vs-clear-btn') : null;
+            if (clearBtn) {
+              clearVisualSearch(true);
+            }
+          });
+        }
+        if (els.visualSearchModal) {
+          els.visualSearchModal.addEventListener('click', function (ev) {
+            if (ev.target === els.visualSearchModal && !state.visualSearchLoading) {
+              closeVisualSearchModal();
+              return;
+            }
+            var closeBtn = ev.target && ev.target.closest ? ev.target.closest('#vs-close-modal-btn') : null;
+            if (closeBtn && !state.visualSearchLoading) {
+              closeVisualSearchModal();
+              return;
+            }
+            var galleryBtn = ev.target && ev.target.closest ? ev.target.closest('#vs-pick-gallery-btn, #vs-dropzone') : null;
+            if (galleryBtn && !state.visualSearchLoading) {
+              var gInput = document.getElementById('vs-file-gallery');
+              if (gInput) gInput.click();
+              return;
+            }
+            var camBtn = ev.target && ev.target.closest ? ev.target.closest('#vs-pick-camera-btn') : null;
+            if (camBtn && !state.visualSearchLoading) {
+              var cInput = document.getElementById('vs-file-camera');
+              if (cInput) cInput.click();
+            }
+          });
+          els.visualSearchModal.addEventListener('change', function (ev) {
+            var t = ev.target;
+            if (t && (t.id === 'vs-file-gallery' || t.id === 'vs-file-camera') && t.files && t.files[0]) {
+              runVisualSearch(t.files[0]);
+              t.value = '';
+            }
+          });
+          els.visualSearchModal.addEventListener('dragover', function (ev) {
+            var dz = ev.target && ev.target.closest ? ev.target.closest('#vs-dropzone') : null;
+            if (!dz) return;
+            ev.preventDefault();
+            dz.classList.add('is-dragover');
+          });
+          els.visualSearchModal.addEventListener('dragleave', function (ev) {
+            var dz = ev.target && ev.target.closest ? ev.target.closest('#vs-dropzone') : null;
+            if (dz) dz.classList.remove('is-dragover');
+          });
+          els.visualSearchModal.addEventListener('drop', function (ev) {
+            var dz = ev.target && ev.target.closest ? ev.target.closest('#vs-dropzone') : null;
+            if (!dz) return;
+            ev.preventDefault();
+            dz.classList.remove('is-dragover');
+            var dtFile = ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0];
+            if (dtFile) runVisualSearch(dtFile);
+          });
+        }
+        window.addEventListener('paste', function (ev) {
+          if (!state.visualSearchOpen || state.visualSearchLoading) return;
+          var items = ev.clipboardData && ev.clipboardData.items;
+          if (!items) return;
+          for (var i = 0; i < items.length; i++) {
+            if (items[i].type && items[i].type.indexOf('image/') === 0) {
+              var pastedFile = items[i].getAsFile();
+              if (pastedFile) {
+                ev.preventDefault();
+                runVisualSearch(pastedFile);
+                break;
+              }
+            }
+          }
+        });
+        // Hover / touch prefetch for instant category switching
+        function handleChannelPrefetchHint(ev) {
+          var btn = ev.target && ev.target.closest ? ev.target.closest('[data-channel]') : null;
+          if (!btn) return;
+          var ch = btn.getAttribute('data-channel');
+          if (ch && ch !== state.activeChannel) {
+            prefetchChannelPage(ch, '', '');
+          }
+        }
+        if (els.departmentsStrip) {
+          els.departmentsStrip.addEventListener('pointerenter', handleChannelPrefetchHint, true);
+          els.departmentsStrip.addEventListener('touchstart', handleChannelPrefetchHint, { passive: true });
+        }
+        if (els.heroShowcase) {
+          els.heroShowcase.addEventListener('pointerenter', handleChannelPrefetchHint, true);
+          els.heroShowcase.addEventListener('touchstart', handleChannelPrefetchHint, { passive: true });
+        }
         els.sortSelect.addEventListener('change', function () {
           applySortMode(els.sortSelect.value);
         });
@@ -19257,6 +20225,8 @@
           if (e.key !== 'Escape') return;
           if (els.lightboxModal && !els.lightboxModal.classList.contains('hidden'))
             closeLightbox();
+          else if (state.visualSearchOpen && !state.visualSearchLoading)
+            closeVisualSearchModal();
           else if (els.reviewModal && !els.reviewModal.classList.contains('hidden'))
             closeReviewModal();
           else if (els.welcomeModal && !els.welcomeModal.classList.contains('hidden'))
@@ -19354,6 +20324,7 @@
               state.catalogError = null;
               renderCatalog();
             }
+            scheduleIdleCategoryPrefetch();
           });
         }
 

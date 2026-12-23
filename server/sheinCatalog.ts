@@ -8,13 +8,14 @@ const MOBILE_UA =
 
 const REQUEST_TIMEOUT_MS = 14_000;
 const SESSION_TTL_MS = 12 * 60 * 1000;
-const CACHE_TTL_MS = 10 * 60 * 1000;
+const CACHE_TTL_MS = 15 * 60 * 1000; // 15 min fresh window
+const STALE_PAGE_TTL_MS = 90 * 60 * 1000; // 90 min stale-while-revalidate window for instant category opens
 const REAL_PRICE_TTL_MS = 30 * 60 * 1000;
 const REALTIME_STOCK_CACHE_TTL_MS = 90 * 1000; // 90s cache for live stock checks (prevents duplicate SHEIN hits)
 const STOCK_SYNC_INTERVAL_MS = 30 * 60 * 1000; // Silent background stock verification every 30 minutes
 const CACHE_SWEEP_INTERVAL_MS = 5 * 60 * 1000; // Auto-purge expired RAM cache entries every 5 minutes
 const STOCK_CACHE_FILE = '/tmp/fender_stock_sync_v1.json';
-const MAX_PAGE_CACHE = 180;
+const MAX_PAGE_CACHE = 260;
 const MAX_DETAIL_CACHE = 220;
 const MAX_REALTIME_STOCK_CACHE = 1_500;
 const MAX_INDEX_SIZE = 6_000;
@@ -645,9 +646,16 @@ interface MaxSkuPriceRecord {
   expiresAt: number;
 }
 
-const pageCache = new Map<
+interface PageCacheEntry {
+  value: { items: LiveSheinCatalogItem[]; hasMore: boolean; totalEstimate: number };
+  freshUntil: number;
+  expiresAt: number;
+}
+
+const pageCache = new Map<string, PageCacheEntry>();
+const inflightPageRequests = new Map<
   string,
-  CacheEntry<{ items: LiveSheinCatalogItem[]; hasMore: boolean; totalEstimate: number }>
+  Promise<{ items: LiveSheinCatalogItem[]; hasMore: boolean; totalEstimate: number }>
 >();
 const detailCache = new Map<string, CacheEntry<LiveSheinProductDetail>>();
 const realPriceCache = new Map<string, RealPriceRecord>();
@@ -2348,6 +2356,248 @@ async function fetchAllChannelSortedPage(
   };
 }
 
+function setBoundedPageCacheEntry(
+  key: string,
+  value: { items: LiveSheinCatalogItem[]; hasMore: boolean; totalEstimate: number }
+): void {
+  const now = Date.now();
+  if (pageCache.has(key)) {
+    pageCache.delete(key);
+  } else if (pageCache.size >= MAX_PAGE_CACHE) {
+    pruneExpiredFromMap(pageCache, now);
+    while (pageCache.size >= MAX_PAGE_CACHE) {
+      const oldestKey = pageCache.keys().next().value;
+      if (oldestKey === undefined) break;
+      pageCache.delete(oldestKey);
+    }
+  }
+  pageCache.set(key, {
+    value,
+    freshUntil: now + CACHE_TTL_MS,
+    expiresAt: now + STALE_PAGE_TTL_MS,
+  });
+}
+
+async function computeSheinCatalogPage(params: {
+  channelKey: string;
+  subKey: string;
+  brandKey: string;
+  sortMode: CatalogSortMode;
+  safePage: number;
+  cacheKey: string;
+}): Promise<{
+  items: LiveSheinCatalogItem[];
+  hasMore: boolean;
+  totalEstimate: number;
+}> {
+  const { channelKey, subKey, brandKey, sortMode, safePage, cacheKey } = params;
+  const existingInflight = inflightPageRequests.get(cacheKey);
+  if (existingInflight) {
+    return existingInflight;
+  }
+
+  const workPromise = (async () => {
+    let result: {
+      items: LiveSheinCatalogItem[];
+      hasMore: boolean;
+      totalEstimate: number;
+    };
+
+    if (channelKey.startsWith('trend-')) {
+      const trendId = channelKey.replace(/^trend-/, '').replace(/[^0-9]/g, '');
+      if (!trendId) {
+        result =
+          sortMode === 'default'
+            ? await fetchInformationFlowPage(CORE_SHEIN_CHANNELS[0], safePage)
+            : await fetchAllChannelSortedPage(safePage, sortMode);
+      } else if (sortMode === 'price-asc' || sortMode === 'price-desc' || sortMode === 'discount') {
+        const [p1, p2] = await Promise.allSettled([
+          fetchTrendProductsPage(trendId, safePage * 2 - 1),
+          fetchTrendProductsPage(trendId, safePage * 2),
+        ]);
+        const merged: LiveSheinCatalogItem[] = [];
+        const seen = new Set<string>();
+        for (const r of [p1, p2]) {
+          if (r.status === 'fulfilled') {
+            for (const it of r.value.items) {
+              if (!seen.has(it.goodsId)) {
+                seen.add(it.goodsId);
+                merged.push(it);
+              }
+            }
+          }
+        }
+        result = {
+          items: merged,
+          hasMore: merged.length >= 16 && safePage < 15,
+          totalEstimate:
+            p1.status === 'fulfilled' ? p1.value.totalEstimate : 440,
+        };
+      } else {
+        result = await fetchTrendProductsPage(trendId, safePage);
+      }
+    } else {
+      const channelConfig =
+        CORE_SHEIN_CHANNELS.find((c) => c.id === channelKey) ||
+        CORE_SHEIN_CHANNELS[0];
+      const subConfig = subKey
+        ? (channelConfig.subcategories || []).find((s) => s.id === subKey)
+        : undefined;
+      const brandConfig = brandKey
+        ? (channelConfig.brands || []).find(
+            (b) =>
+              b.id.toLowerCase() === brandKey.toLowerCase() ||
+              b.label.toLowerCase() === brandKey.toLowerCase()
+          )
+        : undefined;
+
+      if (brandKey) {
+        const brandSearchKeyword = brandConfig?.keyword
+          ? subConfig?.keyword
+            ? `${brandConfig.label} ${subConfig.keyword}`
+            : brandConfig.keyword
+          : subConfig?.keyword
+            ? `${brandKey} ${subConfig.keyword}`
+            : `${brandKey} ${channelConfig.id === 'all' ? '' : channelConfig.label}`.trim();
+        result = await fetchKeywordCategoryPage(
+          channelConfig,
+          safePage,
+          true,
+          brandSearchKeyword,
+          sortMode,
+          72
+        );
+        for (const it of result.items) {
+          if (!it.subBrand) {
+            it.subBrand = brandConfig?.label || brandKey;
+          }
+        }
+      } else if (subConfig && subConfig.keyword) {
+        result = await fetchKeywordCategoryPage(
+          channelConfig,
+          safePage,
+          true,
+          subConfig.keyword,
+          sortMode,
+          72
+        );
+      } else if (channelConfig.keywordsPool && channelConfig.keywordsPool.length > 0) {
+        result = await fetchKeywordCategoryPage(
+          channelConfig,
+          safePage,
+          true,
+          undefined,
+          sortMode,
+          72
+        );
+      } else if (channelConfig.id === 'all') {
+        if (sortMode !== 'default') {
+          result = await fetchAllChannelSortedPage(safePage, sortMode);
+        } else {
+          // 'default' = توصيات فندر: curated mix across general flow and key departments
+          const extraAllChannelIds = ['electronics', 'toys', 'home', 'beauty', 'watches_jewelry'];
+          if (safePage === 1) {
+            const [flowRes, elecRes, toysRes] = await Promise.allSettled([
+              fetchInformationFlowPage(channelConfig, 1),
+              fetchKeywordCategoryPage(
+                CORE_SHEIN_CHANNELS.find((c) => c.id === 'electronics')!,
+                1,
+                true,
+                undefined,
+                'default',
+                24
+              ),
+              fetchKeywordCategoryPage(
+                CORE_SHEIN_CHANNELS.find((c) => c.id === 'toys')!,
+                1,
+                true,
+                undefined,
+                'default',
+                24
+              ),
+            ]);
+            const merged: LiveSheinCatalogItem[] = [];
+            const seen = new Set<string>();
+            const lists = [
+              flowRes.status === 'fulfilled' ? flowRes.value.items : [],
+              elecRes.status === 'fulfilled' ? elecRes.value.items.slice(0, 12) : [],
+              toysRes.status === 'fulfilled' ? toysRes.value.items.slice(0, 12) : [],
+            ];
+            const maxLen = Math.max(...lists.map((l) => l.length), 0);
+            for (let i = 0; i < maxLen; i++) {
+              for (const list of lists) {
+                const item = list[i];
+                if (item && !seen.has(item.goodsId)) {
+                  seen.add(item.goodsId);
+                  merged.push(item);
+                }
+              }
+            }
+            result = {
+              items: merged,
+              hasMore: true,
+              totalEstimate: 50000,
+            };
+          } else if (safePage % 2 === 0) {
+            const extraId =
+              extraAllChannelIds[Math.floor(safePage / 2 - 1) % extraAllChannelIds.length];
+            const extraConfig = CORE_SHEIN_CHANNELS.find((c) => c.id === extraId)!;
+            const extraSubPage =
+              Math.floor((safePage / 2 - 1) / extraAllChannelIds.length) + 1;
+            result = await fetchKeywordCategoryPage(
+              extraConfig,
+              extraSubPage,
+              true,
+              undefined,
+              'default',
+              48
+            );
+          } else {
+            result = await fetchInformationFlowPage(
+              channelConfig,
+              Math.ceil(safePage / 2)
+            );
+          }
+        }
+      } else if (
+        sortMode !== 'default' &&
+        channelConfig.sortKeywordsPool &&
+        channelConfig.sortKeywordsPool.length > 0
+      ) {
+        result = await fetchKeywordCategoryPage(
+          channelConfig,
+          safePage,
+          true,
+          undefined,
+          sortMode,
+          72
+        );
+      } else {
+        result = await fetchInformationFlowPage(channelConfig, safePage);
+      }
+    }
+
+    result.items = applySyncedStockToItems(result.items);
+    result.items = sortCatalogItems(result.items, sortMode);
+    registerTrackedGoodsIds(result.items.map((x) => x.goodsId));
+
+    if (result.items.length > 0) {
+      setBoundedPageCacheEntry(cacheKey, result);
+    }
+
+    return result;
+  })();
+
+  inflightPageRequests.set(cacheKey, workPromise);
+  try {
+    return await workPromise;
+  } finally {
+    if (inflightPageRequests.get(cacheKey) === workPromise) {
+      inflightPageRequests.delete(cacheKey);
+    }
+  }
+}
+
 export async function fetchSheinCatalogPage(params: {
   channel: string;
   sub?: string;
@@ -2370,8 +2620,20 @@ export async function fetchSheinCatalogPage(params: {
   const sortMode = normalizeCatalogSortMode(params.sort);
   const cacheKey = `${channelKey}::${subKey}::${brandKey.toLowerCase()}::${sortMode}::${safePage}`;
 
+  const now = Date.now();
   const cached = pageCache.get(cacheKey);
-  if (cached && Date.now() < cached.expiresAt) {
+  if (cached && now < cached.expiresAt) {
+    // Stale-while-revalidate: serve immediately from RAM and refresh silently if past fresh window
+    if (now >= cached.freshUntil && !inflightPageRequests.has(cacheKey)) {
+      void computeSheinCatalogPage({
+        channelKey,
+        subKey,
+        brandKey,
+        sortMode,
+        safePage,
+        cacheKey,
+      }).catch(() => {});
+    }
     return {
       ...cached.value,
       items: sortCatalogItems(applySyncedStockToItems(cached.value.items), sortMode),
@@ -2381,195 +2643,38 @@ export async function fetchSheinCatalogPage(params: {
     };
   }
 
-  let result: {
-    items: LiveSheinCatalogItem[];
-    hasMore: boolean;
-    totalEstimate: number;
-  };
-
-  if (channelKey.startsWith('trend-')) {
-    const trendId = channelKey.replace(/^trend-/, '').replace(/[^0-9]/g, '');
-    if (!trendId) {
-      result =
-        sortMode === 'default'
-          ? await fetchInformationFlowPage(CORE_SHEIN_CHANNELS[0], safePage)
-          : await fetchAllChannelSortedPage(safePage, sortMode);
-    } else if (sortMode === 'price-asc' || sortMode === 'price-desc' || sortMode === 'discount') {
-      const [p1, p2] = await Promise.allSettled([
-        fetchTrendProductsPage(trendId, safePage * 2 - 1),
-        fetchTrendProductsPage(trendId, safePage * 2),
-      ]);
-      const merged: LiveSheinCatalogItem[] = [];
-      const seen = new Set<string>();
-      for (const r of [p1, p2]) {
-        if (r.status === 'fulfilled') {
-          for (const it of r.value.items) {
-            if (!seen.has(it.goodsId)) {
-              seen.add(it.goodsId);
-              merged.push(it);
-            }
-          }
-        }
-      }
-      result = {
-        items: merged,
-        hasMore: merged.length >= 16 && safePage < 15,
-        totalEstimate:
-          p1.status === 'fulfilled' ? p1.value.totalEstimate : 440,
-      };
-    } else {
-      result = await fetchTrendProductsPage(trendId, safePage);
-    }
-  } else {
-    const channelConfig =
-      CORE_SHEIN_CHANNELS.find((c) => c.id === channelKey) ||
-      CORE_SHEIN_CHANNELS[0];
-    const subConfig = subKey
-      ? (channelConfig.subcategories || []).find((s) => s.id === subKey)
-      : undefined;
-    const brandConfig = brandKey
-      ? (channelConfig.brands || []).find(
-          (b) =>
-            b.id.toLowerCase() === brandKey.toLowerCase() ||
-            b.label.toLowerCase() === brandKey.toLowerCase()
-        )
-      : undefined;
-
-    if (brandKey) {
-      const brandSearchKeyword = brandConfig?.keyword
-        ? subConfig?.keyword
-          ? `${brandConfig.label} ${subConfig.keyword}`
-          : brandConfig.keyword
-        : subConfig?.keyword
-          ? `${brandKey} ${subConfig.keyword}`
-          : `${brandKey} ${channelConfig.id === 'all' ? '' : channelConfig.label}`.trim();
-      result = await fetchKeywordCategoryPage(
-        channelConfig,
-        safePage,
-        true,
-        brandSearchKeyword,
-        sortMode,
-        72
-      );
-      for (const it of result.items) {
-        if (!it.subBrand) {
-          it.subBrand = brandConfig?.label || brandKey;
-        }
-      }
-    } else if (subConfig && subConfig.keyword) {
-      result = await fetchKeywordCategoryPage(
-        channelConfig,
-        safePage,
-        true,
-        subConfig.keyword,
-        sortMode,
-        72
-      );
-    } else if (channelConfig.keywordsPool && channelConfig.keywordsPool.length > 0) {
-      result = await fetchKeywordCategoryPage(
-        channelConfig,
-        safePage,
-        true,
-        undefined,
-        sortMode,
-        72
-      );
-    } else if (channelConfig.id === 'all') {
-      if (sortMode !== 'default') {
-        result = await fetchAllChannelSortedPage(safePage, sortMode);
-      } else {
-        // 'default' = توصيات فندر: curated mix across general flow and key departments
-        const extraAllChannelIds = ['electronics', 'toys', 'home', 'beauty', 'watches_jewelry'];
-        if (safePage === 1) {
-          const [flowRes, elecRes, toysRes] = await Promise.allSettled([
-            fetchInformationFlowPage(channelConfig, 1),
-            fetchKeywordCategoryPage(
-              CORE_SHEIN_CHANNELS.find((c) => c.id === 'electronics')!,
-              1,
-              true,
-              undefined,
-              'default',
-              24
-            ),
-            fetchKeywordCategoryPage(
-              CORE_SHEIN_CHANNELS.find((c) => c.id === 'toys')!,
-              1,
-              true,
-              undefined,
-              'default',
-              24
-            ),
-          ]);
-          const merged: LiveSheinCatalogItem[] = [];
-          const seen = new Set<string>();
-          const lists = [
-            flowRes.status === 'fulfilled' ? flowRes.value.items : [],
-            elecRes.status === 'fulfilled' ? elecRes.value.items.slice(0, 12) : [],
-            toysRes.status === 'fulfilled' ? toysRes.value.items.slice(0, 12) : [],
-          ];
-          const maxLen = Math.max(...lists.map((l) => l.length), 0);
-          for (let i = 0; i < maxLen; i++) {
-            for (const list of lists) {
-              const item = list[i];
-              if (item && !seen.has(item.goodsId)) {
-                seen.add(item.goodsId);
-                merged.push(item);
-              }
-            }
-          }
-          result = {
-            items: merged,
-            hasMore: true,
-            totalEstimate: 50000,
-          };
-        } else if (safePage % 2 === 0) {
-          const extraId =
-            extraAllChannelIds[Math.floor(safePage / 2 - 1) % extraAllChannelIds.length];
-          const extraConfig = CORE_SHEIN_CHANNELS.find((c) => c.id === extraId)!;
-          const extraSubPage =
-            Math.floor((safePage / 2 - 1) / extraAllChannelIds.length) + 1;
-          result = await fetchKeywordCategoryPage(
-            extraConfig,
-            extraSubPage,
-            true,
-            undefined,
-            'default',
-            48
-          );
-        } else {
-          result = await fetchInformationFlowPage(
-            channelConfig,
-            Math.ceil(safePage / 2)
-          );
-        }
-      }
-    } else if (
-      sortMode !== 'default' &&
-      channelConfig.sortKeywordsPool &&
-      channelConfig.sortKeywordsPool.length > 0
-    ) {
-      result = await fetchKeywordCategoryPage(
-        channelConfig,
-        safePage,
-        true,
-        undefined,
-        sortMode,
-        72
-      );
-    } else {
-      result = await fetchInformationFlowPage(channelConfig, safePage);
-    }
-  }
-
-  result.items = applySyncedStockToItems(result.items);
-  result.items = sortCatalogItems(result.items, sortMode);
-  registerTrackedGoodsIds(result.items.map((x) => x.goodsId));
-
-  if (result.items.length > 0) {
-    setBoundedCacheEntry(pageCache, cacheKey, result, CACHE_TTL_MS, MAX_PAGE_CACHE);
-  }
+  const result = await computeSheinCatalogPage({
+    channelKey,
+    subKey,
+    brandKey,
+    sortMode,
+    safePage,
+    cacheKey,
+  });
 
   return { ...result, page: safePage, channel: channelKey, sort: sortMode };
+}
+
+let prewarmRunning = false;
+
+export async function prewarmCoreChannels(): Promise<void> {
+  if (prewarmRunning) return;
+  prewarmRunning = true;
+  try {
+    const channelIds = CORE_SHEIN_CHANNELS.map((c) => c.id).filter((id) => id !== 'all');
+    // Pre-warm in calm batches of 3 so every core category responds instantly from RAM without spiking upstream load
+    for (let i = 0; i < channelIds.length; i += 3) {
+      const batch = channelIds.slice(i, i + 3);
+      await Promise.allSettled(
+        batch.map((ch) =>
+          fetchSheinCatalogPage({ channel: ch, sort: 'price-asc', page: 1 }).catch(() => null)
+        )
+      );
+      await new Promise((r) => setTimeout(r, 350));
+    }
+  } finally {
+    prewarmRunning = false;
+  }
 }
 
 export async function fetchSheinProductDetail(
