@@ -63,6 +63,24 @@
         "ordersCount": {
           "type": "integer"
         },
+        "accountRestrictedUntil": {
+          "type": ["string", "null"],
+          "format": "date-time"
+        },
+        "accountBanned": {
+          "type": "boolean"
+        },
+        "accountViolationCount": {
+          "type": "integer"
+        },
+        "accountBanReason": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "accountBannedAt": {
+          "type": ["string", "null"],
+          "format": "date-time"
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time"

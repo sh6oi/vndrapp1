@@ -168,6 +168,8 @@ service cloud.firestore {
           'lastWalletOrderDeductedIqd', 'lastFirstOrderId',
           'referralCodeUsed', 'usedReferralCode', 'lastReferralOrderId',
           'ordersCount',
+          'accountRestrictedUntil', 'accountBanned', 'accountViolationCount',
+          'accountBanReason', 'accountBannedAt',
           'createdAt', 'updatedAt'
         ])
         && data.uid is string && data.uid == userId
@@ -184,8 +186,22 @@ service cloud.firestore {
         && (!('usedReferralCode' in data) || isValidReferralCodeStr(data.usedReferralCode))
         && (!('lastReferralOrderId' in data) || (isValidId(data.lastReferralOrderId) && data.lastReferralOrderId.size() <= 64))
         && (!('ordersCount' in data) || (data.ordersCount is int && data.ordersCount >= 0 && data.ordersCount <= 100000))
+        && (!('accountRestrictedUntil' in data) || data.accountRestrictedUntil == null || data.accountRestrictedUntil is timestamp)
+        && (!('accountBanned' in data) || data.accountBanned is bool)
+        && (!('accountViolationCount' in data) || (data.accountViolationCount is int && data.accountViolationCount >= 0 && data.accountViolationCount <= 1000))
+        && (!('accountBanReason' in data) || (data.accountBanReason is string && data.accountBanReason.size() <= 300))
+        && (!('accountBannedAt' in data) || data.accountBannedAt == null || data.accountBannedAt is timestamp)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
+    }
+
+    function isUserNotRestricted(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId))
+        && (!('accountBanned' in get(/databases/$(database)/documents/users/$(userId)).data)
+          || get(/databases/$(database)/documents/users/$(userId)).data.accountBanned != true)
+        && (!('accountRestrictedUntil' in get(/databases/$(database)/documents/users/$(userId)).data)
+          || get(/databases/$(database)/documents/users/$(userId)).data.accountRestrictedUntil == null
+          || get(/databases/$(database)/documents/users/$(userId)).data.accountRestrictedUntil <= request.time);
     }
 
     function isValidReferralCodeDoc(data, code) {
@@ -589,6 +605,11 @@ service cloud.firestore {
           && (!('ordersCount' in incoming()) || incoming().ordersCount == 0)
           && !('usedReferralCode' in incoming())
           && !('lastReferralOrderId' in incoming())
+          && !('accountRestrictedUntil' in incoming())
+          && !('accountBanned' in incoming())
+          && !('accountViolationCount' in incoming())
+          && !('accountBanReason' in incoming())
+          && !('accountBannedAt' in incoming())
           && incoming().createdAt == request.time
           && incoming().updatedAt == request.time
         );
@@ -729,6 +750,7 @@ service cloud.firestore {
         || (
           isValidId(orderId)
           && isVerifiedUser()
+          && isUserNotRestricted(request.auth.uid)
           && incoming().ownerId == request.auth.uid
           && isValidOrder(incoming(), orderId)
           && isValidOrderDeliveryAndDiscountCreate(incoming(), orderId)
