@@ -11168,6 +11168,7 @@
             };
             state.deliverySaveSuccess =
               'تم حفظ بياناتك وعنوانك داخل العراق (' + governorate + ' - ' + district + ') بنجاح وأمان.';
+            saveAuthUiHint(state.authUser, governorate);
             updateAccountTriggersUI();
             if (state.cartOpen) renderCartDrawer();
           } catch (error) {
@@ -11913,6 +11914,32 @@
           }
         }
 
+        var popupResolverWarmupStarted = false;
+        var authHydrationSafetyTimer = null;
+        var lastSyncedAuthUid = null;
+
+        function canUseLocalStorageSync() {
+          try {
+            var testKey = '__fdr_ls_probe__';
+            window.localStorage.setItem(testKey, '1');
+            var ok = window.localStorage.getItem(testKey) === '1';
+            window.localStorage.removeItem(testKey);
+            return ok;
+          } catch (e) {
+            return false;
+          }
+        }
+
+        function warmUpPopupResolverOnce() {
+          if (popupResolverWarmupStarted || !fbAuth) return;
+          popupResolverWarmupStarted = true;
+          try {
+            // Public SDK warm-up run strictly AFTER auth state resolves as signed-out,
+            // so iOS Safari already has the OAuth relay iframe ready before the user taps Sign-In.
+            void getRedirectResult(fbAuth, browserPopupRedirectResolver).catch(function () {});
+          } catch (e) {}
+        }
+
         function ensureFirebaseAuthSync(customCfg) {
           var cfg = resolveFirebaseAuthDomain(customCfg || FALLBACK_FIREBASE_CONFIG);
           try {
@@ -11925,17 +11952,22 @@
             }
             if (!fbAuth) {
               try {
-                // Prioritize browserLocalPersistence first so iPhone/iOS Safari restores login
-                // instantaneously across reloads without stalling on WebKit IndexedDB opens.
-                fbAuth = initializeAuth(firebaseApp, {
-                  persistence: [
-                    browserLocalPersistence,
-                    indexedDBLocalPersistence,
-                    browserSessionPersistence,
-                    inMemoryPersistence,
-                  ],
-                  popupRedirectResolver: browserPopupRedirectResolver,
-                });
+                // CRITICAL iOS Safari fix:
+                // 1) Never include indexedDBLocalPersistence when localStorage works:
+                //    Firebase's PersistenceUserManager.create() probes EVERY persistence via Promise.all,
+                //    and iOS WebKit's indexedDB.open() frequently hangs indefinitely on reload/resume.
+                // 2) Do NOT pass popupRedirectResolver on normal loads (only when returning from redirect):
+                //    on iOS/Safari, passing it blocks onAuthStateChanged until gapi + /__/auth/iframe load (up to 60s).
+                var hasLs = canUseLocalStorageSync();
+                var authOpts = {
+                  persistence: hasLs
+                    ? [browserLocalPersistence]
+                    : [browserSessionPersistence, inMemoryPersistence],
+                };
+                if (hasRedirectPendingFlag()) {
+                  authOpts.popupRedirectResolver = browserPopupRedirectResolver;
+                }
+                fbAuth = initializeAuth(firebaseApp, authOpts);
               } catch (authInitErr) {
                 fbAuth = getAuth(firebaseApp);
               }
@@ -11965,46 +11997,33 @@
           return state.firebaseReady;
         }
 
-        function handlePendingAuthRedirect() {
-          if (!fbAuth || !hasRedirectPendingFlag()) return;
-          state.authBusy = true;
-          if (state.authModalOpen) renderAuthModal();
-          getRedirectResult(fbAuth)
-            .then(function (result) {
-              clearRedirectPendingFlag();
-              if (result && result.user) {
-                state.authError = null;
-                state.authTab = 'address';
-                state.deliverySaveSuccess = null;
-                showToast('أهلاً بك! تم تسجيل الدخول بنجاح');
-              }
-            })
-            .catch(function (err) {
-              clearRedirectPendingFlag();
-              state.authError = mapAuthErrorToArabic(err);
-              if (state.authModalOpen) renderAuthModal();
-            })
-            .finally(function () {
-              state.authBusy = false;
-              if (state.authModalOpen) renderAuthModal();
-            });
-        }
-
-        function attachAuthStateListener() {
-          if (!fbAuth || authListenerAttached) return;
-          authListenerAttached = true;
-          onAuthStateChanged(fbAuth, function (user) {
-            state.authLoading = false;
-            var prevUid = state.authUser && state.authUser.uid ? state.authUser.uid : null;
-            var nextUid = user && user.uid ? user.uid : null;
-            if (prevUid && prevUid !== nextUid) {
-              stopAccountRealtimeSync();
-            }
-            state.authUser = user || null;
-            if (user) {
-              clearRedirectPendingFlag();
-              saveAuthUiHint(user);
-              state.authError = null;
+        function applyAuthStateChange(user) {
+          if (authHydrationSafetyTimer) {
+            clearTimeout(authHydrationSafetyTimer);
+            authHydrationSafetyTimer = null;
+          }
+          state.authLoading = false;
+          var prevUid = state.authUser && state.authUser.uid ? state.authUser.uid : null;
+          var nextUid = user && user.uid ? user.uid : null;
+          if (prevUid && prevUid !== nextUid) {
+            stopAccountRealtimeSync();
+            state.userAccountDoc = null;
+            state.myReferralDoc = null;
+            state.myReferralStatsDoc = null;
+            state.useWalletBalance = false;
+            state.deliveryProfile = null;
+            state.deliveryDocExists = false;
+            state.orders = [];
+            state.userReviewsMap = {};
+            state.walletLogs = [];
+          }
+          state.authUser = user || null;
+          if (user) {
+            clearRedirectPendingFlag();
+            saveAuthUiHint(user);
+            state.authError = null;
+            if (lastSyncedAuthUid !== nextUid) {
+              lastSyncedAuthUid = nextUid;
               // Load account doc and private/cart data in parallel for instant login/reload
               void Promise.allSettled([
                 syncUserAccountDoc(user),
@@ -12030,32 +12049,75 @@
                   })
                   .catch(function () {});
               }
-            } else {
-              clearAuthUiHint();
-              stopAccountRealtimeSync();
-              state.userAccountDoc = null;
-              state.myReferralDoc = null;
-              state.myReferralStatsDoc = null;
-              state.useWalletBalance = false;
-              state.deliveryProfile = null;
-              state.deliveryDocExists = false;
-              state.orders = [];
-              state.userReviewsMap = {};
-              state.walletLogs = [];
-              if (prevUid) {
-                state.cartItems = [];
-                state.appliedPromo = null;
-                saveCartLocal([], 'guest');
-                updateHeaderCartBadge();
-              }
-              if (state.adminModalOpen) closeAdminModal();
-              scheduleWelcomePopupCheck();
             }
-            updateAccountTriggersUI();
-            renderNavAndTabs();
-            if (state.authModalOpen) renderAuthModal();
-            if (state.cartOpen) renderCartDrawer();
-            if (state.adminModalOpen) renderAdminModal();
+          } else {
+            lastSyncedAuthUid = null;
+            clearAuthUiHint();
+            stopAccountRealtimeSync();
+            state.userAccountDoc = null;
+            state.myReferralDoc = null;
+            state.myReferralStatsDoc = null;
+            state.useWalletBalance = false;
+            state.deliveryProfile = null;
+            state.deliveryDocExists = false;
+            state.orders = [];
+            state.userReviewsMap = {};
+            state.walletLogs = [];
+            if (prevUid) {
+              state.cartItems = [];
+              state.appliedPromo = null;
+              saveCartLocal([], 'guest');
+              updateHeaderCartBadge();
+            }
+            if (state.adminModalOpen) closeAdminModal();
+            scheduleWelcomePopupCheck();
+            warmUpPopupResolverOnce();
+          }
+          updateAccountTriggersUI();
+          renderNavAndTabs();
+          if (state.authModalOpen) renderAuthModal();
+          if (state.cartOpen) renderCartDrawer();
+          if (state.adminModalOpen) renderAdminModal();
+        }
+
+        function handlePendingAuthRedirect() {
+          if (!fbAuth || !hasRedirectPendingFlag()) return;
+          state.authBusy = true;
+          if (state.authModalOpen) renderAuthModal();
+          getRedirectResult(fbAuth, browserPopupRedirectResolver)
+            .then(function (result) {
+              clearRedirectPendingFlag();
+              if (result && result.user) {
+                state.authError = null;
+                state.authTab = 'address';
+                state.deliverySaveSuccess = null;
+                applyAuthStateChange(result.user);
+                showToast('أهلاً بك! تم تسجيل الدخول بنجاح');
+              }
+            })
+            .catch(function (err) {
+              clearRedirectPendingFlag();
+              state.authError = mapAuthErrorToArabic(err);
+              if (state.authModalOpen) renderAuthModal();
+            })
+            .finally(function () {
+              state.authBusy = false;
+              if (state.authModalOpen) renderAuthModal();
+            });
+        }
+
+        function attachAuthStateListener() {
+          if (!fbAuth || authListenerAttached) return;
+          authListenerAttached = true;
+          if (authHydrationSafetyTimer) clearTimeout(authHydrationSafetyTimer);
+          authHydrationSafetyTimer = setTimeout(function () {
+            authHydrationSafetyTimer = null;
+            if (!state.authLoading) return;
+            var current = fbAuth && fbAuth.currentUser ? fbAuth.currentUser : null;
+            applyAuthStateChange(current);
+          }, 4500);
+          onAuthStateChanged(fbAuth, function (user) {
+            applyAuthStateChange(user);
           });
         }
 
@@ -12133,12 +12195,16 @@
           state.authError = null;
           renderAuthModal();
 
-          // Always trigger popup synchronously inside the user tap gesture (required by iOS Safari).
-          signInWithPopup(fbAuth, googleProvider)
-            .then(function () {
+          // Always trigger popup synchronously inside the user tap gesture (required by iOS Safari),
+          // passing browserPopupRedirectResolver explicitly so initial page loads stay instant.
+          signInWithPopup(fbAuth, googleProvider, browserPopupRedirectResolver)
+            .then(function (cred) {
               clearRedirectPendingFlag();
               state.authTab = 'address';
               state.deliverySaveSuccess = null;
+              if (cred && cred.user) {
+                applyAuthStateChange(cred.user);
+              }
             })
             .catch(function (err) {
               var code = (err && err.code) || '';
@@ -12149,7 +12215,7 @@
                   (isIosDevice() && code === 'auth/internal-error'));
               if (canFallbackRedirect) {
                 setRedirectPendingFlag();
-                signInWithRedirect(fbAuth, googleProvider).catch(function (redirErr) {
+                signInWithRedirect(fbAuth, googleProvider, browserPopupRedirectResolver).catch(function (redirErr) {
                   clearRedirectPendingFlag();
                   state.authError = mapAuthErrorToArabic(redirErr);
                   state.authBusy = false;
@@ -12171,6 +12237,7 @@
 
         function handleSignOut() {
           if (!fbAuth) return;
+          lastSyncedAuthUid = null;
           clearAuthUiHint();
           clearRedirectPendingFlag();
           stopAccountRealtimeSync();
@@ -12273,6 +12340,9 @@
           state.deliverySaveSuccess = null;
           els.authModal.classList.remove('hidden');
           document.body.style.overflow = 'hidden';
+          if (!state.authUser && !state.authLoading) {
+            warmUpPopupResolverOnce();
+          }
           renderAuthModal();
           if (state.authUser && state.authTab === 'orders') {
             void loadCustomerOrders();
@@ -12993,6 +13063,19 @@
             '<button type="button" id="close-auth-modal-btn" aria-label="إغلاق الحساب" class="icon-close-btn dark">' +
             icon('x', 16) +
             '</button></div>';
+
+          if (!state.authUser && state.authLoading && cachedAuthUiHint) {
+            els.authModalContent.innerHTML =
+              headerHtml +
+              '<div class="modal-scroll" style="padding:36px 22px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;">' +
+              '<div style="width:52px;height:52px;border-radius:14px;background:#0d0d0d;color:#facc15;display:flex;align-items:center;justify-content:center;">' +
+              icon('loader', 24) +
+              '</div>' +
+              '<div style="font-size:15px;font-weight:700;color:#0d0d0d;">جاري استعادة بيانات حسابك...</div>' +
+              '<div style="font-size:12.5px;color:#66665f;">لحظة واحدة فقط للتحقق من جلستك المحفوظة.</div>' +
+              '</div>';
+            return;
+          }
 
           if (!state.authUser) {
             els.authModalContent.innerHTML =
