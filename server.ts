@@ -272,7 +272,7 @@ function normalizeR2ImageUrl(rawUrlOrKey: { url?: string; key?: string }): {
 
 const PORT = Number(process.env.PORT) || 3000;
 const IQD_EXCHANGE_RATE = 1520;
-const PRICE_INCREASE_MULTIPLIER = 2.0125;
+const PRICE_INCREASE_MULTIPLIER = 2.113125;
 const USD_PRICE_MULTIPLIER = 1.0746;
 const REQUEST_TIMEOUT_MS = 12_000;
 const MAX_REDIRECTS = 6;
@@ -1015,6 +1015,8 @@ async function startServer() {
       "connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://firebase.googleapis.com https://firebaseinstallations.googleapis.com https://asiaex-image-api.goosiq10.workers.dev https://apis.google.com https://accounts.google.com https://www.gstatic.com https://gen-lang-client-0516637607.firebaseapp.com",
       "frame-src 'self' https://accounts.google.com https://apis.google.com https://gen-lang-client-0516637607.firebaseapp.com",
       "form-action 'self' https://accounts.google.com",
+      "manifest-src 'self'",
+      "worker-src 'self'",
     ];
     if (isHttps && !isLocalHost && (isProdRuntime || !isAiStudioPreviewHost)) {
       cspDirectives.push('upgrade-insecure-requests');
@@ -2283,8 +2285,14 @@ async function startServer() {
         etag: true,
         lastModified: true,
         setHeaders: (res, filePath) => {
-          if (filePath.endsWith('.html')) {
+          if (filePath.endsWith('.html') || filePath.endsWith('sw.js') || filePath.endsWith('.webmanifest')) {
             res.setHeader('Cache-Control', 'public, no-cache, must-revalidate');
+            if (filePath.endsWith('sw.js')) {
+              res.setHeader('Service-Worker-Allowed', '/');
+            }
+            if (filePath.endsWith('.webmanifest')) {
+              res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
+            }
           } else if (/[\\/]assets[\\/]/.test(filePath)) {
             res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
           }

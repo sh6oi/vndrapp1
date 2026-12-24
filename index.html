@@ -18,6 +18,15 @@
     />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#0f2419" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Vender" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="icon" type="image/png" sizes="64x64" href="/favicon.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/pwa-192x192.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="preconnect" href="https://img.ltwebstatic.com" crossorigin />
@@ -4453,7 +4462,7 @@
       .fender-pass-wrap {
         background: #ffffff;
         border: 1.5px solid #0d0d0d;
-        border-radius: 20px;
+        border-radius: 22px;
         overflow: hidden;
         display: flex;
         flex-direction: column;
@@ -4462,7 +4471,8 @@
 
       .fender-pass-wrap.is-flush {
         border: 0;
-        border-radius: 0;
+        border-radius: 20px 20px 0 0;
+        overflow: hidden;
         box-shadow: none;
       }
 
@@ -5846,11 +5856,383 @@
 
       @media (max-width: 639px) {
         .cust-order-card {
-          padding: 13px;
+          padding: 0;
+          border-radius: 22px;
+          overflow: hidden;
+        }
+        .cust-order-card .fender-pass-wrap.is-flush {
+          border-radius: 22px 22px 0 0;
+          overflow: hidden;
+        }
+        .cust-order-card .fender-pass-hero {
+          border-radius: 22px 22px 0 0;
+        }
+        .cust-order-body {
+          padding: 0 14px 16px;
         }
         .cust-payment-highlight {
           grid-template-columns: 1fr;
         }
+      }
+
+      /* Customer Delivery Confirmation & Cashback Reminder UI */
+      .delivery-confirm-reminder-banner {
+        margin-top: 10px;
+        padding: 12px 15px;
+        border-radius: 16px;
+        background: linear-gradient(135deg, #111111 0%, #1f1b0d 100%);
+        border: 1.5px solid #facc15;
+        color: #ffffff;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 10px 14px;
+        box-shadow: 0 10px 26px -14px rgba(17, 17, 17, 0.55);
+      }
+
+      .delivery-confirm-reminder-copy {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 0;
+        flex: 1 1 240px;
+      }
+
+      .delivery-confirm-reminder-icon {
+        width: 36px;
+        height: 36px;
+        border-radius: 11px;
+        background: #facc15;
+        color: #0d0d0d;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+      }
+
+      .delivery-confirm-reminder-cta {
+        height: 38px;
+        padding: 0 15px;
+        border-radius: 11px;
+        border: 0;
+        background: #facc15;
+        color: #0d0d0d;
+        font-size: 12.5px;
+        font-weight: 800;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        cursor: pointer;
+        flex-shrink: 0;
+        transition: transform 0.14s ease, background-color 0.14s ease;
+      }
+
+      .delivery-confirm-reminder-cta:hover {
+        background: #fde047;
+        transform: translateY(-1px);
+      }
+
+      .cust-delivery-confirm-box {
+        margin-top: 4px;
+        padding: 14px 15px;
+        border-radius: 16px;
+        background: linear-gradient(180deg, #fffbeb 0%, #fef9c3 100%);
+        border: 1.5px solid #f59e0b;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .cust-delivery-confirm-btn {
+        width: 100%;
+        min-height: 44px;
+        padding: 10px 16px;
+        border-radius: 12px;
+        border: 0;
+        background: #166534;
+        color: #ffffff;
+        font-size: 13.5px;
+        font-weight: 800;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        cursor: pointer;
+        box-shadow: 0 8px 18px -10px rgba(22, 101, 52, 0.7);
+        transition: background-color 0.15s ease, transform 0.15s ease;
+      }
+
+      .cust-delivery-confirm-btn:hover:not(:disabled) {
+        background: #15803d;
+        transform: translateY(-1px);
+      }
+
+      .cust-delivery-confirm-btn:disabled {
+        opacity: 0.65;
+        cursor: wait;
+      }
+
+      .account-pending-dot {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 18px;
+        height: 18px;
+        padding: 0 5px;
+        border-radius: 999px;
+        background: #f59e0b;
+        color: #0d0d0d;
+        font-size: 10.5px;
+        font-weight: 800;
+        line-height: 1;
+        margin-right: 4px;
+      }
+
+      /* Vender PWA App Download Button & Install Guide Modal */
+      .action-install-app-btn {
+        height: 44px;
+        padding: 0 13px;
+        border-radius: 12px;
+        border: 1px solid rgba(245, 200, 76, 0.55);
+        background: #0f2419;
+        color: #fff605;
+        font-size: 12.5px;
+        font-weight: 800;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: background-color 0.15s ease, transform 0.15s ease, border-color 0.15s ease;
+      }
+
+      .action-install-app-btn:hover {
+        background: #163626;
+        border-color: #fff605;
+        transform: translateY(-1px);
+      }
+
+      .action-install-app-icon {
+        width: 22px;
+        height: 22px;
+        border-radius: 6px;
+        object-fit: cover;
+        flex-shrink: 0;
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+      }
+
+      .install-app-hero {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 14px;
+        border-radius: 16px;
+        background: linear-gradient(135deg, #0f2419 0%, #173827 100%);
+        border: 1px solid rgba(255, 246, 5, 0.28);
+        color: #ffffff;
+      }
+
+      .install-app-icon-frame {
+        width: 68px;
+        height: 68px;
+        border-radius: 16px;
+        overflow: hidden;
+        flex-shrink: 0;
+        background: #fff605;
+        box-shadow: 0 10px 24px -8px rgba(0, 0, 0, 0.6);
+        border: 2px solid rgba(255, 255, 255, 0.25);
+      }
+
+      .install-app-icon-frame img {
+        width: 100%;
+        height: 100%;
+        display: block;
+        object-fit: cover;
+      }
+
+      .install-platform-tabs {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+      }
+
+      .install-platform-tab {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        padding: 12px 10px;
+        border-radius: 14px;
+        border: 1.5px solid #e2e4dd;
+        background: #f8f9f5;
+        color: #1f241f;
+        cursor: pointer;
+        text-align: center;
+        transition: all 0.16s ease;
+      }
+
+      .install-platform-tab:hover {
+        border-color: #0f2419;
+        background: #ffffff;
+      }
+
+      .install-platform-tab.active {
+        border-color: #0f2419;
+        background: #0f2419;
+        color: #ffffff;
+        box-shadow: 0 10px 22px -12px rgba(15, 36, 25, 0.65);
+      }
+
+      .install-platform-tab-title {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 13.5px;
+        font-weight: 800;
+      }
+
+      .install-platform-tab-sub {
+        font-size: 11px;
+        font-weight: 600;
+        color: #6b7068;
+      }
+
+      .install-platform-tab.active .install-platform-tab-sub {
+        color: #f5c84c;
+      }
+
+      .install-native-cta {
+        width: 100%;
+        min-height: 48px;
+        padding: 12px 16px;
+        border-radius: 13px;
+        border: 0;
+        background: #fff605;
+        color: #0d0d0d;
+        font-size: 14px;
+        font-weight: 800;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        cursor: pointer;
+        box-shadow: 0 10px 24px -10px rgba(202, 138, 4, 0.55);
+        transition: transform 0.15s ease, filter 0.15s ease;
+      }
+
+      .install-native-cta:hover {
+        filter: brightness(0.97);
+        transform: translateY(-1px);
+      }
+
+      .install-step-list {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .install-step-card {
+        display: flex;
+        align-items: flex-start;
+        gap: 11px;
+        padding: 12px 13px;
+        border-radius: 13px;
+        background: #f8f9f6;
+        border: 1px solid #e7e9e1;
+      }
+
+      .install-step-num {
+        width: 26px;
+        height: 26px;
+        border-radius: 999px;
+        background: #0f2419;
+        color: #fff605;
+        font-size: 12px;
+        font-weight: 800;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        margin-top: 1px;
+      }
+
+      .install-step-body {
+        flex: 1;
+        min-width: 0;
+      }
+
+      .install-step-title {
+        font-size: 13px;
+        font-weight: 800;
+        color: #0d0d0d;
+        line-height: 1.45;
+      }
+
+      .install-step-desc {
+        margin-top: 3px;
+        font-size: 12px;
+        color: #555952;
+        line-height: 1.65;
+      }
+
+      .install-inline-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 1px 7px;
+        border-radius: 7px;
+        background: #ffffff;
+        border: 1px solid #d7dad0;
+        color: #0f2419;
+        font-size: 11.5px;
+        font-weight: 800;
+        vertical-align: middle;
+      }
+
+      .install-copy-url-btn {
+        width: 100%;
+        min-height: 42px;
+        padding: 9px 14px;
+        border-radius: 12px;
+        border: 1px solid #d5d8cf;
+        background: #ffffff;
+        color: #0f2419;
+        font-size: 12.5px;
+        font-weight: 700;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        cursor: pointer;
+        transition: background-color 0.15s ease, border-color 0.15s ease;
+      }
+
+      .install-copy-url-btn:hover {
+        background: #f4f6f0;
+        border-color: #0f2419;
+      }
+
+      .pwa-offline-pill {
+        position: fixed;
+        bottom: 16px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 62;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 9px 16px;
+        border-radius: 999px;
+        background: #1c1917;
+        color: #fef3c7;
+        border: 1px solid rgba(250, 204, 21, 0.35);
+        font-size: 12px;
+        font-weight: 700;
+        box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+        white-space: nowrap;
       }
 
       /* Sleek Admin Orders & Customer Dossier */
@@ -7113,6 +7495,20 @@
               </button>
               <button
                 type="button"
+                id="hub-install-app-btn"
+                class="action-install-app-btn"
+              >
+                <img
+                  src="/assets/aistudio/image_533be961.png"
+                  alt=""
+                  width="22"
+                  height="22"
+                  class="action-install-app-icon"
+                />
+                <span>تحميل تطبيق Vender</span>
+              </button>
+              <button
+                type="button"
                 id="hub-admin-btn"
                 class="action-admin-btn hidden"
               >
@@ -7156,6 +7552,12 @@
             </svg>
           </button>
         </div>
+        <div
+          id="delivery-confirm-reminder-slot"
+          class="hidden"
+          role="region"
+          aria-label="تنبيه تأكيد استلام الطلب للحصول على الكاش باك"
+        ></div>
       </div>
 
       <!-- Hero Bento Showcase & Circular Category Medallions -->
@@ -7333,6 +7735,9 @@
           <button type="button" id="footer-policies-btn" class="footer-link-btn">
             سياسات الموقع
           </button>
+          <button type="button" id="footer-install-app-btn" class="footer-link-btn" style="color: #f5c84c; font-weight: 700;">
+            تحميل تطبيق Vender
+          </button>
           <a
             href="https://www.instagram.com/vndr1q/"
             target="_blank"
@@ -7359,6 +7764,11 @@
       >
         عرض السلة
       </button>
+    </div>
+
+    <!-- Offline Status Indicator -->
+    <div id="pwa-offline-banner" role="status" aria-live="polite" class="pwa-offline-pill hidden">
+      <span>أنت حالياً بدون اتصال بالإنترنت</span>
     </div>
 
     <!-- Product Detail Modal -->
@@ -7413,6 +7823,17 @@
       class="modal-backdrop hidden animate-fender-fade"
     >
       <div id="policies-modal-content" class="modal-card narrow"></div>
+    </div>
+
+    <!-- Install Vender App Modal (Android & iPhone Home Screen) -->
+    <div
+      id="install-app-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-label="تحميل تطبيق Vender"
+      class="modal-backdrop hidden animate-fender-fade"
+    >
+      <div id="install-app-modal-content" class="modal-card narrow"></div>
     </div>
 
     <!-- Welcome & Rotating Entry Offers Modal -->
@@ -7573,7 +7994,7 @@
         }
 
         var IQD_EXCHANGE_RATE = 1520;
-        var PRICE_INCREASE_MULTIPLIER = 2.0125;
+        var PRICE_INCREASE_MULTIPLIER = 2.113125;
         var FIRST_ORDER_DISCOUNT_PERCENT = 0;
         var FREE_DELIVERY_FIRST_ORDERS_LIMIT = 3;
         var FREE_DELIVERY_MIN_ITEMS_EXCEED = 10;
@@ -7584,10 +8005,189 @@
         var REFERRAL_REWARD_THRESHOLD_IQD = 100000;
         var REFERRAL_REWARD_IQD = 3000;
         var REFERRAL_MIN_ORDER_IQD = 0;
+        var CASHBACK_PERCENT = 2;
+        var CASHBACK_EXPIRY_DAYS = 14;
+        var CASHBACK_EXPIRY_MS = CASHBACK_EXPIRY_DAYS * 24 * 60 * 60 * 1000;
+        var MAX_ACTIVE_CASHBACK_GRANTS = 20;
         function computeReferralRewardIqd(orderAmountIqd) {
           return (Number(orderAmountIqd) || 0) >= REFERRAL_REWARD_THRESHOLD_IQD
             ? REFERRAL_REWARD_HIGH_IQD
             : REFERRAL_REWARD_LOW_IQD;
+        }
+        function computeCashbackIqd(orderAmountIqd) {
+          var amt = Math.max(0, Math.round(Number(orderAmountIqd) || 0));
+          if (amt <= 0) return 0;
+          return Math.max(0, Math.round(amt * (CASHBACK_PERCENT / 100)));
+        }
+        function computeOrderCashbackEligibleBaseIqd(ordData) {
+          if (!ordData) return 0;
+          var totalAfter = Math.max(0, Math.round(Number(ordData.totalAfterDiscountIqd) || 0));
+          if (totalAfter <= 0 || ordData.paymentMethod === 'wallet') return 0;
+          var shipFee = Math.max(0, Math.round(Number(ordData.shippingFeeIqd) || 0));
+          var walletUsed = Math.max(0, Math.round(Number(ordData.walletUsedIqd) || 0));
+          var netProducts = Math.max(0, totalAfter + walletUsed - shipFee);
+          return Math.max(0, Math.min(netProducts, totalAfter));
+        }
+        function normalizeCashbackGrantRow(raw) {
+          if (!raw || typeof raw !== 'object') return null;
+          var id = String(raw.id || '').trim().replace(/[^a-zA-Z0-9_\-]/g, '').slice(0, 64);
+          var orderId = String(raw.orderId || '').trim().replace(/[^a-zA-Z0-9_\-]/g, '').slice(0, 64);
+          var amountIqd = Math.max(0, Math.trunc(Math.round(Number(raw.amountIqd) || 0)) || 0);
+          var remainingIqd = Math.max(0, Math.trunc(Math.round(Number(raw.remainingIqd) || 0)) || 0);
+          var grantedAtMs = Math.max(0, Math.trunc(Math.round(Number(raw.grantedAtMs) || 0)) || 0);
+          var expiresAtMs = Math.max(0, Math.trunc(Math.round(Number(raw.expiresAtMs) || 0)) || 0);
+          if (!id || !orderId || amountIqd < 1 || remainingIqd < 1 || grantedAtMs <= 0 || expiresAtMs <= grantedAtMs) {
+            return null;
+          }
+          if (remainingIqd > amountIqd) remainingIqd = amountIqd;
+          return {
+            id: id,
+            orderId: orderId,
+            amountIqd: amountIqd,
+            remainingIqd: remainingIqd,
+            grantedAtMs: grantedAtMs,
+            expiresAtMs: expiresAtMs,
+          };
+        }
+        function getEffectiveUserWalletTotals(userDoc, nowMs) {
+          var now = typeof nowMs === 'number' && Number.isFinite(nowMs) ? nowMs : Date.now();
+          var docObj = userDoc || {};
+          var permanentIqd = Math.max(0, Math.trunc(Math.round(Number(docObj.walletBalanceIqd) || 0)) || 0);
+          var rawGrants = Array.isArray(docObj.cashbackGrants) ? docObj.cashbackGrants : [];
+          var storedCashbackIqd = Math.max(0, Math.trunc(Math.round(Number(docObj.cashbackBalanceIqd) || 0)) || 0);
+          var activeGrants = [];
+          var expiredGrants = [];
+          var activeCashbackIqd = 0;
+          var expiredCashbackIqd = 0;
+          var maxExpiresAtMs = 0;
+          for (var i = 0; i < rawGrants.length; i++) {
+            var g = normalizeCashbackGrantRow(rawGrants[i]);
+            if (!g) continue;
+            if (g.expiresAtMs > now) {
+              activeGrants.push(g);
+              activeCashbackIqd += g.remainingIqd;
+              if (g.expiresAtMs > maxExpiresAtMs) maxExpiresAtMs = g.expiresAtMs;
+            } else {
+              expiredGrants.push(g);
+              expiredCashbackIqd += g.remainingIqd;
+            }
+          }
+          activeGrants.sort(function (a, b) {
+            return a.expiresAtMs - b.expiresAtMs;
+          });
+          var needsPrune =
+            storedCashbackIqd > activeCashbackIqd &&
+            (expiredGrants.length > 0 || rawGrants.length !== activeGrants.length || storedCashbackIqd !== activeCashbackIqd);
+          return {
+            permanentIqd: permanentIqd,
+            activeCashbackIqd: activeCashbackIqd,
+            expiredCashbackIqd: expiredCashbackIqd,
+            storedCashbackIqd: storedCashbackIqd,
+            totalIqd: permanentIqd + activeCashbackIqd,
+            activeGrants: activeGrants,
+            expiredGrants: expiredGrants,
+            maxExpiresAtMs: maxExpiresAtMs,
+            needsPrune: needsPrune,
+          };
+        }
+        function computeWalletDeductionPlan(userDoc, spendIqd, nowMs) {
+          var now = typeof nowMs === 'number' && Number.isFinite(nowMs) ? nowMs : Date.now();
+          var totals = getEffectiveUserWalletTotals(userDoc, now);
+          var toSpend = Math.max(0, Math.min(totals.totalIqd, Math.trunc(Math.round(Number(spendIqd) || 0)) || 0));
+          var remainingToSpend = toSpend;
+          var cashbackUsedIqd = 0;
+          var nextGrants = [];
+          for (var i = 0; i < totals.activeGrants.length; i++) {
+            var g = totals.activeGrants[i];
+            if (remainingToSpend <= 0) {
+              nextGrants.push(Object.assign({}, g));
+              continue;
+            }
+            if (remainingToSpend >= g.remainingIqd) {
+              cashbackUsedIqd += g.remainingIqd;
+              remainingToSpend -= g.remainingIqd;
+            } else {
+              cashbackUsedIqd += remainingToSpend;
+              nextGrants.push({
+                id: g.id,
+                orderId: g.orderId,
+                amountIqd: g.amountIqd,
+                remainingIqd: g.remainingIqd - remainingToSpend,
+                grantedAtMs: g.grantedAtMs,
+                expiresAtMs: g.expiresAtMs,
+              });
+              remainingToSpend = 0;
+            }
+          }
+          var permanentUsedIqd = Math.min(totals.permanentIqd, remainingToSpend);
+          var nextPermanentIqd = Math.max(0, totals.permanentIqd - permanentUsedIqd);
+          var nextCashbackIqd = 0;
+          var nextMaxExpiresAtMs = 0;
+          for (var j = 0; j < nextGrants.length; j++) {
+            nextCashbackIqd += nextGrants[j].remainingIqd;
+            if (nextGrants[j].expiresAtMs > nextMaxExpiresAtMs) {
+              nextMaxExpiresAtMs = nextGrants[j].expiresAtMs;
+            }
+          }
+          return {
+            totalUsedIqd: cashbackUsedIqd + permanentUsedIqd,
+            cashbackUsedIqd: cashbackUsedIqd,
+            permanentUsedIqd: permanentUsedIqd,
+            nextPermanentIqd: nextPermanentIqd,
+            nextCashbackIqd: nextCashbackIqd,
+            nextGrants: nextGrants,
+            nextMaxExpiresAtMs: nextMaxExpiresAtMs,
+            hadCashbackChange:
+              totals.needsPrune ||
+              cashbackUsedIqd > 0 ||
+              nextCashbackIqd !== totals.storedCashbackIqd,
+          };
+        }
+        function buildUpdatedCashbackGrantListWithNew(existingDoc, newGrant, nowMs) {
+          var now = typeof nowMs === 'number' && Number.isFinite(nowMs) ? nowMs : Date.now();
+          var totals = getEffectiveUserWalletTotals(existingDoc, now);
+          var list = totals.activeGrants.filter(function (g) {
+            return g.id !== newGrant.id;
+          });
+          list.push(newGrant);
+          list.sort(function (a, b) {
+            return a.expiresAtMs - b.expiresAtMs;
+          });
+          while (list.length > MAX_ACTIVE_CASHBACK_GRANTS) {
+            var first = list.shift();
+            var second = list[0];
+            if (first && second) {
+              second.amountIqd = Math.min(5000000, second.amountIqd + first.amountIqd);
+              second.remainingIqd = Math.min(second.amountIqd, second.remainingIqd + first.remainingIqd);
+              second.grantedAtMs = Math.min(second.grantedAtMs, first.grantedAtMs);
+              second.expiresAtMs = Math.max(second.expiresAtMs, first.expiresAtMs);
+            }
+          }
+          var sumIqd = 0;
+          var maxExp = 0;
+          for (var i = 0; i < list.length; i++) {
+            sumIqd += list[i].remainingIqd;
+            if (list[i].expiresAtMs > maxExp) maxExp = list[i].expiresAtMs;
+          }
+          return {
+            grants: list,
+            balanceIqd: sumIqd,
+            maxExpiresAtMs: maxExp,
+          };
+        }
+        function formatCashbackRemainingLabel(expiresAtMs, nowMs) {
+          var now = typeof nowMs === 'number' ? nowMs : Date.now();
+          var leftMs = Math.max(0, Number(expiresAtMs || 0) - now);
+          if (leftMs <= 0) return 'منتهي الصلاحية';
+          var totalHours = Math.ceil(leftMs / 3600000);
+          if (totalHours < 24) {
+            return totalHours <= 1 ? 'ينتهي خلال أقل من ساعة' : 'متبقي ' + totalHours + ' ساعة';
+          }
+          var days = Math.ceil(leftMs / 86400000);
+          if (days === 1) return 'متبقي يوم واحد';
+          if (days === 2) return 'متبقي يومان';
+          if (days <= 10) return 'متبقي ' + days + ' أيام';
+          return 'متبقي ' + days + ' يوم';
         }
         var CART_STORAGE_KEY = 'fender_store_cart_v3';
         var ADMIN_EMAIL = 'goosiq10@gmail.com';
@@ -9169,9 +9769,15 @@
           return sum;
         }
 
+        function getAvailableWalletBreakdown() {
+          if (!state.authUser || !state.userAccountDoc) {
+            return getEffectiveUserWalletTotals(null);
+          }
+          return getEffectiveUserWalletTotals(state.userAccountDoc);
+        }
+
         function getAvailableWalletIqd() {
-          if (!state.authUser || !state.userAccountDoc) return 0;
-          return Math.max(0, Math.round(Number(state.userAccountDoc.walletBalanceIqd) || 0));
+          return getAvailableWalletBreakdown().totalIqd;
         }
 
         function calculateCartSummary(items, promoPercent, options) {
@@ -9257,6 +9863,9 @@
             isReferralPromo && referralMeetsMinimum && afterDiscountsIqd > 0
               ? computeReferralRewardIqd(afterDiscountsIqd)
               : 0;
+          var expectedCashbackBaseIqd =
+            finalIqd > 0 ? Math.max(0, Math.min(afterDiscountsIqd, finalIqd)) : 0;
+          var expectedCashbackIqd = computeCashbackIqd(expectedCashbackBaseIqd);
 
           return {
             totalCount: totalCount,
@@ -9290,6 +9899,7 @@
             partialRemainingIqd: partialRemainingIqd,
             depositPercent: depositPercent,
             referralRewardIqd: referralRewardIqd,
+            expectedCashbackIqd: expectedCashbackIqd,
             totalSavingsIqd: totalSavingsIqd,
             savingsPercent: savingsPercent,
             finalUsd: finalUsd,
@@ -9467,6 +10077,21 @@
           },
           supportModalOpen: false,
           policiesModalOpen: false,
+          installAppModalOpen: false,
+          installAppTab: /iphone|ipad|ipod/i.test(
+            (typeof navigator !== 'undefined' && navigator.userAgent) || ''
+          )
+            ? 'ios'
+            : 'android',
+          deferredInstallPrompt: null,
+          isPwaInstalled: Boolean(
+            (typeof window !== 'undefined' &&
+              window.matchMedia &&
+              window.matchMedia('(display-mode: standalone)').matches) ||
+              (typeof window !== 'undefined' &&
+                window.navigator &&
+                window.navigator.standalone === true)
+          ),
           welcomeModalOpen: false,
           welcomeOfferKey: 'guest_welcome',
           welcomeShownThisLoad: false,
@@ -9582,6 +10207,7 @@
           editingOrderId: null,
           editOrderSaving: false,
           editOrderError: null,
+          confirmingDeliveryOrderId: null,
           expandedCustomerOrderItems: {},
           // Customer Product Reviews (post-delivery + verified buyer ratings)
           productReviewsCache: {},
@@ -9616,6 +10242,7 @@
           headerCartBtn: document.getElementById('header-cart-btn'),
           headerCartIcon: document.getElementById('header-cart-icon'),
           headerCartBadge: document.getElementById('header-cart-badge'),
+          deliveryConfirmReminderSlot: document.getElementById('delivery-confirm-reminder-slot'),
           searchForm: document.getElementById('search-form'),
           searchIcon: document.getElementById('search-icon'),
           searchInput: document.getElementById('search-input'),
@@ -9629,6 +10256,7 @@
           hubSupportIcon: document.getElementById('hub-support-icon'),
           hubPoliciesBtn: document.getElementById('hub-policies-btn'),
           hubPoliciesIcon: document.getElementById('hub-policies-icon'),
+          hubInstallAppBtn: document.getElementById('hub-install-app-btn'),
           hubAdminBtn: document.getElementById('hub-admin-btn'),
           hubAdminIcon: document.getElementById('hub-admin-icon'),
           departmentsStrip: document.getElementById('departments-strip'),
@@ -9659,11 +10287,13 @@
           footerCartBtn: document.getElementById('footer-cart-btn'),
           footerSupportBtn: document.getElementById('footer-support-btn'),
           footerPoliciesBtn: document.getElementById('footer-policies-btn'),
+          footerInstallAppBtn: document.getElementById('footer-install-app-btn'),
           footerIgIcon: document.getElementById('footer-ig-icon'),
           addedToast: document.getElementById('added-toast'),
           toastCheckIcon: document.getElementById('toast-check-icon'),
           toastText: document.getElementById('toast-text'),
           toastOpenCartBtn: document.getElementById('toast-open-cart-btn'),
+          pwaOfflineBanner: document.getElementById('pwa-offline-banner'),
           productModal: document.getElementById('product-modal'),
           productModalContent: document.getElementById('product-modal-content'),
           cartDrawer: document.getElementById('cart-drawer'),
@@ -9674,6 +10304,8 @@
           supportModalContent: document.getElementById('support-modal-content'),
           policiesModal: document.getElementById('policies-modal'),
           policiesModalContent: document.getElementById('policies-modal-content'),
+          installAppModal: document.getElementById('install-app-modal'),
+          installAppModalContent: document.getElementById('install-app-modal-content'),
           welcomeModal: document.getElementById('welcome-modal'),
           welcomeModalContent: document.getElementById('welcome-modal-content'),
           adminModal: document.getElementById('admin-modal'),
@@ -10065,6 +10697,9 @@
                 role: 'customer',
                 referralCode: defaultRefCode,
                 walletBalanceIqd: 0,
+                cashbackBalanceIqd: 0,
+                cashbackGrants: [],
+                cashbackMaxExpiresAt: null,
                 firstOrderUsed: false,
                 referralCodeUsed: false,
                 usedReferralCode: '',
@@ -10123,12 +10758,16 @@
                 updatePayload.updatedAt = serverTimestamp();
                 await updateDoc(userRef, updatePayload);
               }
+              var cbTotalsSync = getEffectiveUserWalletTotals(existingData);
               state.userAccountDoc = {
                 uid: user.uid,
                 displayName: safeDisplayName,
                 role: 'customer',
                 referralCode: resolvedCode,
                 walletBalanceIqd: walletVal,
+                cashbackBalanceIqd: cbTotalsSync.storedCashbackIqd,
+                cashbackGrants: Array.isArray(existingData.cashbackGrants) ? existingData.cashbackGrants : [],
+                cashbackMaxExpiresAt: existingData.cashbackMaxExpiresAt || null,
                 firstOrderUsed: firstUsedVal,
                 referralCodeUsed: refUsedVal,
                 usedReferralCode: existingData.usedReferralCode
@@ -10161,6 +10800,9 @@
                   : '',
                 accountBannedAt: existingData.accountBannedAt || null,
               };
+              if (cbTotalsSync.needsPrune) {
+                void pruneExpiredCashbackIfNeeded(user.uid, existingData);
+              }
             }
 
             if (resolvedCode) {
@@ -10530,24 +11172,73 @@
           }
         }
 
+        var cashbackPruneInFlight = {};
+        var cashbackPruneTimer = null;
+
+        async function pruneExpiredCashbackIfNeeded(uid, docData) {
+          if (!fbDb || !uid || !docData) return false;
+          var totals = getEffectiveUserWalletTotals(docData);
+          if (!totals.needsPrune) return false;
+          var sig = uid + ':' + totals.storedCashbackIqd + ':' + totals.activeCashbackIqd + ':' + totals.activeGrants.length;
+          if (cashbackPruneInFlight[sig]) return false;
+          cashbackPruneInFlight[sig] = true;
+          try {
+            var nextMaxTs = totals.maxExpiresAtMs > 0 ? Timestamp.fromMillis(totals.maxExpiresAtMs) : null;
+            await updateDoc(doc(fbDb, 'users', uid), {
+              cashbackBalanceIqd: totals.activeCashbackIqd,
+              cashbackGrants: totals.activeGrants,
+              cashbackMaxExpiresAt: nextMaxTs,
+              updatedAt: serverTimestamp(),
+            });
+            if (state.userAccountDoc && state.userAccountDoc.uid === uid) {
+              state.userAccountDoc.cashbackBalanceIqd = totals.activeCashbackIqd;
+              state.userAccountDoc.cashbackGrants = totals.activeGrants;
+              state.userAccountDoc.cashbackMaxExpiresAt = nextMaxTs;
+              if (getAvailableWalletIqd() <= 0) state.useWalletBalance = false;
+              if (state.authModalOpen && (state.authTab === 'wallet' || state.authTab === 'orders')) {
+                renderAuthModal();
+              }
+              if (state.cartOpen) renderCartDrawer();
+            }
+            return true;
+          } catch (pruneErr) {
+            delete cashbackPruneInFlight[sig];
+            return false;
+          }
+        }
+
+        function ensureCashbackExpiryWatcher() {
+          if (cashbackPruneTimer) return;
+          cashbackPruneTimer = window.setInterval(function () {
+            if (!state.authUser || !state.userAccountDoc) return;
+            var totals = getEffectiveUserWalletTotals(state.userAccountDoc);
+            if (totals.needsPrune) {
+              void pruneExpiredCashbackIfNeeded(state.authUser.uid, state.userAccountDoc);
+            }
+          }, 60000);
+        }
+
         function applyRemoteUserAccountDoc(uid, data) {
           if (!data) return;
           var nextWallet =
             typeof data.walletBalanceIqd === 'number' && Number.isFinite(data.walletBalanceIqd)
               ? Math.max(0, Math.round(data.walletBalanceIqd))
               : 0;
-          var prevWallet =
-            state.userAccountDoc && typeof state.userAccountDoc.walletBalanceIqd === 'number'
-              ? state.userAccountDoc.walletBalanceIqd
-              : null;
+          var prevTotalWallet = state.userAccountDoc
+            ? getEffectiveUserWalletTotals(state.userAccountDoc).totalIqd
+            : null;
           var hasOrdersCountField =
             typeof data.ordersCount === 'number' && Number.isFinite(data.ordersCount);
+          var nextTotals = getEffectiveUserWalletTotals(data);
           state.userAccountDoc = {
             uid: uid,
             displayName: String(data.displayName || (state.authUser && state.authUser.displayName) || 'عميل فندر'),
             role: String(data.role || 'customer'),
             referralCode: String(data.referralCode || buildUserReferralCode(uid)),
             walletBalanceIqd: nextWallet,
+            cashbackBalanceIqd: nextTotals.storedCashbackIqd,
+            cashbackGrants: Array.isArray(data.cashbackGrants) ? data.cashbackGrants : [],
+            cashbackMaxExpiresAt: data.cashbackMaxExpiresAt || null,
             firstOrderUsed: data.firstOrderUsed === true,
             referralCodeUsed: data.referralCodeUsed === true,
             usedReferralCode: data.usedReferralCode ? String(data.usedReferralCode) : '',
@@ -10560,12 +11251,23 @@
             lastFirstOrderId: data.lastFirstOrderId ? String(data.lastFirstOrderId) : '',
             ordersCount: hasOrdersCountField ? Math.max(0, Math.round(data.ordersCount)) : 0,
             hasOrdersCountField: hasOrdersCountField,
+            accountRestrictedUntil: data.accountRestrictedUntil || null,
+            accountBanned: data.accountBanned === true,
+            accountViolationCount:
+              typeof data.accountViolationCount === 'number' && Number.isFinite(data.accountViolationCount)
+                ? Math.max(0, Math.round(data.accountViolationCount))
+                : 0,
+            accountBanReason: data.accountBanReason ? String(data.accountBanReason) : '',
+            accountBannedAt: data.accountBannedAt || null,
           };
-          if (nextWallet <= 0) {
+          if (nextTotals.needsPrune) {
+            void pruneExpiredCashbackIfNeeded(uid, data);
+          }
+          if (nextTotals.totalIqd <= 0) {
             state.useWalletBalance = false;
           }
-          if (prevWallet !== null && nextWallet > prevWallet) {
-            showToast('تم تحديث رصيد محفظتك في حسابك إلى ' + formatIqd(nextWallet));
+          if (prevTotalWallet !== null && nextTotals.totalIqd > prevTotalWallet) {
+            showToast('تم تحديث رصيد محفظتك في حسابك إلى ' + formatIqd(nextTotals.totalIqd));
           }
           if (state.authModalOpen && (state.authTab === 'wallet' || state.authTab === 'orders')) {
             renderAuthModal();
@@ -10578,6 +11280,7 @@
         function startAccountRealtimeSync(user) {
           if (!fbDb || !user || !user.uid) return;
           var uid = user.uid;
+          ensureCashbackExpiryWatcher();
           if (accountRealtimeUid === uid && accountRealtimeUnsubs.length > 0) return;
           stopAccountRealtimeSync();
           accountRealtimeUid = uid;
@@ -10762,6 +11465,8 @@
                 if (newlySyncedOrderId) {
                   showToast('تمت مزامنة طلب جديد في حسابك #' + newlySyncedOrderId);
                 }
+                updateAccountTriggersUI();
+                renderDeliveryConfirmReminderStrip();
                 if (state.authModalOpen && (state.authTab === 'orders' || state.authTab === 'wallet')) {
                   renderAuthModal();
                 }
@@ -11092,6 +11797,8 @@
             } catch (e) {}
           } finally {
             state.ordersLoading = false;
+            updateAccountTriggersUI();
+            renderDeliveryConfirmReminderStrip();
             if (state.authModalOpen && (state.authTab === 'orders' || state.authTab === 'wallet' || state.authTab === 'address')) {
               renderAuthModal();
             }
@@ -11669,14 +12376,23 @@
                 : 0;
             var nextOrdersCount = livePriorCount + 1;
             var needsReferralReservation = Boolean(orderPayload.referralCode);
-            var newWallet = Math.max(0, Math.trunc(Math.round(walletBal - safeWalletUsedIqd)) || 0);
+            var walletPlan = computeWalletDeductionPlan(state.userAccountDoc, safeWalletUsedIqd);
+            orderPayload.walletUsedIqd = walletPlan.totalUsedIqd;
             var userReservationPayload = {
-              walletBalanceIqd: newWallet,
+              walletBalanceIqd: walletPlan.nextPermanentIqd,
               ordersCount: nextOrdersCount,
               lastWalletOrderId: orderId,
-              lastWalletOrderDeductedIqd: safeWalletUsedIqd,
+              lastWalletOrderDeductedIqd: walletPlan.totalUsedIqd,
               updatedAt: serverTimestamp(),
             };
+            if (walletPlan.hadCashbackChange) {
+              userReservationPayload.cashbackBalanceIqd = walletPlan.nextCashbackIqd;
+              userReservationPayload.cashbackGrants = walletPlan.nextGrants;
+              userReservationPayload.cashbackMaxExpiresAt =
+                walletPlan.nextMaxExpiresAtMs > 0
+                  ? Timestamp.fromMillis(walletPlan.nextMaxExpiresAtMs)
+                  : null;
+            }
             if (needsReferralReservation) {
               userReservationPayload.referralCodeUsed = true;
               userReservationPayload.usedReferralCode = orderPayload.referralCode;
@@ -11688,11 +12404,19 @@
             await checkoutBatch.commit();
 
             if (state.userAccountDoc) {
-              state.userAccountDoc.walletBalanceIqd = newWallet;
+              state.userAccountDoc.walletBalanceIqd = walletPlan.nextPermanentIqd;
+              if (walletPlan.hadCashbackChange) {
+                state.userAccountDoc.cashbackBalanceIqd = walletPlan.nextCashbackIqd;
+                state.userAccountDoc.cashbackGrants = walletPlan.nextGrants;
+                state.userAccountDoc.cashbackMaxExpiresAt =
+                  walletPlan.nextMaxExpiresAtMs > 0
+                    ? Timestamp.fromMillis(walletPlan.nextMaxExpiresAtMs)
+                    : null;
+              }
               state.userAccountDoc.ordersCount = nextOrdersCount;
               state.userAccountDoc.hasOrdersCountField = true;
               state.userAccountDoc.lastWalletOrderId = orderId;
-              state.userAccountDoc.lastWalletOrderDeductedIqd = safeWalletUsedIqd;
+              state.userAccountDoc.lastWalletOrderDeductedIqd = walletPlan.totalUsedIqd;
               if (needsReferralReservation) {
                 state.userAccountDoc.referralCodeUsed = true;
                 state.userAccountDoc.usedReferralCode = orderPayload.referralCode;
@@ -11807,6 +12531,13 @@
                     if (typeof liveUser.walletBalanceIqd === 'number') {
                       state.userAccountDoc.walletBalanceIqd = Math.max(0, Math.round(liveUser.walletBalanceIqd));
                     }
+                    if (typeof liveUser.cashbackBalanceIqd === 'number') {
+                      state.userAccountDoc.cashbackBalanceIqd = Math.max(0, Math.round(liveUser.cashbackBalanceIqd));
+                    }
+                    if (Array.isArray(liveUser.cashbackGrants)) {
+                      state.userAccountDoc.cashbackGrants = liveUser.cashbackGrants;
+                    }
+                    state.userAccountDoc.cashbackMaxExpiresAt = liveUser.cashbackMaxExpiresAt || null;
                   }
 
                   if (orderPayload.promoCode) {
@@ -11826,6 +12557,7 @@
                     }
                   }
 
+                  var liveTotalWallet = liveUser ? getEffectiveUserWalletTotals(liveUser).totalIqd : 0;
                   if (
                     liveUser &&
                     typeof liveUser.ordersCount === 'number' &&
@@ -11835,11 +12567,10 @@
                   } else if (
                     orderPayload.walletUsedIqd > 0 &&
                     liveUser &&
-                    typeof liveUser.walletBalanceIqd === 'number' &&
-                    liveUser.walletBalanceIqd < orderPayload.walletUsedIqd
+                    liveTotalWallet < orderPayload.walletUsedIqd
                   ) {
                     state.useWalletBalance = false;
-                    friendlyError = 'تم تحديث رصيد المحفظة في حسابك. يرجى مراجعة المبلغ والضغط على «تثبيت الطلب» مرة أخرى.';
+                    friendlyError = 'تم تحديث رصيد المحفظة أو الكاش باك في حسابك. يرجى مراجعة المبلغ والضغط على «تثبيت الطلب» مرة أخرى.';
                   } else if (orderPayload.receiptImageKey && parseFirestoreReceiptId(orderPayload.receiptImageUrl)) {
                     var liveRcSnap = await getDoc(doc(fbDb, 'depositReceipts', orderPayload.receiptImageKey));
                     orderRuleAudit.rcDocOk = liveRcSnap.exists() && liveRcSnap.data().ownerId === state.authUser.uid;
@@ -12299,6 +13030,7 @@
             els.hubAdminBtn.classList.toggle('hidden', !isAdminUser());
           }
           if (user) {
+            var pendingConfirmCount = getOrdersAwaitingDeliveryConfirm().length;
             var firstName = String(user.displayName || 'حسابي')
               .trim()
               .split(/\s+/)[0]
@@ -12321,10 +13053,18 @@
                 ? ' <span class="account-gov-tag">· ' +
                   escapeHtml(gov) +
                   '</span>'
+                : '') +
+              (pendingConfirmCount > 0
+                ? ' <span class="account-pending-dot tabular-nums" title="لديك طلب بانتظار الضغط على تم التسليم">' +
+                  pendingConfirmCount +
+                  '</span>'
                 : '');
-            els.hubAccountLabel.textContent = gov
-              ? 'حسابي (' + gov + ')'
-              : 'إكمال عنوان التوصيل';
+            els.hubAccountLabel.textContent =
+              pendingConfirmCount > 0
+                ? 'طلباتي · اضغط تم التسليم (' + pendingConfirmCount + ')'
+                : gov
+                  ? 'حسابي (' + gov + ')'
+                  : 'إكمال عنوان التوصيل';
             els.footerAccountBtn.textContent = 'حسابي وعنواني (' + firstName + ')';
           } else if (state.authLoading && cachedAuthUiHint) {
             var hintFirst = String(cachedAuthUiHint.displayName || 'حسابي')
@@ -12357,6 +13097,7 @@
             els.hubAccountLabel.textContent = 'تسجيل الدخول وعنواني';
             els.footerAccountBtn.textContent = 'تسجيل الدخول وعنوان التوصيل';
           }
+          renderDeliveryConfirmReminderStrip();
         }
 
         function openAuthModal(defaultTab) {
@@ -12501,7 +13242,7 @@
               dayLabel: 'تم التسليم 100%',
               confirmedDateStr: confirmedDateStr,
               etaWindowStr: 'تم التسليم',
-              hint: 'تم تسليم الشحنة بنجاح إلى عنوانك في العراق بتأكيد إدارة متجر فندر.',
+              hint: 'تم تأكيد استلام الشحنة بنجاح إلى عنوانك في العراق.',
             };
           }
 
@@ -12511,10 +13252,10 @@
           var hint = 'طلبك قيد الفحص والتجهيز في مستودعاتنا تمهيداً للشحن الجوي (الأيام 1 إلى 5).';
           var badgeCls = 'order-status-verified';
 
-          if (elapsedDays >= 16) {
+          if (status === 'shipped' || elapsedDays >= 16) {
             activeStep = 4;
             badgeLabel = ORDER_ROUTE_STAGES[3].title;
-            hint = 'الشحنة وصلت لمحافظتك وهي الآن مع المندوب في طريقها إليك — يرجى إبقاء هاتفك متاحاً.';
+            hint = 'الشحنة في مرحلة التوصيل المباشر إلى محافظتك — فور استلامها اضغط على زر «تم التسليم» بالأسفل لإضافة الكاش باك (2%) إلى محفظتك فوراً.';
             badgeCls = 'order-status-confirmed';
           } else if (elapsedDays >= 11) {
             activeStep = 3;
@@ -12532,11 +13273,201 @@
             elapsedDays: elapsedDays,
             badgeCls: badgeCls,
             badgeLabel: badgeLabel,
-            dayLabel: 'اليوم ' + Math.min(18, elapsedDays) + ' من 18',
+            dayLabel: status === 'shipped' ? 'في التوصيل المباشر' : 'اليوم ' + Math.min(18, elapsedDays) + ' من 18',
             confirmedDateStr: confirmedDateStr,
             etaWindowStr: etaWindowStr,
             hint: hint,
           };
+        }
+
+        function isOrderReadyForCustomerDeliveryConfirm(ord) {
+          if (!ord || !ord.orderId) return false;
+          var st = String(ord.status || 'pending');
+          if (st === 'delivered' || st === 'cancelled' || st === 'pending') return false;
+          if (st === 'shipped') return true;
+          if (st === 'deposit_verified' || st === 'confirmed') {
+            var confirmedMs = toOrderMillis(ord.depositConfirmedAt);
+            if (confirmedMs > 0 && Date.now() >= confirmedMs + 15 * 86400000) {
+              return true;
+            }
+          }
+          return false;
+        }
+
+        function getOrdersAwaitingDeliveryConfirm() {
+          if (!state.authUser || !Array.isArray(state.orders) || state.orders.length === 0) {
+            return [];
+          }
+          return state.orders.filter(isOrderReadyForCustomerDeliveryConfirm);
+        }
+
+        function renderDeliveryConfirmReminderStrip() {
+          var slot = els.deliveryConfirmReminderSlot;
+          if (!slot) return;
+          var pendingList = getOrdersAwaitingDeliveryConfirm();
+          if (!state.authUser || pendingList.length === 0) {
+            slot.innerHTML = '';
+            slot.classList.add('hidden');
+            return;
+          }
+          var totalPendingCbIqd = 0;
+          for (var i = 0; i < pendingList.length; i++) {
+            if (!pendingList[i].cashbackCredited) {
+              totalPendingCbIqd += computeCashbackIqd(
+                computeOrderCashbackEligibleBaseIqd(pendingList[i])
+              );
+            }
+          }
+          var countText =
+            pendingList.length === 1
+              ? 'لديك طلب وصل إلى مرحلة التوصيل المباشر بانتظار الضغط على «تم التسليم»'
+              : 'لديك ' + pendingList.length + ' طلبات في مرحلة التوصيل المباشر بانتظار الضغط على «تم التسليم»';
+          var subText =
+            totalPendingCbIqd > 0
+              ? 'بعد استلامك الطلب اضغط على زر «تم التسليم» لإضافة كاش باك 2% بقيمة ' +
+                formatIqd(totalPendingCbIqd) +
+                ' إلى محفظتك فوراً (صالح لمدة 14 يوم).'
+              : 'بعد استلامك الطلب اضغط على زر «تم التسليم» داخل طلباتي لإتمام الطلب.';
+
+          slot.innerHTML =
+            '<div class="delivery-confirm-reminder-banner">' +
+            '<div class="delivery-confirm-reminder-copy">' +
+            '<span class="delivery-confirm-reminder-icon" aria-hidden="true">' +
+            icon('wallet', 18) +
+            '</span>' +
+            '<div style="min-width:0;">' +
+            '<div style="font-size:13px;font-weight:800;color:#facc15;line-height:1.4;">' +
+            escapeHtml(countText) +
+            '</div>' +
+            '<div style="font-size:11.5px;color:#e4e4dc;line-height:1.5;margin-top:2px;">' +
+            escapeHtml(subText) +
+            '</div></div></div>' +
+            '<button type="button" id="open-pending-delivery-orders-btn" class="delivery-confirm-reminder-cta">' +
+            icon('check', 14) +
+            '<span>عرض الطلب وتأكيد الاستلام</span></button>' +
+            '</div>';
+          slot.classList.remove('hidden');
+        }
+
+        async function confirmCustomerOrderDelivery(orderId) {
+          if (!fbDb || !state.authUser || !state.authUser.uid || !orderId) return;
+          if (state.confirmingDeliveryOrderId) return;
+          var uid = state.authUser.uid;
+          state.confirmingDeliveryOrderId = orderId;
+          renderAuthModal();
+          try {
+            var ordRef = doc(fbDb, 'orders', orderId);
+            var userRef = doc(fbDb, 'users', uid);
+            var ordSnap = await getDoc(ordRef);
+            if (!ordSnap.exists()) {
+              throw new Error('تعذر العثور على هذا الطلب.');
+            }
+            var ordData = ordSnap.data() || {};
+            if (ordData.ownerId !== uid) {
+              throw new Error('لا تملك صلاحية تعديل هذا الطلب.');
+            }
+            if (ordData.status === 'delivered') {
+              await loadCustomerOrders();
+              showToast('تم تأكيد استلام هذا الطلب مسبقاً.');
+              return;
+            }
+            if (!isOrderReadyForCustomerDeliveryConfirm(ordData)) {
+              throw new Error('يتفعّل زر «تم التسليم» فقط عند وصول الطلب إلى مرحلة التوصيل المباشر إلى محافظتك.');
+            }
+
+            var eligibleBase = computeOrderCashbackEligibleBaseIqd(ordData);
+            var cashbackIqd = computeCashbackIqd(eligibleBase);
+            var shouldCreditCb = !ordData.cashbackCredited && cashbackIqd > 0;
+
+            var batch = writeBatch(fbDb);
+            if (shouldCreditCb) {
+              var userSnap = await getDoc(userRef);
+              var liveUserData = userSnap.exists() ? userSnap.data() || {} : (state.userAccountDoc || {});
+              var cbNowMs = Date.now();
+              var cbExpiresAtMs = cbNowMs + CASHBACK_EXPIRY_MS;
+              var cbExpiresTs = Timestamp.fromMillis(cbExpiresAtMs);
+              var cbLogId = 'CB_' + orderId;
+              var newGrant = {
+                id: cbLogId,
+                orderId: orderId,
+                amountIqd: cashbackIqd,
+                remainingIqd: cashbackIqd,
+                grantedAtMs: cbNowMs,
+                expiresAtMs: cbExpiresAtMs,
+              };
+              var nextCbState = buildUpdatedCashbackGrantListWithNew(
+                liveUserData,
+                newGrant,
+                cbNowMs
+              );
+              batch.update(userRef, {
+                cashbackBalanceIqd: nextCbState.balanceIqd,
+                cashbackGrants: nextCbState.grants,
+                cashbackMaxExpiresAt:
+                  nextCbState.maxExpiresAtMs > 0
+                    ? Timestamp.fromMillis(nextCbState.maxExpiresAtMs)
+                    : null,
+                lastCashbackOrderId: orderId,
+                updatedAt: serverTimestamp(),
+              });
+              batch.set(doc(fbDb, 'users', uid, 'walletLogs', cbLogId), {
+                logId: cbLogId,
+                ownerId: uid,
+                amountIqd: cashbackIqd,
+                reason:
+                  'كاش باك 2% للطلب #' +
+                  orderId +
+                  ' بعد تأكيد الاستلام (صالح لمدة 14 يوم)',
+                kind: 'cashback',
+                orderId: orderId,
+                expiresAt: cbExpiresTs,
+                createdAt: serverTimestamp(),
+              });
+              batch.update(ordRef, {
+                status: 'delivered',
+                cashbackAmountIqd: cashbackIqd,
+                cashbackCredited: true,
+                cashbackExpiresAt: cbExpiresTs,
+                updatedAt: serverTimestamp(),
+              });
+            } else {
+              batch.update(ordRef, {
+                status: 'delivered',
+                updatedAt: serverTimestamp(),
+              });
+            }
+
+            await batch.commit();
+            await syncUserAccountDoc(state.authUser);
+            await loadUserWalletLogs(state.authUser);
+            await loadCustomerOrders();
+            updateAccountTriggersUI();
+            renderDeliveryConfirmReminderStrip();
+            if (state.authModalOpen) renderAuthModal();
+            if (state.cartOpen) renderCartDrawer();
+
+            showToast(
+              shouldCreditCb
+                ? 'تم تأكيد استلام الطلب #' +
+                    orderId +
+                    ' وإضافة كاش باك ' +
+                    formatIqd(cashbackIqd) +
+                    ' إلى محفظتك (صالح لمدة 14 يوم)!'
+                : 'تم تأكيد استلام الطلب #' + orderId + ' بنجاح!'
+            );
+          } catch (error) {
+            var msg =
+              error && error.message && !String(error.code || '').startsWith('permission')
+                ? error.message
+                : mapFirestoreErrorToArabic(error);
+            showToast(msg || 'تعذر تأكيد الاستلام حالياً، يرجى المحاولة مجدداً.');
+            try {
+              handleFirestoreError(error, OperationType.UPDATE, 'orders/' + orderId);
+            } catch (e) {}
+          } finally {
+            state.confirmingDeliveryOrderId = null;
+            if (state.authModalOpen) renderAuthModal();
+          }
         }
 
 
@@ -12894,8 +13825,8 @@
             'يتم فحص القطع وتغليفها وتجهيزها للشحن الجوي داخل مستودعات فندر.',
             'غادرت الشحنة مستودعات التجهيز وهي في طريقها جواً إلى مطار أبو ظبي الدولي.',
             'وصلت الشحنة الأجواء العراقية باتجاه مطار بغداد الدولي وإجراءات التخليص الجمركي.',
-            'وصلت الشحنة إلى ' + govName + ' وهي الآن مع مندوب فندر للتوصيل — يرجى إبقاء هاتفك متاحاً.',
-            'تم تسليم الشحنة بنجاح إلى عنوانك في ' + govName + ' بتأكيد إدارة متجر فندر.',
+            'وصلت الشحنة إلى ' + govName + ' وهي الآن في التوصيل المباشر إليك — فور استلامها اضغط على زر «تم التسليم» للحصول على الكاش باك (2%).',
+            'تم تأكيد استلام الشحنة بنجاح إلى عنوانك في ' + govName + '.',
           ];
 
           var activeSummaryText = isDelivered
@@ -13011,7 +13942,7 @@
             var allStages = ORDER_ROUTE_STAGES.concat([
               {
                 step: 5,
-                range: 'بتأكيد الإدارة',
+                range: 'بتأكيدك عند الاستلام',
                 title: 'تم التسليم',
                 city: govName,
                 iconName: 'check',
@@ -13202,6 +14133,7 @@
           var refUses = (refStatsSource && Number(refStatsSource.totalUses)) || 0;
           var refEarned = (refStatsSource && Number(refStatsSource.totalEarnedIqd)) || 0;
 
+          var pendingDeliveryList = getOrdersAwaitingDeliveryConfirm();
           var tabsBar =
             '<div class="account-tabs">' +
             '<button type="button" class="account-tab-btn' +
@@ -13211,7 +14143,11 @@
             (state.authTab === 'orders' ? ' active' : '') +
             '" data-auth-tab="orders">طلباتي (' +
             state.orders.length +
-            ')</button>' +
+            ')' +
+            (pendingDeliveryList.length > 0
+              ? '<span class="account-pending-dot tabular-nums">' + pendingDeliveryList.length + '</span>'
+              : '') +
+            '</button>' +
             '<button type="button" class="account-tab-btn' +
             (state.authTab === 'wallet' ? ' active' : '') +
             '" data-auth-tab="wallet">محفظتي وكود الدعوة</button></div>';
@@ -13299,6 +14235,7 @@
                   : 'حفظ العنوان والمحافظة في حسابي') +
               '</span></button></form>';
           } else if (state.authTab === 'wallet') {
+            var walletInfo = getAvailableWalletBreakdown();
             var refShareMsg =
               'استخدم كود الدعوة الخاص بي (' +
               myRefCode +
@@ -13306,6 +14243,39 @@
             var waShareHref =
               'https://wa.me/?text=' + encodeURIComponent(refShareMsg + '\n' + window.location.href.split('?')[0].split('#')[0]);
             var remainingFreeDel = getRemainingFreeDeliveryOrders();
+            var activeCbGrantsHtml = '';
+            if (walletInfo.activeGrants.length > 0) {
+              activeCbGrantsHtml =
+                '<div class="cart-card" style="padding:15px 16px;display:flex;flex-direction:column;gap:10px;border:1px solid #fde68a;background:#fffbeb;">' +
+                '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">' +
+                '<h3 style="margin:0;font-size:14px;font-weight:800;color:#78350f;">رصيد الكاش باك الفعّال (2% · صالح لمدة 14 يوم)</h3>' +
+                '<span class="tabular-nums" style="font-size:12px;font-weight:800;color:#92400e;background:#fef3c7;padding:3px 9px;border-radius:7px;">' +
+                escapeHtml(formatIqd(walletInfo.activeCashbackIqd)) +
+                '</span></div>' +
+                '<div style="display:flex;flex-direction:column;gap:8px;">' +
+                walletInfo.activeGrants
+                  .map(function (gr) {
+                    return (
+                      '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 11px;border-radius:10px;background:#ffffff;border:1px solid #fde68a;">' +
+                      '<div style="min-width:0;">' +
+                      '<div style="font-size:12px;font-weight:700;color:#0d0d0d;">كاش باك الطلب <span class="font-latin" dir="ltr">#' +
+                      escapeHtml(gr.orderId) +
+                      '</span></div>' +
+                      '<div style="font-size:11px;color:#b45309;font-weight:600;margin-top:2px;">' +
+                      escapeHtml(formatCashbackRemainingLabel(gr.expiresAtMs)) +
+                      ' · ينتهي في ' +
+                      escapeHtml(formatOrderDate(gr.expiresAtMs, false)) +
+                      '</div></div>' +
+                      '<div class="tabular-nums" style="font-size:13.5px;font-weight:800;color:#166534;flex-shrink:0;" dir="ltr">+' +
+                      escapeHtml(formatIqd(gr.remainingIqd)) +
+                      '</div></div>'
+                    );
+                  })
+                  .join('') +
+                '</div>' +
+                '<div style="font-size:11px;color:#92400e;line-height:1.55;">يُخصم رصيد الكاش باك أولاً تلقائياً عند الدفع من المحفظة، ويُحذف من حسابك تلقائياً بعد مرور 14 يوم في حال عدم استخدامه.</div>' +
+                '</div>';
+            }
 
             tabBody =
               '<div style="display:flex;flex-direction:column;gap:14px;">' +
@@ -13317,9 +14287,25 @@
               '<span style="font-size:11px;background:rgba(250,204,21,0.16);color:#fde047;padding:3px 9px;border-radius:6px;font-weight:700;">للطلب من داخل المتجر فقط</span>' +
               '</div>' +
               '<div style="font-size:28px;font-weight:800;color:#facc15;" class="tabular-nums">' +
-              escapeHtml(formatIqd(walletBal)) +
+              escapeHtml(formatIqd(walletInfo.totalIqd)) +
               '</div>' +
+              (walletInfo.activeCashbackIqd > 0
+                ? '<div style="display:flex;flex-wrap:wrap;gap:8px;font-size:11.5px;" class="tabular-nums">' +
+                  '<span style="background:rgba(255,255,255,0.08);color:#e4e4dc;padding:4px 9px;border-radius:7px;">الرصيد الدائم: <strong>' +
+                  escapeHtml(formatIqd(walletInfo.permanentIqd)) +
+                  '</strong></span>' +
+                  '<span style="background:rgba(250,204,21,0.16);color:#fde047;padding:4px 9px;border-radius:7px;">كاش باك صالح (14 يوم): <strong>' +
+                  escapeHtml(formatIqd(walletInfo.activeCashbackIqd)) +
+                  '</strong></span></div>'
+                : '') +
               '<p style="margin:0;font-size:12px;color:#d4d4ce;line-height:1.6;">يمكنك استثمار هذا الرصيد مباشرة للدفع أو تقليل قيمة أي طلب داخل متجر فندر فقط. <strong>ملاحظة:</strong> رصيد المحفظة غير قابل للسحب النقدي أو التحويل الخارجي.</p>' +
+              '</div>' +
+              activeCbGrantsHtml +
+              '<div class="cart-card" style="padding:14px 16px;display:flex;flex-direction:column;gap:6px;background:#f8fbff;border-color:#bfdbfe;">' +
+              '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
+              '<h3 style="margin:0;font-size:14px;font-weight:800;color:#0f172a;">خدمة الكاش باك الفوري (2%)</h3>' +
+              '<span style="font-size:11px;font-weight:700;color:#1565d8;">صالح 14 يوم</span></div>' +
+              '<p style="margin:0;font-size:12px;color:#334155;line-height:1.6;">عند وصول طلبك إلى مرحلة التوصيل المباشر واستلامه، اضغط على زر <strong>«تم التسليم»</strong> تحت طلبك في قسم طلباتي، وسينزل في محفظتك تلقائياً <strong>كاش باك بقيمة 2%</strong> من قيمة طلبك! يكون مبلغ الكاش باك صالحاً لمدة <strong>14 يوماً</strong> للاستخدام في طلبك القادم، وإذا لم يُستخدم خلال هذه المدة يُحذف تلقائياً من حسابك.</p>' +
               '</div>' +
               '<div class="cart-card" style="padding:16px;display:flex;flex-direction:column;gap:12px;">' +
               '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
@@ -13363,21 +14349,40 @@
               '</div></div>' +
               (Array.isArray(state.walletLogs) && state.walletLogs.length > 0
                 ? '<div class="cart-card" style="padding:16px;display:flex;flex-direction:column;gap:10px;">' +
-                  '<div style="font-size:13.5px;font-weight:700;">سجل إضافات وتعويضات المحفظة</div>' +
+                  '<div style="font-size:13.5px;font-weight:700;">سجل إضافات وتعويضات وكاش باك المحفظة</div>' +
                   state.walletLogs
-                    .slice(0, 10)
+                    .slice(0, 12)
                     .map(function (lg) {
+                      var isCbLog = lg.kind === 'cashback';
+                      var cbExpMs = isCbLog && lg.expiresAt ? toOrderMillis(lg.expiresAt) : 0;
+                      var isCbExpired = isCbLog && cbExpMs > 0 && cbExpMs <= Date.now();
                       var kindText =
-                        lg.kind === 'compensation'
-                          ? 'تعويض مباشر'
-                          : lg.kind === 'referral_reward'
-                            ? 'مكافأة دعوة صديق (' + formatIqd(lg.amountIqd || 0) + ')'
-                            : 'إضافة رصيد من الإدارة';
+                        isCbLog
+                          ? 'كاش باك 2% على الطلب'
+                          : lg.kind === 'compensation'
+                            ? 'تعويض مباشر'
+                            : lg.kind === 'referral_reward'
+                              ? 'مكافأة دعوة صديق (' + formatIqd(lg.amountIqd || 0) + ')'
+                              : 'إضافة رصيد من الإدارة';
                       return (
-                        '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 11px;border-radius:10px;background:#fafaf6;border:1px solid #e6e6e0;">' +
+                        '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 11px;border-radius:10px;background:' +
+                        (isCbExpired ? '#f8f8f6' : '#fafaf6') +
+                        ';border:1px solid ' +
+                        (isCbLog && !isCbExpired ? '#fde68a' : '#e6e6e0') +
+                        ';opacity:' +
+                        (isCbExpired ? '0.72' : '1') +
+                        ';">' +
                         '<div style="min-width:0;">' +
-                        '<div style="font-size:12.5px;font-weight:700;color:#0d0d0d;">' +
+                        '<div style="font-size:12.5px;font-weight:700;color:#0d0d0d;display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><span>' +
                         escapeHtml(kindText) +
+                        '</span>' +
+                        (isCbLog && cbExpMs > 0
+                          ? '<span style="font-size:10px;font-weight:700;padding:2px 6px;border-radius:5px;background:' +
+                            (isCbExpired ? '#fee2e2;color:#b91c1c;' : '#fef3c7;color:#92400e;') +
+                            '">' +
+                            escapeHtml(isCbExpired ? 'منتهي الصلاحية' : formatCashbackRemainingLabel(cbExpMs)) +
+                            '</span>'
+                          : '') +
                         '</div>' +
                         '<div style="font-size:11.5px;color:#5e5e58;">' +
                         escapeHtml(lg.reason || '') +
@@ -13385,8 +14390,11 @@
                         '</div>' +
                         '<div style="font-size:10.5px;color:#858173;">' +
                         escapeHtml(formatOrderDate(lg.createdAt, true)) +
+                        (isCbLog && cbExpMs > 0 ? ' · ينتهي في ' + escapeHtml(formatOrderDate(cbExpMs, false)) : '') +
                         '</div></div>' +
-                        '<div class="tabular-nums" style="font-size:13.5px;font-weight:800;color:#166534;flex-shrink:0;" dir="ltr">+' +
+                        '<div class="tabular-nums" style="font-size:13.5px;font-weight:800;color:' +
+                        (isCbExpired ? '#7a7a73;text-decoration:line-through;' : '#166534;') +
+                        'flex-shrink:0;" dir="ltr">+' +
                         escapeHtml(formatIqd(lg.amountIqd || 0)) +
                         '</div></div>'
                       );
@@ -13412,7 +14420,36 @@
                 '</div><h3 style="margin:0;font-size:15px;font-weight:700;">لا توجد طلبات مسجلة بعد</h3>' +
                 '<p style="margin:6px 0 0;font-size:12.5px;color:#66665f;">عند تثبيت أي طلب من سلة فندر سيظهر هنا مع تفاصيل العربون والعنوان والحالة (مع توصيل مجاني لأول 3 طلبات!).</p></div>';
             } else {
-              tabBody = '<div style="display:flex;flex-direction:column;gap:16px;">';
+              var ordersTopAlertHtml = '';
+              if (pendingDeliveryList.length > 0) {
+                var modalPendingCbTotal = 0;
+                for (var pci = 0; pci < pendingDeliveryList.length; pci++) {
+                  if (!pendingDeliveryList[pci].cashbackCredited) {
+                    modalPendingCbTotal += computeCashbackIqd(
+                      computeOrderCashbackEligibleBaseIqd(pendingDeliveryList[pci])
+                    );
+                  }
+                }
+                ordersTopAlertHtml =
+                  '<div style="padding:13px 15px;border-radius:16px;background:linear-gradient(135deg,#111111 0%,#1f1b0d 100%);border:1.5px solid #facc15;color:#ffffff;display:flex;align-items:flex-start;gap:10px;">' +
+                  '<span style="width:34px;height:34px;border-radius:10px;background:#facc15;color:#0d0d0d;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">' +
+                  icon('wallet', 17) +
+                  '</span>' +
+                  '<div style="font-size:12px;line-height:1.6;">' +
+                  '<div style="font-weight:800;color:#facc15;font-size:13px;">تذكير هام: لا تنسَ الضغط على «تم التسليم» للحصول على الكاش باك!</div>' +
+                  '<div style="color:#e4e4dc;margin-top:2px;">' +
+                  (modalPendingCbTotal > 0
+                    ? 'لديك <strong>' +
+                      pendingDeliveryList.length +
+                      '</strong> طلب بانتظار تأكيد الاستلام — فور استلامك الطلب اضغط على زر <strong>«تم التسليم»</strong> بالأسفل لإضافة <strong>' +
+                      escapeHtml(formatIqd(modalPendingCbTotal)) +
+                      '</strong> (كاش باك 2% صالح لمدة 14 يوم) إلى محفظتك فوراً.'
+                    : 'لديك <strong>' +
+                      pendingDeliveryList.length +
+                      '</strong> طلب بانتظار تأكيد الاستلام — فور استلامك الطلب اضغط على زر <strong>«تم التسليم»</strong> أسفل الطلب.') +
+                  '</div></div></div>';
+              }
+              tabBody = '<div style="display:flex;flex-direction:column;gap:16px;">' + ordersTopAlertHtml;
               state.orders.forEach(function (ord) {
                 var track = computeOrderTrackingInfo(ord);
                 var ordItems = Array.isArray(ord.items) ? ord.items : [];
@@ -13657,6 +14694,33 @@
                   '<div class="cust-info-row" style="padding-top:6px;border-top:1px dashed #cbd5e1;"><span class="cust-info-label" style="color:#0f172a;font-weight:700;">الإجمالي النهائي</span><span class="cust-info-val" style="font-size:13.5px;font-weight:800;color:#0f172a;">' +
                   escapeHtml(formatIqd(ord.totalAfterDiscountIqd)) +
                   '</span></div>' +
+                  (function () {
+                    if (ord.cashbackCredited && Number(ord.cashbackAmountIqd || 0) > 0) {
+                      var ordCbExpMs = ord.cashbackExpiresAt ? toOrderMillis(ord.cashbackExpiresAt) : 0;
+                      var ordCbExpired = ordCbExpMs > 0 && ordCbExpMs <= Date.now();
+                      return (
+                        '<div class="cust-info-row"><span class="cust-info-label" style="color:#166534;">كاش باك 2% (للمحفظة)</span><span class="cust-info-val" style="color:' +
+                        (ordCbExpired ? '#7a7a73;' : '#166534;') +
+                        '">+' +
+                        escapeHtml(formatIqd(ord.cashbackAmountIqd)) +
+                        (ordCbExpMs > 0
+                          ? ' · ' + escapeHtml(ordCbExpired ? 'منتهي الصلاحية' : formatCashbackRemainingLabel(ordCbExpMs))
+                          : '') +
+                        '</span></div>'
+                      );
+                    }
+                    if (ord.status !== 'cancelled' && ord.status !== 'delivered') {
+                      var pendingEstCb = computeCashbackIqd(computeOrderCashbackEligibleBaseIqd(ord));
+                      if (pendingEstCb > 0) {
+                        return (
+                          '<div class="cust-info-row"><span class="cust-info-label" style="color:#92400e;">كاش باك 2% عند الضغط على تم التسليم</span><span class="cust-info-val" style="color:#92400e;">+' +
+                          escapeHtml(formatIqd(pendingEstCb)) +
+                          ' (صالح 14 يوم)</span></div>'
+                        );
+                      }
+                    }
+                    return '';
+                  })() +
                   '</div>' +
                   '<div class="cust-payment-highlight tabular-nums">' +
                   '<div class="cust-pay-box">' +
@@ -13691,6 +14755,46 @@
 
                   // 4. Ordered Items List
                   itemsSectionHtml +
+
+                  // 5. Customer Delivery Confirmation Button & 2% Cashback Claim (Active when in Direct Delivery to Governorate)
+                  (function () {
+                    if (!isOrderReadyForCustomerDeliveryConfirm(ord)) return '';
+                    var isConfirmingThis = state.confirmingDeliveryOrderId === ord.orderId;
+                    var cbReadyAmt = !ord.cashbackCredited
+                      ? computeCashbackIqd(computeOrderCashbackEligibleBaseIqd(ord))
+                      : 0;
+                    var govLabel = ord.governorate || 'محافظتك';
+                    return (
+                      '<div class="cust-delivery-confirm-box">' +
+                      '<div style="display:flex;align-items:flex-start;gap:10px;">' +
+                      '<span style="width:34px;height:34px;border-radius:10px;background:#f59e0b;color:#0d0d0d;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">' +
+                      icon('truck', 17) +
+                      '</span>' +
+                      '<div style="font-size:12px;line-height:1.55;color:#451a03;">' +
+                      '<div style="font-weight:800;font-size:13px;color:#0d0d0d;">طلبك في مرحلة التوصيل المباشر إلى ' +
+                      escapeHtml(govLabel) +
+                      '</div>' +
+                      (cbReadyAmt > 0
+                        ? '<div style="margin-top:2px;">بعد استلامك الطلب من المندوب، اضغط على زر <strong>«تم التسليم»</strong> أدناه لإضافة كاش باك <strong>2% (' +
+                          escapeHtml(formatIqd(cbReadyAmt)) +
+                          ')</strong> إلى محفظتك فوراً (صالح لمدة 14 يوم).</div>'
+                        : '<div style="margin-top:2px;">بعد استلامك الطلب من المندوب، اضغط على زر <strong>«تم التسليم»</strong> أدناه لتأكيد الاستلام.</div>') +
+                      '</div></div>' +
+                      '<button type="button" class="cust-delivery-confirm-btn" data-customer-confirm-delivery="' +
+                      escapeHtml(ord.orderId) +
+                      '"' +
+                      (isConfirmingThis ? ' disabled' : '') +
+                      '>' +
+                      (isConfirmingThis ? icon('loader', 16) : icon('check', 16)) +
+                      '<span>' +
+                      (isConfirmingThis
+                        ? 'جاري تأكيد الاستلام وإضافة الكاش باك...'
+                        : cbReadyAmt > 0
+                          ? 'تم التسليم — استلام الكاش باك (+' + formatIqd(cbReadyAmt) + ')'
+                          : 'تم التسليم') +
+                      '</span></button></div>'
+                    );
+                  })() +
 
                   editFormHtml +
                   (ord.status === 'pending'
@@ -14044,6 +15148,13 @@
                   active: state.supportModalOpen,
                 },
           ];
+          if (!state.isPwaInstalled) {
+            navItems.push({
+              key: 'install_app',
+              label: 'تحميل تطبيق Vender',
+              active: state.installAppModalOpen,
+            });
+          }
           var navHtml = '';
           navItems.forEach(function (item) {
             navHtml +=
@@ -18089,6 +19200,7 @@
             '</div>';
 
           var walletBoxHtml = '';
+          var cartWalletInfo = getAvailableWalletBreakdown();
           if (state.authUser && walletBal > 0) {
             var maxWalletUsable = Math.min(walletBal, summary.totalBeforeWalletIqd);
             var remainingWalletAfter = Math.max(
@@ -18112,6 +19224,11 @@
               '<span>رصيد المحفظة: <span class="tabular-nums">' +
               escapeHtml(formatIqd(walletBal)) +
               '</span></span></div>' +
+              (cartWalletInfo.activeCashbackIqd > 0
+                ? '<div style="font-size:11px;color:#92400e;font-weight:700;margin-top:3px;" class="tabular-nums">يشمل كاش باك ' +
+                  escapeHtml(formatIqd(cartWalletInfo.activeCashbackIqd)) +
+                  ' (يُخصم تلقائياً أولاً قبل انتهاء مدته)</div>'
+                : '') +
               '<div style="font-size:11.5px;color:#475569;margin-top:5px;line-height:1.55;" class="tabular-nums">' +
               (state.useWalletBalance
                 ? 'تم خصم <strong style="color:#1565d8;">' +
@@ -18247,6 +19364,11 @@
             '<div style="display:flex;justify-content:space-between;color:#94a3b8;"><span>المتبقي عند الاستلام</span><span class="tabular-nums" style="color:#e2e8f0;">' +
             escapeHtml(formatIqd(summary.remainingIqd)) +
             '</span></div>' +
+            (summary.expectedCashbackIqd > 0
+              ? '<div style="margin-top:4px;padding:7px 10px;border-radius:9px;background:rgba(34,197,94,0.14);border:1px solid rgba(74,222,128,0.3);display:flex;justify-content:space-between;align-items:center;gap:8px;color:#bbf7d0;font-size:11.5px;"><span>كاش باك 2% لمحفظتك بعد الاستلام والضغط على تم التسليم (صالح 14 يوم)</span><strong style="color:#86efac;white-space:nowrap;" class="tabular-nums" dir="ltr">+' +
+                escapeHtml(formatIqd(summary.expectedCashbackIqd)) +
+                '</strong></div>'
+              : '') +
             '</div></div>' +
             shippingBannerHtml;
 
@@ -18859,6 +19981,282 @@
             '</div>';
         }
 
+        function updateInstallAppButtonsVisibility() {
+          if (els.hubInstallAppBtn) {
+            els.hubInstallAppBtn.classList.toggle('hidden', Boolean(state.isPwaInstalled));
+          }
+          renderNavAndTabs();
+        }
+
+        function openInstallAppModal(preferredTab) {
+          if (preferredTab === 'android' || preferredTab === 'ios') {
+            state.installAppTab = preferredTab;
+          }
+          state.installAppModalOpen = true;
+          if (els.installAppModal) els.installAppModal.classList.remove('hidden');
+          document.body.style.overflow = 'hidden';
+          renderInstallAppModal();
+          renderNavAndTabs();
+        }
+
+        function closeInstallAppModal() {
+          state.installAppModalOpen = false;
+          if (els.installAppModal) els.installAppModal.classList.add('hidden');
+          document.body.style.overflow = '';
+          renderNavAndTabs();
+        }
+
+        function triggerNativePwaInstall() {
+          var promptEv = state.deferredInstallPrompt;
+          if (!promptEv || typeof promptEv.prompt !== 'function') {
+            showToast('اتبع خطوات متصفح جوجل كروم أدناه لإضافة الأيقونة للواجهة الرئيسية');
+            return;
+          }
+          try {
+            promptEv.prompt();
+            if (promptEv.userChoice && typeof promptEv.userChoice.then === 'function') {
+              promptEv.userChoice.then(function (choice) {
+                state.deferredInstallPrompt = null;
+                if (choice && choice.outcome === 'accepted') {
+                  state.isPwaInstalled = true;
+                  updateInstallAppButtonsVisibility();
+                  closeInstallAppModal();
+                  showToast('تمت إضافة تطبيق Vender إلى الواجهة الرئيسية لهاتفك');
+                } else {
+                  renderInstallAppModal();
+                }
+              });
+            } else {
+              state.deferredInstallPrompt = null;
+              renderInstallAppModal();
+            }
+          } catch (e) {
+            state.deferredInstallPrompt = null;
+            renderInstallAppModal();
+          }
+        }
+
+        function renderInstallAppModal() {
+          if (!state.installAppModalOpen || !els.installAppModalContent) return;
+          var activeTab = state.installAppTab === 'ios' ? 'ios' : 'android';
+          var hasNativePrompt = Boolean(state.deferredInstallPrompt);
+          var androidSvg =
+            '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">' +
+            '<path d="M17.6 9.48 19.44 6.3a.6.6 0 0 0-.22-.82.6.6 0 0 0-.82.22l-1.88 3.25a11.3 11.3 0 0 0-9.04 0L5.6 5.7a.6.6 0 0 0-.82-.22.6.6 0 0 0-.22.82l1.84 3.18A10.76 10.76 0 0 0 1 18h22a10.76 10.76 0 0 0-5.4-8.52ZM7.5 14.5a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5Zm9 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5Z"/>' +
+            '</svg>';
+          var appleSvg =
+            '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">' +
+            '<path d="M16.365 1.43c0 1.14-.493 2.27-1.177 3.08-.744.9-1.99 1.57-2.987 1.57-.12 0-.23-.02-.3-.03-.01-.06-.04-.22-.04-.39 0-1.15.572-2.27 1.206-2.98.804-.94 2.142-1.64 3.248-1.68.03.13.05.28.05.43Zm4.565 15.71c-.03.07-.463 1.58-1.518 3.12-.945 1.34-1.94 2.71-3.43 2.71-1.517 0-1.9-.88-3.63-.88-1.698 0-2.302.91-3.67.91-1.377 0-2.332-1.26-3.428-2.8-1.287-1.82-2.323-4.63-2.323-7.28 0-4.28 2.797-6.55 5.552-6.55 1.448 0 2.675.95 3.6.95.865 0 2.222-1.01 3.902-1.01.613 0 2.886.06 4.374 2.19-.13.09-2.383 1.37-2.383 4.19 0 3.26 2.854 4.42 2.955 4.45Z"/>' +
+            '</svg>';
+          var safariShareSvg =
+            '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+            '<path d="M12 3v12"/><path d="m7 8 5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/>' +
+            '</svg>';
+          var plusSquareSvg =
+            '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+            '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8"/><path d="M8 12h8"/>' +
+            '</svg>';
+          var chromeDotsSvg =
+            '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">' +
+            '<circle cx="12" cy="5" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="12" cy="19" r="2.2"/>' +
+            '</svg>';
+
+          var bodyHtml = '';
+          if (state.isPwaInstalled) {
+            bodyHtml +=
+              '<div class="alert-success" style="font-weight:700;">' +
+              'تطبيق Vender مثبّت ويعمل الآن مباشرة من الواجهة الرئيسية لهاتفك.' +
+              '</div>';
+          }
+
+          if (activeTab === 'android') {
+            bodyHtml +=
+              (hasNativePrompt
+                ? '<button type="button" id="pwa-native-install-btn" class="install-native-cta">' +
+                  androidSvg +
+                  '<span>تثبيت تطبيق Vender الآن على الواجهة الرئيسية</span>' +
+                  '</button>'
+                : '') +
+              '<div style="font-size:13px;font-weight:800;color:#0f2419;margin-top:2px;">' +
+              'طريقة التحميل على الأندرويد عبر متصفح جوجل كروم (Google Chrome):' +
+              '</div>' +
+              '<div class="install-step-list">' +
+              '<div class="install-step-card">' +
+              '<span class="install-step-num">1</span>' +
+              '<div class="install-step-body">' +
+              '<div class="install-step-title">افتح الموقع داخل متصفح جوجل كروم</div>' +
+              '<div class="install-step-desc">تأكد من فتح متجر فندر داخل متصفح <span class="install-inline-badge">Google Chrome</span> وليس داخل متصفح إنستغرام أو واتساب.</div>' +
+              '</div></div>' +
+              '<div class="install-step-card">' +
+              '<span class="install-step-num">2</span>' +
+              '<div class="install-step-body">' +
+              '<div class="install-step-title">اضغط على زر القائمة في أعلى المتصفح</div>' +
+              '<div class="install-step-desc">اضغط على النقاط الثلاث <span class="install-inline-badge">' + chromeDotsSvg + ' القائمة</span> الموجودة في الزاوية العلوية لمتصفح جوجل كروم.</div>' +
+              '</div></div>' +
+              '<div class="install-step-card">' +
+              '<span class="install-step-num">3</span>' +
+              '<div class="install-step-body">' +
+              '<div class="install-step-title">اختر «تثبيت التطبيق» أو «الإضافة إلى الشاشة الرئيسية»</div>' +
+              '<div class="install-step-desc">من القائمة المنسدلة اختر <span class="install-inline-badge">تثبيت التطبيق</span> أو <span class="install-inline-badge">الإضافة إلى الشاشة الرئيسية</span>.</div>' +
+              '</div></div>' +
+              '<div class="install-step-card">' +
+              '<span class="install-step-num">4</span>' +
+              '<div class="install-step-body">' +
+              '<div class="install-step-title">اضغط «تثبيت» لتظهر الأيقونة على الواجهة الرئيسية</div>' +
+              '<div class="install-step-desc">خلال ثوانٍ ستظهر أيقونة <strong>Vender</strong> الصفراء على شاشة هاتفك الرئيسية لتصفح المتجر كالتطبيق تماماً.</div>' +
+              '</div></div>' +
+              '</div>' +
+              '<button type="button" id="pwa-copy-store-url-btn" class="install-copy-url-btn">' +
+              icon('copy', 14) +
+              '<span>نسخ رابط المتجر لفتحه في متصفح جوجل كروم</span>' +
+              '</button>';
+          } else {
+            bodyHtml +=
+              '<div style="font-size:13px;font-weight:800;color:#0f2419;margin-top:2px;">' +
+              'طريقة التحميل على الأيفون عبر متصفح سفاري (Safari):' +
+              '</div>' +
+              '<div class="install-step-list">' +
+              '<div class="install-step-card">' +
+              '<span class="install-step-num">1</span>' +
+              '<div class="install-step-body">' +
+              '<div class="install-step-title">افتح الموقع داخل متصفح سفاري</div>' +
+              '<div class="install-step-desc">افتح رابط متجر فندر في متصفح <span class="install-inline-badge">Safari</span> الأصلي على الأيفون (وليس داخل إنستغرام أو واتساب).</div>' +
+              '</div></div>' +
+              '<div class="install-step-card">' +
+              '<span class="install-step-num">2</span>' +
+              '<div class="install-step-body">' +
+              '<div class="install-step-title">اضغط على زر المشاركة في أسفل الشاشة</div>' +
+              '<div class="install-step-desc">اضغط على أيقونة المشاركة <span class="install-inline-badge">' + safariShareSvg + ' مشاركة</span> الموجودة في وسط الشريط السفلي لمتصفح سفاري.</div>' +
+              '</div></div>' +
+              '<div class="install-step-card">' +
+              '<span class="install-step-num">3</span>' +
+              '<div class="install-step-body">' +
+              '<div class="install-step-title">اختر «إضافة إلى الصفحة الرئيسية»</div>' +
+              '<div class="install-step-desc">مرّر القائمة للأعلى قليلاً ثم اضغط على <span class="install-inline-badge">' + plusSquareSvg + ' إضافة إلى الصفحة الرئيسية</span> (Add to Home Screen).</div>' +
+              '</div></div>' +
+              '<div class="install-step-card">' +
+              '<span class="install-step-num">4</span>' +
+              '<div class="install-step-body">' +
+              '<div class="install-step-title">اضغط «إضافة» في الزاوية العلوية</div>' +
+              '<div class="install-step-desc">اضغط على <span class="install-inline-badge">إضافة</span> وستظهر أيقونة <strong>Vender</strong> الصفراء مباشرة على الواجهة الرئيسية لهاتف الأيفون.</div>' +
+              '</div></div>' +
+              '</div>' +
+              '<button type="button" id="pwa-copy-store-url-btn" class="install-copy-url-btn">' +
+              icon('copy', 14) +
+              '<span>نسخ رابط المتجر لفتحه في متصفح سفاري</span>' +
+              '</button>';
+          }
+
+          els.installAppModalContent.innerHTML =
+            '<div class="modal-top dark">' +
+            '<div style="display:flex;align-items:center;gap:10px;">' +
+            '<img src="/assets/aistudio/image_533be961.png" alt="أيقونة Vender" width="32" height="32" style="width:32px;height:32px;border-radius:8px;object-fit:cover;flex-shrink:0;" />' +
+            '<div><h2 style="margin:0;font-size:15.5px;font-weight:800;">تحميل تطبيق Vender</h2>' +
+            '<p style="margin:2px 0 0;font-size:11px;color:#b8b8b0;">أضف أيقونة المتجر إلى الواجهة الرئيسية لهاتفك</p></div></div>' +
+            '<button type="button" id="close-install-app-modal-btn" aria-label="إغلاق نافذة التحميل" class="icon-close-btn dark">' +
+            icon('x', 16) +
+            '</button></div>' +
+            '<div class="modal-scroll" style="padding:18px;display:flex;flex-direction:column;gap:14px;">' +
+            '<div class="install-app-hero">' +
+            '<div class="install-app-icon-frame">' +
+            '<img src="/assets/aistudio/image_533be961.png" alt="أيقونة تطبيق Vender" width="68" height="68" />' +
+            '</div>' +
+            '<div style="min-width:0;flex:1;">' +
+            '<div style="font-size:16px;font-weight:800;color:#fff605;">تطبيق Vender</div>' +
+            '<div style="font-size:12px;color:#d6e2db;margin-top:3px;line-height:1.6;">' +
+            'وصول فوري لمتجر فندر بأيقونة التطبيق الرسمية على الواجهة الرئيسية لهاتفك دون الحاجة لمتجر تطبيقات أو مساحة تخزين.' +
+            '</div>' +
+            '</div>' +
+            '</div>' +
+            '<div class="install-platform-tabs" role="tablist" aria-label="اختيار نوع الهاتف">' +
+            '<button type="button" role="tab" aria-selected="' +
+            (activeTab === 'android') +
+            '" data-install-platform-tab="android" class="install-platform-tab' +
+            (activeTab === 'android' ? ' active' : '') +
+            '">' +
+            '<span class="install-platform-tab-title">' +
+            androidSvg +
+            '<span>تحميل للأندرويد</span></span>' +
+            '<span class="install-platform-tab-sub">متصفح جوجل كروم</span>' +
+            '</button>' +
+            '<button type="button" role="tab" aria-selected="' +
+            (activeTab === 'ios') +
+            '" data-install-platform-tab="ios" class="install-platform-tab' +
+            (activeTab === 'ios' ? ' active' : '') +
+            '">' +
+            '<span class="install-platform-tab-title">' +
+            appleSvg +
+            '<span>تحميل للأيفون</span></span>' +
+            '<span class="install-platform-tab-sub">متصفح سفاري</span>' +
+            '</button>' +
+            '</div>' +
+            bodyHtml +
+            '</div>';
+        }
+
+        function updateOfflineIndicator() {
+          if (!els.pwaOfflineBanner) return;
+          var isOffline =
+            typeof navigator !== 'undefined' && navigator.onLine === false;
+          els.pwaOfflineBanner.classList.toggle('hidden', !isOffline);
+        }
+
+        function initPwaSupport() {
+          updateInstallAppButtonsVisibility();
+          updateOfflineIndicator();
+
+          window.addEventListener('online', updateOfflineIndicator);
+          window.addEventListener('offline', updateOfflineIndicator);
+
+          window.addEventListener('beforeinstallprompt', function (e) {
+            e.preventDefault();
+            state.deferredInstallPrompt = e;
+            if (state.installAppModalOpen) {
+              renderInstallAppModal();
+            }
+          });
+
+          window.addEventListener('appinstalled', function () {
+            state.deferredInstallPrompt = null;
+            state.isPwaInstalled = true;
+            updateInstallAppButtonsVisibility();
+            if (state.installAppModalOpen) {
+              closeInstallAppModal();
+            }
+            showToast('تمت إضافة تطبيق Vender إلى الواجهة الرئيسية بنجاح');
+          });
+
+          if (
+            typeof window.matchMedia === 'function'
+          ) {
+            var standaloneMq = window.matchMedia('(display-mode: standalone)');
+            var onDisplayModeChange = function (ev) {
+              state.isPwaInstalled = Boolean(
+                (ev && ev.matches) ||
+                  (window.navigator && window.navigator.standalone === true)
+              );
+              updateInstallAppButtonsVisibility();
+            };
+            if (typeof standaloneMq.addEventListener === 'function') {
+              standaloneMq.addEventListener('change', onDisplayModeChange);
+            } else if (typeof standaloneMq.addListener === 'function') {
+              standaloneMq.addListener(onDisplayModeChange);
+            }
+          }
+
+          if (
+            typeof navigator !== 'undefined' &&
+            'serviceWorker' in navigator &&
+            window.location.protocol !== 'file:'
+          ) {
+            window.addEventListener('load', function () {
+              navigator.serviceWorker
+                .register('/sw.js', { scope: '/' })
+                .catch(function () {});
+            });
+          }
+        }
+
         var WELCOME_OFFER_CYCLE_KEY = 'fender_welcome_offer_cycle_v1';
         var SIGNED_IN_WELCOME_OFFERS = ['share_referral', 'free_shipping', 'order_now'];
         var welcomePopupTimer = null;
@@ -18892,6 +20290,7 @@
             state.sharedRecord ||
             state.supportModalOpen ||
             state.policiesModalOpen ||
+            state.installAppModalOpen ||
             state.adminModalOpen
           ) {
             return;
@@ -19026,6 +20425,7 @@
               '<span class="welcome-metric-lbl">خصم مباشر على جميع الملابس</span>' +
               '</div></div>' +
               '<div class="welcome-perks-card">' +
+              '<div class="welcome-perk-row"><span class="welcome-perk-icon">' + icon('wallet', 13) + '</span><span><strong>خدمة الكاش باك:</strong> استرداد <strong>2%</strong> من قيمة طلبك في محفظتك فور استلام الطلب والضغط على تم التسليم (صالح لمدة 14 يوم)</span></div>' +
               '<div class="welcome-perk-row"><span class="welcome-perk-icon">' + icon('wallet', 13) + '</span><span>كود دعوة خاص يمنح أصدقاءك <strong>3% خصم على أي طلب</strong> ويضيف <strong>1,500 إلى 3,000 د.ع</strong> لمحفظتك بعد تم التسليم</span></div>' +
               '<div class="welcome-perk-row"><span class="welcome-perk-icon">' + icon('shield', 13) + '</span><span>ضمان تعويض مباشر في محفظتك خلال أقل من 48 ساعة عند أي تلف بالشحن</span></div>' +
               '</div>' +
@@ -19741,8 +21141,18 @@
               !ordData.referralCredited &&
               rewardIqd > 0;
 
+            var isCancellingOrder =
+              newStatus === 'cancelled' &&
+              ordData &&
+              ordData.status !== 'cancelled' &&
+              ordData.ownerId;
+
             var creditedOwner = false;
             var shouldWriteMetaCode = /^[0-9]{4}$/.test(resolvedCode) && resolvedCode !== existingCode;
+
+            var batch = writeBatch(fbDb);
+            var usedBatch = false;
+
             if (shouldCreditReferral) {
               var ownerSnap = await getDoc(
                 doc(fbDb, 'users', ordData.referralOwnerId)
@@ -19753,7 +21163,6 @@
               var statsSnap = await getDoc(
                 doc(fbDb, 'users', ordData.referralOwnerId, 'private', 'referralStats')
               );
-              var batch = writeBatch(fbDb);
               if (ownerSnap.exists()) {
                 var ownerData = ownerSnap.data() || {};
                 var curWallet = Math.max(
@@ -19776,7 +21185,7 @@
                       formatIqd(rewardIqd) +
                       ') للطلب #' +
                       orderId +
-                      ' بعد تحويل الحالة إلى تم التسليم',
+                      ' بعد تأكيد تسليم الطلب',
                     kind: 'referral_reward',
                     orderId: orderId,
                     createdAt: serverTimestamp(),
@@ -19785,6 +21194,7 @@
                 payload.referralCredited = true;
                 payload.referralRewardIqd = rewardIqd;
                 creditedOwner = true;
+                usedBatch = true;
 
                 var prevStats = statsSnap.exists() ? statsSnap.data() : (refSnap.exists() ? refSnap.data() : {});
                 var nextUses = Math.max(0, Math.round(Number(prevStats.totalUses) || 0)) + 1;
@@ -19801,50 +21211,63 @@
                   },
                   { merge: true }
                 );
+              }
+            }
 
-                // Keep cumulative referral usage and earnings strictly in private/referralStats (owner + admin only)
-              }
-              if (shouldWriteMetaCode) {
-                batch.set(doc(fbDb, 'adminOrderMeta', orderId), {
-                  orderId: orderId,
-                  trackingCode: resolvedCode,
-                  updatedAt: serverTimestamp(),
-                });
-              }
-              batch.update(doc(fbDb, 'orders', orderId), payload);
-              await batch.commit();
-            } else if (shouldWriteMetaCode) {
-              var codeBatch = writeBatch(fbDb);
-              codeBatch.set(doc(fbDb, 'adminOrderMeta', orderId), {
-                orderId: orderId,
-                trackingCode: resolvedCode,
-                updatedAt: serverTimestamp(),
-              });
-              codeBatch.update(doc(fbDb, 'orders', orderId), payload);
-              await codeBatch.commit();
-            } else if (
-              newStatus === 'cancelled' &&
-              ordData &&
-              ordData.status !== 'cancelled' &&
-              ordData.ownerId
-            ) {
-              var cancelBatch = writeBatch(fbDb);
-              cancelBatch.update(doc(fbDb, 'orders', orderId), payload);
+            if (isCancellingOrder) {
               try {
                 var custSnap = await getDoc(doc(fbDb, 'users', ordData.ownerId));
                 if (custSnap.exists()) {
                   var cData = custSnap.data() || {};
+                  var cancelUserPatch = {};
+                  var hasCancelUserPatch = false;
                   if (typeof cData.ordersCount === 'number' && cData.ordersCount > 0) {
-                    cancelBatch.update(doc(fbDb, 'users', ordData.ownerId), {
-                      ordersCount: Math.max(0, Math.round(cData.ordersCount) - 1),
-                      updatedAt: serverTimestamp(),
+                    cancelUserPatch.ordersCount = Math.max(0, Math.round(cData.ordersCount) - 1);
+                    hasCancelUserPatch = true;
+                  }
+                  if (ordData.cashbackCredited) {
+                    var cbCancelTotals = getEffectiveUserWalletTotals(cData);
+                    var grantIdToRemove = 'CB_' + orderId;
+                    var keptGrants = cbCancelTotals.activeGrants.filter(function (g) {
+                      return g.id !== grantIdToRemove;
                     });
+                    if (keptGrants.length !== cbCancelTotals.activeGrants.length || cbCancelTotals.needsPrune) {
+                      var keptSum = 0;
+                      var keptMax = 0;
+                      for (var kg = 0; kg < keptGrants.length; kg++) {
+                        keptSum += keptGrants[kg].remainingIqd;
+                        if (keptGrants[kg].expiresAtMs > keptMax) keptMax = keptGrants[kg].expiresAtMs;
+                      }
+                      cancelUserPatch.cashbackBalanceIqd = keptSum;
+                      cancelUserPatch.cashbackGrants = keptGrants;
+                      cancelUserPatch.cashbackMaxExpiresAt =
+                        keptMax > 0 ? Timestamp.fromMillis(keptMax) : null;
+                      hasCancelUserPatch = true;
+                    }
+                  }
+                  if (hasCancelUserPatch) {
+                    cancelUserPatch.updatedAt = serverTimestamp();
+                    batch.update(doc(fbDb, 'users', ordData.ownerId), cancelUserPatch);
+                    usedBatch = true;
                   }
                 }
               } catch (cDecErr) {
                 // keep order cancellation even if user lookup fails
               }
-              await cancelBatch.commit();
+            }
+
+            if (shouldWriteMetaCode) {
+              batch.set(doc(fbDb, 'adminOrderMeta', orderId), {
+                orderId: orderId,
+                trackingCode: resolvedCode,
+                updatedAt: serverTimestamp(),
+              });
+              usedBatch = true;
+            }
+
+            if (usedBatch) {
+              batch.update(doc(fbDb, 'orders', orderId), payload);
+              await batch.commit();
             } else {
               await updateDoc(doc(fbDb, 'orders', orderId), payload);
             }
@@ -19861,8 +21284,8 @@
               void loadAdminUsers();
             }
             if (
-              creditedOwner &&
               state.authUser &&
+              creditedOwner &&
               ordData.referralOwnerId === state.authUser.uid
             ) {
               await syncUserAccountDoc(state.authUser);
@@ -19870,12 +21293,14 @@
             }
             showToast(
               creditedOwner
-                ? 'تم تسليم الطلب وإضافة مكافأة الدعوة (' +
+                ? 'تمت إضافة مكافأة الدعوة (' +
                     formatIqd(rewardIqd) +
                     ') لمحفظة صاحب الكود'
-                : isConfirmedStage
-                  ? 'تم تأكيد الطلب #' + orderId + ' وحفظ رمز التمييز (' + resolvedCode + ')'
-                  : 'تم تحديث حالة الطلب #' + orderId
+                : newStatus === 'shipped'
+                  ? 'تم تحويل الطلب #' + orderId + ' إلى التوصيل المباشر وتفعيل زر «تم التسليم» عند الزبون'
+                  : isConfirmedStage
+                    ? 'تم تأكيد الطلب #' + orderId + ' وحفظ رمز التمييز (' + resolvedCode + ')'
+                    : 'تم تحديث حالة الطلب #' + orderId
             );
           } catch (error) {
             state.adminOrdersError = mapFirestoreErrorToArabic(error);
@@ -20205,8 +21630,7 @@
             { id: 'pending', label: 'قيد مراجعة العربون' },
             { id: 'deposit_verified', label: 'تم تأكيد العربون (بدء الشحن التلقائي)' },
             { id: 'confirmed', label: 'مؤكد (مسار تلقائي)' },
-            { id: 'shipped', label: 'قيد الشحن والتوصيل' },
-            { id: 'delivered', label: 'تم التسليم (يدوي فقط)' },
+            { id: 'shipped', label: 'التوصيل المباشر للمحافظة (يُفعّل تم التسليم للزبون)' },
             { id: 'cancelled', label: 'ملغي' },
           ];
 
@@ -20473,9 +21897,19 @@
                     ? '<div><div class="dossier-label">اسم الحساب</div><div class="dossier-val">' +
                       escapeHtml(linkedUser.displayName || '—') +
                       '</div></div>' +
-                      '<div><div class="dossier-label">رصيد المحفظة الحالي</div><div class="dossier-val tabular-nums" style="color:#166534;">' +
-                      escapeHtml(formatIqd(linkedUser.walletBalanceIqd || 0)) +
-                      '</div></div>' +
+                      (function () {
+                        var luTotals = getEffectiveUserWalletTotals(linkedUser);
+                        return (
+                          '<div><div class="dossier-label">رصيد المحفظة الحالي</div><div class="dossier-val tabular-nums" style="color:#166534;">' +
+                          escapeHtml(formatIqd(luTotals.totalIqd)) +
+                          (luTotals.activeCashbackIqd > 0
+                            ? ' <span style="font-size:10.5px;color:#92400e;">(منها ' +
+                              escapeHtml(formatIqd(luTotals.activeCashbackIqd)) +
+                              ' كاش باك)</span>'
+                            : '') +
+                          '</div></div>'
+                        );
+                      })() +
                       '<div><div class="dossier-label">كود دعوة المستخدم</div><div class="dossier-val font-latin" dir="ltr" style="text-align:right;">' +
                       escapeHtml(linkedUser.referralCode || '—') +
                       '</div></div>' +
@@ -20609,6 +22043,38 @@
                         : ' (تُضاف تلقائياً بعد تسليم الطلب بالكامل)') +
                       '</div></div>'
                     : '') +
+                  (function () {
+                    if (ord.cashbackCredited && Number(ord.cashbackAmountIqd || 0) > 0) {
+                      var admCbExpMs = ord.cashbackExpiresAt ? toOrderMillis(ord.cashbackExpiresAt) : 0;
+                      var admCbExpired = admCbExpMs > 0 && admCbExpMs <= Date.now();
+                      return (
+                        '<div class="dossier-cell-full"><div class="dossier-label">كاش باك الطلب (2% · صالح 14 يوم)</div><div class="dossier-val" style="color:' +
+                        (admCbExpired ? '#6b7280;background:#f3f4f6;border:1px solid #d1d5db;' : '#92400e;background:#fffbeb;border:1px solid #fde68a;') +
+                        'padding:4px 8px;border-radius:7px;">تمت إضافة ' +
+                        escapeHtml(formatIqd(ord.cashbackAmountIqd)) +
+                        ' لمحفظة الزبون' +
+                        (admCbExpMs > 0
+                          ? ' · ' +
+                            escapeHtml(admCbExpired ? 'منتهي الصلاحية' : formatCashbackRemainingLabel(admCbExpMs)) +
+                            ' (حتى ' +
+                            escapeHtml(formatOrderDate(admCbExpMs, false)) +
+                            ')'
+                          : '') +
+                        '</div></div>'
+                      );
+                    }
+                    if (ord.status !== 'cancelled' && ord.status !== 'delivered') {
+                      var admEstCb = computeCashbackIqd(computeOrderCashbackEligibleBaseIqd(ord));
+                      if (admEstCb > 0) {
+                        return (
+                          '<div class="dossier-cell-full"><div class="dossier-label">كاش باك الطلب (2% · صالح 14 يوم)</div><div class="dossier-val" style="color:#1e40af;background:#eff6ff;border:1px solid #bfdbfe;padding:4px 8px;border-radius:7px;">سيُضاف ' +
+                          escapeHtml(formatIqd(admEstCb)) +
+                          ' تلقائياً لمحفظة الزبون عند ضغطه على زر «تم التسليم» بعد الاستلام (صالح لمدة 14 يوم)</div></div>'
+                        );
+                      }
+                    }
+                    return '';
+                  })() +
                   (ord.asiacellCardNumber
                     ? '<div class="dossier-cell-full"><div class="dossier-label">رقم كارت آسيا سيل</div><div style="display:flex;align-items:center;gap:8px;"><span class="font-latin" dir="ltr" style="background:#fef9c3;border:1px solid #fde047;padding:3px 8px;border-radius:7px;font-weight:800;">' +
                       escapeHtml(ord.asiacellCardNumber) +
@@ -20805,7 +22271,10 @@
                   })() +
 
                   '<form class="admin-order-update-form" data-order-id="' + escapeHtml(ord.orderId) + '" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-top:12px;border-top:1px solid #efefe9;">' +
-                  '<select name="status" class="field-select" style="width:230px;height:38px;">' +
+                  '<select name="status" class="field-select" style="width:260px;height:38px;">' +
+                  (ord.status === 'delivered'
+                    ? '<option value="delivered" selected>تم التسليم (بتأكيد الزبون)</option>'
+                    : '') +
                   statusOpts.map(function (st) {
                     return '<option value="' + st.id + '"' + (ord.status === st.id ? ' selected' : '') + '>' + st.label + '</option>';
                   }).join('') +
@@ -20818,14 +22287,23 @@
                   '>' +
                   (isBusy ? 'جاري الحفظ...' : 'حفظ الحالة') +
                   '</button>' +
-                  (ord.status !== 'delivered' && ord.status !== 'cancelled'
-                    ? '<button type="button" data-mark-delivered-order="' +
+                  (ord.status === 'deposit_verified' || ord.status === 'confirmed'
+                    ? '<button type="button" data-mark-shipped-order="' +
+                      escapeHtml(ord.orderId) +
+                      '" style="height:38px;padding:0 14px;border-radius:10px;border:1px solid #1d4ed8;background:#1d4ed8;color:#ffffff;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:5px;"' +
+                      (isBusy ? ' disabled' : '') +
+                      '>' +
+                      icon('truck', 13) +
+                      '<span>تفعيل التوصيل المباشر للمحافظة</span></button>'
+                    : '') +
+                  (ord.status === 'delivered' && ord.referralCode && ord.referralOwnerId && !ord.referralCredited
+                    ? '<button type="button" data-credit-referral-order="' +
                       escapeHtml(ord.orderId) +
                       '" style="height:38px;padding:0 14px;border-radius:10px;border:1px solid #166534;background:#166534;color:#ffffff;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:5px;"' +
                       (isBusy ? ' disabled' : '') +
                       '>' +
-                      icon('check', 13) +
-                      '<span>تحويل إلى تم التسليم</span></button>'
+                      icon('wallet', 13) +
+                      '<span>صرف مكافأة الإحالة لصاحب الكود</span></button>'
                     : '') +
                   '<button type="button" class="admin-delete-order-btn" data-delete-order="' +
                   escapeHtml(ord.orderId) +
@@ -21013,9 +22491,20 @@
                 '<div style="display:flex;align-items:center;gap:10px;flex-shrink:0;">' +
                 '<div style="text-align:left;" class="tabular-nums">' +
                 '<div style="font-size:10.5px;color:#66665f;">رصيد المحفظة الحالي</div>' +
-                '<div style="font-size:14px;font-weight:800;color:#166534;">' +
-                escapeHtml(formatIqd(usr.walletBalanceIqd || 0)) +
-                '</div></div>' +
+                (function () {
+                  var uTot = getEffectiveUserWalletTotals(usr);
+                  return (
+                    '<div style="font-size:14px;font-weight:800;color:#166534;">' +
+                    escapeHtml(formatIqd(uTot.totalIqd)) +
+                    '</div>' +
+                    (uTot.activeCashbackIqd > 0
+                      ? '<div style="font-size:10px;font-weight:700;color:#92400e;">كاش باك: ' +
+                        escapeHtml(formatIqd(uTot.activeCashbackIqd)) +
+                        '</div>'
+                      : '')
+                  );
+                })() +
+                '</div>' +
                 '<button type="button" class="' +
                 (isPicked ? 'primary-cta' : 'secondary-cta') +
                 '" data-pick-wallet-uid="' +
@@ -21046,13 +22535,38 @@
             var q = query(collection(fbDb, 'users'), limit(100));
             var snap = await getDocs(q);
             var list = [];
+            var staleUsers = [];
             snap.forEach(function (d) {
               var u = d.data() || {};
               if (!u.uid) u.uid = d.id;
+              var uTotals = getEffectiveUserWalletTotals(u);
+              if (uTotals.needsPrune && staleUsers.length < 15) {
+                staleUsers.push({ uid: u.uid, totals: uTotals });
+                u.cashbackBalanceIqd = uTotals.activeCashbackIqd;
+                u.cashbackGrants = uTotals.activeGrants;
+                u.cashbackMaxExpiresAt =
+                  uTotals.maxExpiresAtMs > 0 ? Timestamp.fromMillis(uTotals.maxExpiresAtMs) : null;
+              }
               list.push(u);
             });
+            if (staleUsers.length > 0) {
+              try {
+                var pruneBatch = writeBatch(fbDb);
+                staleUsers.forEach(function (st) {
+                  pruneBatch.update(doc(fbDb, 'users', st.uid), {
+                    cashbackBalanceIqd: st.totals.activeCashbackIqd,
+                    cashbackGrants: st.totals.activeGrants,
+                    cashbackMaxExpiresAt:
+                      st.totals.maxExpiresAtMs > 0 ? Timestamp.fromMillis(st.totals.maxExpiresAtMs) : null,
+                    updatedAt: serverTimestamp(),
+                  });
+                });
+                void pruneBatch.commit().catch(function () {});
+              } catch (admPruneErr) {}
+            }
             list.sort(function (a, b) {
-              var wb = Math.round(Number(b.walletBalanceIqd) || 0) - Math.round(Number(a.walletBalanceIqd) || 0);
+              var wb =
+                getEffectiveUserWalletTotals(b).totalIqd - getEffectiveUserWalletTotals(a).totalIqd;
               if (wb !== 0) return wb;
               return toOrderMillis(b.updatedAt) - toOrderMillis(a.updatedAt);
             });
@@ -22177,8 +23691,8 @@
               { id: 'pending', label: 'قيد مراجعة العربون' },
               { id: 'deposit_verified', label: 'تم تأكيد العربون (بدء الشحن التلقائي)' },
               { id: 'confirmed', label: 'مؤكد (مسار تلقائي)' },
-              { id: 'shipped', label: 'قيد الشحن والتوصيل' },
-              { id: 'delivered', label: 'تم التسليم (يدوي فقط)' },
+              { id: 'shipped', label: 'التوصيل المباشر للمحافظة' },
+              { id: 'delivered', label: 'تم التسليم (بتأكيد الزبون)' },
               { id: 'cancelled', label: 'ملغي' },
             ];
 
@@ -22637,6 +24151,8 @@
               openSupportModal();
             } else if (hKey === 'admin') {
               openAdminModal();
+            } else if (hKey === 'install_app') {
+              openInstallAppModal();
             }
             return;
           }
@@ -22724,6 +24240,18 @@
             renderAuthModal();
             if (state.authTab === 'orders' && state.authUser) {
               void loadCustomerOrders();
+            }
+            return;
+          }
+          if (target.closest('#open-pending-delivery-orders-btn')) {
+            openAuthModal('orders');
+            return;
+          }
+          var custConfirmDelBtn = target.closest('[data-customer-confirm-delivery]');
+          if (custConfirmDelBtn) {
+            var cdOid = custConfirmDelBtn.getAttribute('data-customer-confirm-delivery') || '';
+            if (cdOid) {
+              void confirmCustomerOrderDelivery(cdOid);
             }
             return;
           }
@@ -23173,6 +24701,39 @@
             closePoliciesModal();
             return;
           }
+          if (target.closest('#close-install-app-modal-btn')) {
+            closeInstallAppModal();
+            return;
+          }
+          var installTabBtn = target.closest('[data-install-platform-tab]');
+          if (installTabBtn) {
+            var nextInstallTab =
+              installTabBtn.getAttribute('data-install-platform-tab') === 'ios'
+                ? 'ios'
+                : 'android';
+            if (state.installAppTab !== nextInstallTab) {
+              state.installAppTab = nextInstallTab;
+              renderInstallAppModal();
+            }
+            return;
+          }
+          if (target.closest('#pwa-native-install-btn')) {
+            triggerNativePwaInstall();
+            return;
+          }
+          if (target.closest('#pwa-copy-store-url-btn')) {
+            var pwaUrl = window.location.origin + '/';
+            void copyTextToClipboard(pwaUrl).then(function (ok) {
+              if (ok) {
+                showToast(
+                  state.installAppTab === 'ios'
+                    ? 'تم نسخ رابط المتجر — الصقه في متصفح سفاري'
+                    : 'تم نسخ رابط المتجر — الصقه في متصفح جوجل كروم'
+                );
+              }
+            });
+            return;
+          }
           if (
             target.closest('#close-welcome-modal-btn') ||
             target.closest('#welcome-dismiss-btn')
@@ -23377,15 +24938,28 @@
             }
             return;
           }
-          var markDeliveredBtn = target.closest('[data-mark-delivered-order]');
-          if (markDeliveredBtn) {
-            var mdOid = markDeliveredBtn.getAttribute('data-mark-delivered-order') || '';
-            if (mdOid) {
-              var mdOrd = (state.adminOrders || []).find(function (o) {
-                return o.orderId === mdOid;
+          var markShippedBtn = target.closest('[data-mark-shipped-order]');
+          if (markShippedBtn) {
+            var msOid = markShippedBtn.getAttribute('data-mark-shipped-order') || '';
+            if (msOid) {
+              var msOrd = (state.adminOrders || []).find(function (o) {
+                return o.orderId === msOid;
               });
-              var mdNotes = (mdOrd && mdOrd.adminNotes) || '';
-              void updateAdminOrder(mdOid, 'delivered', mdNotes, '');
+              var msNotes = (msOrd && msOrd.adminNotes) || '';
+              void updateAdminOrder(msOid, 'shipped', msNotes, '');
+            }
+            return;
+          }
+          var creditReferralBtn = target.closest('[data-credit-referral-order]');
+          if (creditReferralBtn) {
+            var crOid = creditReferralBtn.getAttribute('data-credit-referral-order') || '';
+            if (crOid) {
+              var crOrd = (state.adminOrders || []).find(function (o) {
+                return o.orderId === crOid;
+              });
+              if (crOrd && crOrd.status === 'delivered') {
+                void updateAdminOrder(crOid, 'delivered', crOrd.adminNotes || '', '');
+              }
             }
             return;
           }
@@ -24316,6 +25890,11 @@
         if (els.hubPoliciesBtn) {
           els.hubPoliciesBtn.addEventListener('click', openPoliciesModal);
         }
+        if (els.hubInstallAppBtn) {
+          els.hubInstallAppBtn.addEventListener('click', function () {
+            openInstallAppModal();
+          });
+        }
         if (els.sectionPoliciesBtn) {
           els.sectionPoliciesBtn.addEventListener('click', openPoliciesModal);
         }
@@ -24324,6 +25903,11 @@
         }
         if (els.footerPoliciesBtn) {
           els.footerPoliciesBtn.addEventListener('click', openPoliciesModal);
+        }
+        if (els.footerInstallAppBtn) {
+          els.footerInstallAppBtn.addEventListener('click', function () {
+            openInstallAppModal();
+          });
         }
         if (els.hubAdminBtn) {
           els.hubAdminBtn.addEventListener('click', function () {
@@ -24399,6 +25983,11 @@
             if (e.target === els.policiesModal) closePoliciesModal();
           });
         }
+        if (els.installAppModal) {
+          els.installAppModal.addEventListener('click', function (e) {
+            if (e.target === els.installAppModal) closeInstallAppModal();
+          });
+        }
         if (els.welcomeModal) {
           els.welcomeModal.addEventListener('click', function (e) {
             if (e.target === els.welcomeModal) closeWelcomeModal();
@@ -24430,6 +26019,8 @@
             closeReviewModal();
           else if (els.welcomeModal && !els.welcomeModal.classList.contains('hidden'))
             closeWelcomeModal();
+          else if (els.installAppModal && !els.installAppModal.classList.contains('hidden'))
+            closeInstallAppModal();
           else if (els.supportModal && !els.supportModal.classList.contains('hidden'))
             closeSupportModal();
           else if (els.policiesModal && !els.policiesModal.classList.contains('hidden'))
@@ -24448,6 +26039,7 @@
         // 1. Immediate First Paint + Initialize Firebase
         updateAccountTriggersUI();
         updateHeaderCartBadge();
+        initPwaSupport();
         fetchChannelPage('all', 1, true);
         checkSharedCartParam();
         void initFirebase();

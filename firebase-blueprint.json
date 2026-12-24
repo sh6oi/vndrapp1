@@ -33,6 +33,24 @@
         "walletBalanceIqd": {
           "type": "integer"
         },
+        "cashbackBalanceIqd": {
+          "type": "integer",
+          "description": "Active 2% cashback balance in IQD subject to 14-day automatic expiration"
+        },
+        "cashbackGrants": {
+          "type": "array",
+          "description": "Bounded list (max 20) of active 14-day expiring 2% cashback grants"
+        },
+        "cashbackMaxExpiresAt": {
+          "type": ["string", "null"],
+          "format": "date-time",
+          "description": "Latest expiration timestamp among active cashback grants (null if none)"
+        },
+        "lastCashbackOrderId": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Most recent orderId for which the customer claimed 2% delivery-confirmation cashback"
+        },
         "firstOrderUsed": {
           "type": "boolean"
         },
@@ -368,6 +386,18 @@
         "referralCredited": {
           "type": "boolean"
         },
+        "cashbackAmountIqd": {
+          "type": "integer",
+          "description": "2% cashback credited to the customer wallet when the customer confirms delivery (تم التسليم)"
+        },
+        "cashbackCredited": {
+          "type": "boolean"
+        },
+        "cashbackExpiresAt": {
+          "type": ["string", "null"],
+          "format": "date-time",
+          "description": "Expiration timestamp (14 days after customer delivery confirmation) for this order's 2% cashback"
+        },
         "walletUsedIqd": {
           "type": "integer"
         },
@@ -601,8 +631,9 @@
         "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
         "amountIqd": { "type": "integer" },
         "reason": { "type": "string", "minLength": 2, "maxLength": 240 },
-        "kind": { "type": "string", "enum": ["referral_reward", "compensation", "admin_topup"] },
+        "kind": { "type": "string", "enum": ["referral_reward", "compensation", "admin_topup", "cashback"] },
         "orderId": { "type": "string", "maxLength": 64 },
+        "expiresAt": { "type": ["string", "null"], "format": "date-time" },
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["logId", "ownerId", "amountIqd", "reason", "kind", "createdAt"]
