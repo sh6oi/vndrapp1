@@ -24,6 +24,12 @@
     <link rel="preconnect" href="https://sheinsz.ltwebstatic.com" crossorigin />
     <link rel="dns-prefetch" href="https://img.shein.com" />
     <link rel="dns-prefetch" href="https://asiaex-image-api.goosiq10.workers.dev" />
+    <link rel="preconnect" href="https://accounts.google.com" crossorigin />
+    <link rel="preconnect" href="https://apis.google.com" crossorigin />
+    <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
+    <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin />
+    <link rel="preconnect" href="https://securetoken.googleapis.com" crossorigin />
+    <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
       rel="stylesheet"
@@ -7439,6 +7445,8 @@
         browserPopupRedirectResolver,
         GoogleAuthProvider,
         signInWithPopup,
+        signInWithRedirect,
+        getRedirectResult,
         signOut,
         onAuthStateChanged,
       } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-auth.js';
@@ -9718,7 +9726,7 @@
         function mapAuthErrorToArabic(err) {
           var code = (err && err.code) || '';
           if (code === 'auth/popup-blocked') {
-            return 'قام المتصفح بحظر نافذة تسجيل الدخول. يرجى السماح بالنوافذ المنبثقة والمحاولة مجدداً.';
+            return 'قام المتصفح بحظر نافذة تسجيل الدخول. يرجى السماح بالنوافذ المنبثقة أو المحاولة مجدداً.';
           }
           if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
             return 'تم إغلاق نافذة تسجيل الدخول قبل إتمام العملية.';
@@ -9726,20 +9734,140 @@
           if (code === 'auth/unauthorized-domain') {
             return 'هذا النطاق غير مضاف في قائمة النطاقات المصرح بها في إعدادات الاستضافة.';
           }
+          if (code === 'auth/missing-initial-state') {
+            return 'تعذر حفظ حالة تسجيل الدخول في هذا المتصفح. يرجى فتح الموقع مباشرة في متصفح Safari العادي والمحاولة مجدداً.';
+          }
+          if (code === 'auth/user-disabled') {
+            return 'تم تعطيل هذا الحساب. يرجى التواصل مع دعم متجر فندر.';
+          }
+          if (code === 'auth/timeout') {
+            return 'استغرقت عملية تسجيل الدخول وقتاً طويلاً. تحقق من سرعة الإنترنت وحاول مجدداً.';
+          }
           if (
             code === 'auth/operation-not-supported-in-this-environment' ||
             code === 'auth/web-storage-unsupported'
           ) {
-            return 'المتصفح يقيد التخزين المؤقت المطلوب لتسجيل الدخول. يرجى فتح الموقع خارج التصفح الخاص والمحاولة مجدداً.';
+            return 'المتصفح يقيد التخزين المطلوب لحفظ تسجيل الدخول. يرجى فتح الموقع خارج التصفح الخاص أو في متصفح Safari العادي والمحاولة مجدداً.';
           }
           if (code === 'auth/network-request-failed') {
             return 'تعذر الاتصال بخدمة تسجيل الدخول. تحقق من اتصالك بالإنترنت.';
           }
-          if (code === 'auth/internal-error' || code === 'auth/invalid-api-key') {
+          if (code === 'auth/internal-error' || code === 'auth/invalid-api-key' || code === 'auth/invalid-credential') {
             return 'حدث تعارض مؤقت في تهيئة تسجيل الدخول. يرجى تحديث الصفحة والمحاولة مجدداً.';
           }
           return 'تعذر إتمام تسجيل الدخول عبر Google. يرجى المحاولة مرة أخرى.';
         }
+
+        var AUTH_UI_HINT_KEY = 'fender_auth_ui_hint_v1';
+        var AUTH_REDIRECT_PENDING_KEY = 'fender_auth_redirect_pending_v1';
+        var cachedAuthUiHint = null;
+
+        function isIosDevice() {
+          try {
+            var ua = String(navigator.userAgent || '');
+            if (/iPad|iPhone|iPod/i.test(ua)) return true;
+            if (navigator.platform === 'MacIntel' && Number(navigator.maxTouchPoints || 0) > 1) {
+              return true;
+            }
+          } catch (e) {}
+          return false;
+        }
+
+        function isInAppBrowser() {
+          try {
+            var ua = String(navigator.userAgent || '');
+            return /Instagram|FBAN|FBAV|FB_IAB|Messenger|TikTok|BytedanceWebview|musical_ly|Snapchat|Line\/|Twitter|LinkedInApp|MicroMessenger|WhatsApp/i.test(ua);
+          } catch (e) {}
+          return false;
+        }
+
+        function isSameOriginAuthDomain() {
+          try {
+            var host = String(window.location.hostname || '').toLowerCase();
+            var cfg = resolveFirebaseAuthDomain(FALLBACK_FIREBASE_CONFIG);
+            return window.location.protocol === 'https:' && String(cfg.authDomain || '').toLowerCase() === host;
+          } catch (e) {}
+          return false;
+        }
+
+        function readAuthUiHint() {
+          try {
+            var raw = window.localStorage.getItem(AUTH_UI_HINT_KEY);
+            if (!raw) return null;
+            var parsed = JSON.parse(raw);
+            if (!parsed || typeof parsed !== 'object' || !parsed.uid) return null;
+            return {
+              uid: String(parsed.uid).slice(0, 128),
+              displayName: String(parsed.displayName || 'حسابي').slice(0, 60),
+              photoUrl: parsed.photoUrl ? String(parsed.photoUrl).slice(0, 500) : '',
+              governorate: parsed.governorate ? String(parsed.governorate).slice(0, 40) : '',
+            };
+          } catch (e) {
+            return null;
+          }
+        }
+
+        function saveAuthUiHint(user, governorate) {
+          if (!user || !user.uid) return;
+          var gov = governorate !== undefined
+            ? String(governorate || '').slice(0, 40)
+            : (state.deliveryProfile && state.deliveryProfile.governorate
+              ? String(state.deliveryProfile.governorate).slice(0, 40)
+              : (cachedAuthUiHint && cachedAuthUiHint.uid === user.uid ? cachedAuthUiHint.governorate : ''));
+          var hint = {
+            uid: String(user.uid).slice(0, 128),
+            displayName: String(user.displayName || 'حسابي').slice(0, 60),
+            photoUrl: user.photoURL ? String(user.photoURL).slice(0, 500) : '',
+            governorate: gov,
+          };
+          cachedAuthUiHint = hint;
+          try {
+            window.localStorage.setItem(AUTH_UI_HINT_KEY, JSON.stringify(hint));
+          } catch (e) {}
+        }
+
+        function clearAuthUiHint() {
+          cachedAuthUiHint = null;
+          try {
+            window.localStorage.removeItem(AUTH_UI_HINT_KEY);
+          } catch (e) {}
+        }
+
+        function setRedirectPendingFlag() {
+          var stamp = String(Date.now());
+          try {
+            window.sessionStorage.setItem(AUTH_REDIRECT_PENDING_KEY, stamp);
+          } catch (e) {}
+          try {
+            window.localStorage.setItem(AUTH_REDIRECT_PENDING_KEY, stamp);
+          } catch (e) {}
+        }
+
+        function hasRedirectPendingFlag() {
+          var raw = '';
+          try {
+            raw = window.sessionStorage.getItem(AUTH_REDIRECT_PENDING_KEY) || '';
+          } catch (e) {}
+          if (!raw) {
+            try {
+              raw = window.localStorage.getItem(AUTH_REDIRECT_PENDING_KEY) || '';
+            } catch (e) {}
+          }
+          if (!raw) return false;
+          var ts = Number(raw) || 0;
+          return ts > 0 && Date.now() - ts < 180000;
+        }
+
+        function clearRedirectPendingFlag() {
+          try {
+            window.sessionStorage.removeItem(AUTH_REDIRECT_PENDING_KEY);
+          } catch (e) {}
+          try {
+            window.localStorage.removeItem(AUTH_REDIRECT_PENDING_KEY);
+          } catch (e) {}
+        }
+
+        cachedAuthUiHint = readAuthUiHint();
 
         function mapFirestoreErrorToArabic(err) {
           var msg = (err && err.message) || '';
@@ -9919,25 +10047,34 @@
               var ordersCountVal = hasOrdersCountField
                 ? Math.max(0, Math.round(Number(existingData.ordersCount) || 0))
                 : 0;
-              var updatePayload = {
-                displayName: safeDisplayName,
-                updatedAt: serverTimestamp(),
-              };
+              var updatePayload = {};
+              var needsUserUpdate = false;
+              if (safeDisplayName && safeDisplayName !== existingData.displayName) {
+                updatePayload.displayName = safeDisplayName;
+                needsUserUpdate = true;
+              }
               if (!existingData.referralCode) {
                 updatePayload.referralCode = resolvedCode;
+                needsUserUpdate = true;
               }
               if (!hasWalletField) {
                 updatePayload.walletBalanceIqd = 0;
                 walletVal = 0;
+                needsUserUpdate = true;
               }
               if (!hasFirstOrderField) {
                 updatePayload.firstOrderUsed = false;
                 firstUsedVal = false;
+                needsUserUpdate = true;
               }
               if (safePhoto && safePhoto !== existingData.photoUrl) {
                 updatePayload.photoUrl = safePhoto;
+                needsUserUpdate = true;
               }
-              await updateDoc(userRef, updatePayload);
+              if (needsUserUpdate) {
+                updatePayload.updatedAt = serverTimestamp();
+                await updateDoc(userRef, updatePayload);
+              }
               state.userAccountDoc = {
                 uid: user.uid,
                 displayName: safeDisplayName,
@@ -9980,25 +10117,33 @@
 
             if (resolvedCode) {
               var refDocRef = doc(fbDb, 'referrals', resolvedCode);
-              var refSnap = await getDoc(refDocRef);
-              if (!refSnap.exists()) {
-                var newRefDoc = {
-                  code: resolvedCode,
-                  ownerId: user.uid,
-                  percent: REFERRAL_PERCENT,
-                  active: true,
-                  createdAt: serverTimestamp(),
-                  updatedAt: serverTimestamp(),
-                };
-                await setDoc(refDocRef, newRefDoc);
-                state.myReferralDoc = newRefDoc;
-              } else {
-                state.myReferralDoc = refSnap.data();
+              var refStatsRef = doc(fbDb, 'users', user.uid, 'private', 'referralStats');
+              var refResults = await Promise.allSettled([
+                getDoc(refDocRef),
+                getDoc(refStatsRef),
+              ]);
+              var refSnapResult = refResults[0];
+              var statsSnapResult = refResults[1];
+              if (refSnapResult.status === 'fulfilled') {
+                var refSnap = refSnapResult.value;
+                if (!refSnap.exists()) {
+                  var newRefDoc = {
+                    code: resolvedCode,
+                    ownerId: user.uid,
+                    percent: REFERRAL_PERCENT,
+                    active: true,
+                    createdAt: serverTimestamp(),
+                    updatedAt: serverTimestamp(),
+                  };
+                  await setDoc(refDocRef, newRefDoc);
+                  state.myReferralDoc = newRefDoc;
+                } else {
+                  state.myReferralDoc = refSnap.data();
+                }
               }
-              try {
-                var statsSnap = await getDoc(doc(fbDb, 'users', user.uid, 'private', 'referralStats'));
-                state.myReferralStatsDoc = statsSnap.exists() ? statsSnap.data() : null;
-              } catch (statsErr) {
+              if (statsSnapResult.status === 'fulfilled' && statsSnapResult.value.exists()) {
+                state.myReferralStatsDoc = statsSnapResult.value.data();
+              } else {
                 state.myReferralStatsDoc = null;
               }
             }
@@ -10663,85 +10808,100 @@
         async function loadUserPrivateAndCart(user) {
           if (!fbDb || !user || !user.uid) return;
           var uid = user.uid;
-
-          // 1. Load Iraqi delivery address profile
           var deliveryPath = 'users/' + uid + '/private/delivery';
-          try {
-            var delSnap = await getDoc(doc(fbDb, 'users', uid, 'private', 'delivery'));
+          var cartPath = 'carts/' + uid;
+          var prevLocalOwner = getSavedCartOwner();
+          var hasGuestPreLoginItems = prevLocalOwner === 'guest' && state.cartItems.length > 0;
+
+          // Fetch delivery profile and cloud cart in parallel to halve login/reload latency
+          var parallelResults = await Promise.allSettled([
+            getDoc(doc(fbDb, 'users', uid, 'private', 'delivery')),
+            getDoc(doc(fbDb, 'carts', uid)),
+          ]);
+          var delResult = parallelResults[0];
+          var cartResult = parallelResults[1];
+
+          // 1. Apply Iraqi delivery address profile
+          if (delResult.status === 'fulfilled') {
+            var delSnap = delResult.value;
             if (delSnap.exists()) {
               state.deliveryProfile = delSnap.data();
               state.deliveryDocExists = true;
+              saveAuthUiHint(user, state.deliveryProfile.governorate || '');
             } else {
               state.deliveryProfile = null;
               state.deliveryDocExists = false;
+              saveAuthUiHint(user, '');
             }
-          } catch (error) {
+          } else {
             try {
-              handleFirestoreError(error, OperationType.GET, deliveryPath);
+              handleFirestoreError(delResult.reason, OperationType.GET, deliveryPath);
             } catch (e) {}
           }
 
           // 2. Unify cloud cart cleanly: Firestore is authoritative for signed-in accounts.
-          // Only merge pre-login guest items if the local cart explicitly belonged to a guest.
-          var cartPath = 'carts/' + uid;
-          var prevLocalOwner = getSavedCartOwner();
-          var hasGuestPreLoginItems = prevLocalOwner === 'guest' && state.cartItems.length > 0;
-          try {
-            var cartSnap = await getDoc(doc(fbDb, 'carts', uid));
-            if (cartSnap.exists()) {
-              var data = cartSnap.data() || {};
-              var cloudItems = Array.isArray(data.items)
-                ? data.items.slice(0, 40).map(reanchorCartItem)
-                : [];
-              if (hasGuestPreLoginItems) {
-                var merged = cloudItems.slice();
-                var existingKeys = {};
-                merged.forEach(function (it) {
-                  existingKeys[it.key] = true;
-                });
-                state.cartItems.forEach(function (guestItem) {
-                  if (merged.length < 40 && !existingKeys[guestItem.key]) {
-                    merged.push(reanchorCartItem(guestItem));
-                    existingKeys[guestItem.key] = true;
+          if (cartResult.status === 'fulfilled') {
+            try {
+              var cartSnap = cartResult.value;
+              if (cartSnap.exists()) {
+                var data = cartSnap.data() || {};
+                var cloudItems = Array.isArray(data.items)
+                  ? data.items.slice(0, 40).map(reanchorCartItem)
+                  : [];
+                if (hasGuestPreLoginItems) {
+                  var merged = cloudItems.slice();
+                  var existingKeys = {};
+                  merged.forEach(function (it) {
+                    existingKeys[it.key] = true;
+                  });
+                  state.cartItems.forEach(function (guestItem) {
+                    if (merged.length < 40 && !existingKeys[guestItem.key]) {
+                      merged.push(reanchorCartItem(guestItem));
+                      existingKeys[guestItem.key] = true;
+                    }
+                  });
+                  state.cartItems = merged;
+                  saveCartLocal(state.cartItems, uid);
+                  void syncCartToFirestore(true);
+                } else {
+                  state.cartItems = cloudItems;
+                  saveCartLocal(state.cartItems, uid);
+                }
+
+                var cloudPromoCode =
+                  typeof data.promoCode === 'string' ? String(data.promoCode).trim().toUpperCase() : '';
+                if (cloudPromoCode) {
+                  try {
+                    state.appliedPromo = await validatePromoCodeInFirestore(cloudPromoCode);
+                  } catch (e) {
+                    state.appliedPromo = null;
                   }
-                });
-                state.cartItems = merged;
+                } else {
+                  state.appliedPromo = null;
+                }
+                lastSyncedCartSignature = buildCartSyncSignature(
+                  state.cartItems,
+                  state.appliedPromo ? state.appliedPromo.code : ''
+                );
+                updateHeaderCartBadge();
+              } else if (hasGuestPreLoginItems) {
                 saveCartLocal(state.cartItems, uid);
                 void syncCartToFirestore(true);
               } else {
-                state.cartItems = cloudItems;
-                saveCartLocal(state.cartItems, uid);
-              }
-
-              var cloudPromoCode =
-                typeof data.promoCode === 'string' ? String(data.promoCode).trim().toUpperCase() : '';
-              if (cloudPromoCode) {
-                try {
-                  state.appliedPromo = await validatePromoCodeInFirestore(cloudPromoCode);
-                } catch (e) {
-                  state.appliedPromo = null;
-                }
-              } else {
+                state.cartItems = [];
                 state.appliedPromo = null;
+                saveCartLocal([], uid);
+                lastSyncedCartSignature = buildCartSyncSignature([], '');
+                updateHeaderCartBadge();
               }
-              lastSyncedCartSignature = buildCartSyncSignature(
-                state.cartItems,
-                state.appliedPromo ? state.appliedPromo.code : ''
-              );
-              updateHeaderCartBadge();
-            } else if (hasGuestPreLoginItems) {
-              saveCartLocal(state.cartItems, uid);
-              void syncCartToFirestore(true);
-            } else {
-              state.cartItems = [];
-              state.appliedPromo = null;
-              saveCartLocal([], uid);
-              lastSyncedCartSignature = buildCartSyncSignature([], '');
-              updateHeaderCartBadge();
+            } catch (error) {
+              try {
+                handleFirestoreError(error, OperationType.GET, cartPath);
+              } catch (e) {}
             }
-          } catch (error) {
+          } else {
             try {
-              handleFirestoreError(error, OperationType.GET, cartPath);
+              handleFirestoreError(cartResult.reason, OperationType.GET, cartPath);
             } catch (e) {}
           }
 
@@ -11765,10 +11925,12 @@
             }
             if (!fbAuth) {
               try {
+                // Prioritize browserLocalPersistence first so iPhone/iOS Safari restores login
+                // instantaneously across reloads without stalling on WebKit IndexedDB opens.
                 fbAuth = initializeAuth(firebaseApp, {
                   persistence: [
-                    indexedDBLocalPersistence,
                     browserLocalPersistence,
+                    indexedDBLocalPersistence,
                     browserSessionPersistence,
                     inMemoryPersistence,
                   ],
@@ -11777,6 +11939,9 @@
               } catch (authInitErr) {
                 fbAuth = getAuth(firebaseApp);
               }
+              try {
+                fbAuth.languageCode = 'ar';
+              } catch (langErr) {}
             }
             lastFirebaseInitError = null;
           } catch (e) {
@@ -11800,6 +11965,31 @@
           return state.firebaseReady;
         }
 
+        function handlePendingAuthRedirect() {
+          if (!fbAuth || !hasRedirectPendingFlag()) return;
+          state.authBusy = true;
+          if (state.authModalOpen) renderAuthModal();
+          getRedirectResult(fbAuth)
+            .then(function (result) {
+              clearRedirectPendingFlag();
+              if (result && result.user) {
+                state.authError = null;
+                state.authTab = 'address';
+                state.deliverySaveSuccess = null;
+                showToast('أهلاً بك! تم تسجيل الدخول بنجاح');
+              }
+            })
+            .catch(function (err) {
+              clearRedirectPendingFlag();
+              state.authError = mapAuthErrorToArabic(err);
+              if (state.authModalOpen) renderAuthModal();
+            })
+            .finally(function () {
+              state.authBusy = false;
+              if (state.authModalOpen) renderAuthModal();
+            });
+        }
+
         function attachAuthStateListener() {
           if (!fbAuth || authListenerAttached) return;
           authListenerAttached = true;
@@ -11812,14 +12002,19 @@
             }
             state.authUser = user || null;
             if (user) {
+              clearRedirectPendingFlag();
+              saveAuthUiHint(user);
               state.authError = null;
-              void syncUserAccountDoc(user)
-                .then(function () {
-                  return loadUserPrivateAndCart(user);
-                })
-                .finally(function () {
-                  scheduleWelcomePopupCheck();
-                });
+              // Load account doc and private/cart data in parallel for instant login/reload
+              void Promise.allSettled([
+                syncUserAccountDoc(user),
+                loadUserPrivateAndCart(user),
+              ]).finally(function () {
+                updateAccountTriggersUI();
+                if (state.authModalOpen) renderAuthModal();
+                if (state.cartOpen) renderCartDrawer();
+                scheduleWelcomePopupCheck();
+              });
               if (isAdminUser()) {
                 user.getIdToken()
                   .then(function (tok) {
@@ -11836,6 +12031,7 @@
                   .catch(function () {});
               }
             } else {
+              clearAuthUiHint();
               stopAccountRealtimeSync();
               state.userAccountDoc = null;
               state.myReferralDoc = null;
@@ -11864,10 +12060,16 @@
         }
 
         async function initFirebase() {
+          // Immediately paint cached display hint (zero auth bypass — strictly header name/avatar while Firebase verifies)
+          if (cachedAuthUiHint) {
+            updateAccountTriggersUI();
+          }
+
           // Initialize synchronously from embedded config first so sign-in is ready at frame 0 (never blocked by network fetch on Render)
           var ready = ensureFirebaseAuthSync(FALLBACK_FIREBASE_CONFIG);
           if (ready) {
             attachAuthStateListener();
+            handlePendingAuthRedirect();
           }
 
           if (fbDb) {
@@ -11882,6 +12084,7 @@
               var remoteCfg = await loadFirebaseConfig();
               if (ensureFirebaseAuthSync(remoteCfg)) {
                 attachAuthStateListener();
+                handlePendingAuthRedirect();
                 if (fbDb) {
                   void testFirestoreConnection();
                   void loadStoreSettings();
@@ -11890,11 +12093,15 @@
                 if (state.authModalOpen) renderAuthModal();
               } else {
                 state.authLoading = false;
+                clearAuthUiHint();
+                updateAccountTriggersUI();
                 scheduleWelcomePopupCheck();
               }
             } catch (e) {
               state.authLoading = false;
               state.firebaseReady = false;
+              clearAuthUiHint();
+              updateAccountTriggersUI();
               lastFirebaseInitError = e;
               console.error('Firebase init failed:', e);
               scheduleWelcomePopupCheck();
@@ -11903,6 +12110,12 @@
         }
 
         function startGoogleSignIn() {
+          if (isInAppBrowser()) {
+            state.authError =
+              'متصفح التطبيقات (مثل إنستغرام أو تيك توك أو واتساب) يمنع تسجيل الدخول عبر Google. اضغط على زر «نسخ رابط المتجر» أدناه وافتحه مباشرة في Safari أو Chrome لإتمام الدخول بسرعة.';
+            renderAuthModal();
+            return;
+          }
           if (!fbAuth || !googleProvider) {
             ensureFirebaseAuthSync(FALLBACK_FIREBASE_CONFIG);
             if (fbAuth && !authListenerAttached) {
@@ -11920,22 +12133,46 @@
           state.authError = null;
           renderAuthModal();
 
+          // Always trigger popup synchronously inside the user tap gesture (required by iOS Safari).
           signInWithPopup(fbAuth, googleProvider)
             .then(function () {
+              clearRedirectPendingFlag();
               state.authTab = 'address';
               state.deliverySaveSuccess = null;
             })
             .catch(function (err) {
+              var code = (err && err.code) || '';
+              var canFallbackRedirect =
+                isSameOriginAuthDomain() &&
+                (code === 'auth/popup-blocked' ||
+                  code === 'auth/operation-not-supported-in-this-environment' ||
+                  (isIosDevice() && code === 'auth/internal-error'));
+              if (canFallbackRedirect) {
+                setRedirectPendingFlag();
+                signInWithRedirect(fbAuth, googleProvider).catch(function (redirErr) {
+                  clearRedirectPendingFlag();
+                  state.authError = mapAuthErrorToArabic(redirErr);
+                  state.authBusy = false;
+                  renderAuthModal();
+                });
+                return;
+              }
               state.authError = mapAuthErrorToArabic(err);
-            })
-            .finally(function () {
               state.authBusy = false;
               renderAuthModal();
+            })
+            .finally(function () {
+              if (!hasRedirectPendingFlag()) {
+                state.authBusy = false;
+                renderAuthModal();
+              }
             });
         }
 
         function handleSignOut() {
           if (!fbAuth) return;
+          clearAuthUiHint();
+          clearRedirectPendingFlag();
           stopAccountRealtimeSync();
           signOut(fbAuth).then(function () {
             state.userAccountDoc = null;
@@ -11975,7 +12212,7 @@
             var gov =
               state.deliveryProfile && state.deliveryProfile.governorate
                 ? state.deliveryProfile.governorate
-                : '';
+                : (cachedAuthUiHint && cachedAuthUiHint.uid === user.uid ? cachedAuthUiHint.governorate : '');
             var photo = safeImgUrl(user.photoURL);
             els.headerAccountAvatarWrap.innerHTML = photo
               ? '<img class="account-avatar" src="' +
@@ -11995,6 +12232,31 @@
               ? 'حسابي (' + gov + ')'
               : 'إكمال عنوان التوصيل';
             els.footerAccountBtn.textContent = 'حسابي وعنواني (' + firstName + ')';
+          } else if (state.authLoading && cachedAuthUiHint) {
+            var hintFirst = String(cachedAuthUiHint.displayName || 'حسابي')
+              .trim()
+              .split(/\s+/)[0]
+              .slice(0, 16);
+            var hintGov = cachedAuthUiHint.governorate || '';
+            var hintPhoto = safeImgUrl(cachedAuthUiHint.photoUrl);
+            els.headerAccountAvatarWrap.innerHTML = hintPhoto
+              ? '<img class="account-avatar" src="' +
+                escapeHtml(hintPhoto) +
+                '" alt="" referrerpolicy="no-referrer" />'
+              : icon('user', 15);
+            els.headerAccountLabel.innerHTML =
+              '<span>' +
+              escapeHtml(hintFirst) +
+              '</span>' +
+              (hintGov
+                ? ' <span class="account-gov-tag">· ' +
+                  escapeHtml(hintGov) +
+                  '</span>'
+                : '');
+            els.hubAccountLabel.textContent = hintGov
+              ? 'حسابي (' + hintGov + ')'
+              : 'حسابي وعنواني';
+            els.footerAccountBtn.textContent = 'حسابي وعنواني (' + hintFirst + ')';
           } else {
             els.headerAccountAvatarWrap.innerHTML = icon('user', 15);
             els.headerAccountLabel.textContent = 'تسجيل الدخول';
@@ -12755,6 +13017,13 @@
               icon('shield', 16) +
               '</span><span>بياناتك الخاصة محمية ولا يطلع عليها أي طرف آخر</span></div>' +
               '</div>' +
+              (isInAppBrowser()
+                ? '<div style="background:#fef9c3;border:1px solid #facc15;border-radius:12px;padding:12px 14px;font-size:12.5px;line-height:1.65;color:#18181b;display:flex;flex-direction:column;gap:8px;">' +
+                  '<div style="font-weight:700;">ملاحظة لمستخدمي التطبيقات على الآيفون والأندرويد:</div>' +
+                  '<div>لتسجيل الدخول بسرعة عبر Google دون حظر، افتح المتجر في متصفح <strong>Safari</strong> أو <strong>Chrome</strong>.</div>' +
+                  '<button type="button" id="copy-store-url-btn" style="align-self:flex-start;height:36px;padding:0 14px;border-radius:9px;border:1px solid #0d0d0d;background:#0d0d0d;color:#facc15;font-size:12px;font-weight:700;cursor:pointer;">نسخ رابط المتجر</button>' +
+                  '</div>'
+                : '') +
               (state.authError
                 ? '<div role="alert" class="alert-error">' +
                   escapeHtml(state.authError) +
@@ -19392,13 +19661,7 @@
                   { merge: true }
                 );
 
-                if (refSnap.exists()) {
-                  batch.update(doc(fbDb, 'referrals', ordData.referralCode), {
-                    totalUses: nextUses,
-                    totalEarnedIqd: nextEarned,
-                    updatedAt: serverTimestamp(),
-                  });
-                }
+                // Keep cumulative referral usage and earnings strictly in private/referralStats (owner + admin only)
               }
               if (shouldWriteMetaCode) {
                 batch.set(doc(fbDb, 'adminOrderMeta', orderId), {
@@ -22225,6 +22488,13 @@
           }
           if (target.closest('#google-signin-btn')) {
             startGoogleSignIn();
+            return;
+          }
+          if (target.closest('#copy-store-url-btn')) {
+            var storeUrlToCopy = window.location.href.split('#')[0];
+            void copyTextToClipboard(storeUrlToCopy).then(function () {
+              showToast('تم نسخ رابط المتجر — افتحه في Safari أو Chrome');
+            });
             return;
           }
           if (target.closest('#signout-btn')) {

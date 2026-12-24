@@ -110,6 +110,15 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    function isValidReviewImagesList(images) {
+      return images is list
+        && images.size() <= 4
+        && (images.size() < 1 || isValidReviewImageUrl(images[0]))
+        && (images.size() < 2 || isValidReviewImageUrl(images[1]))
+        && (images.size() < 3 || isValidReviewImageUrl(images[2]))
+        && (images.size() < 4 || isValidReviewImageUrl(images[3]));
+    }
+
     function isValidProductReview(data, reviewId) {
       return data.keys().hasAll([
           'reviewId', 'orderId', 'goodsId', 'productName', 'ownerId',
@@ -126,8 +135,7 @@ service cloud.firestore {
         && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == request.auth.uid
         && data.reviewerName is string && data.reviewerName.size() >= 1 && data.reviewerName.size() <= 60
         && data.rating is int && data.rating >= 1 && data.rating <= 5
-        && data.images is list && data.images.size() <= 4
-        && (data.images.size() == 0 || isValidReviewImageUrl(data.images[0]))
+        && isValidReviewImagesList(data.images)
         && data.verifiedPurchase == true
         && data.approved == true
         && data.createdAt is timestamp;
@@ -267,15 +275,20 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidCartItem(item) {
+      return item is map
+        && item.keys().hasAll(['key', 'name', 'priceUsd', 'quantity'])
+        && item.name is string && item.name.size() >= 1 && item.name.size() <= 220
+        && item.priceUsd is number && item.priceUsd >= 0 && item.priceUsd <= 50000
+        && item.quantity is number && item.quantity >= 1 && item.quantity <= 99;
+    }
+
     function isValidCartItemList(items) {
       return items is list
         && items.size() <= 40
         && (items.size() == 0 || (
-          items[0] is map
-          && items[0].keys().hasAll(['key', 'name', 'priceUsd', 'quantity'])
-          && items[0].name is string && items[0].name.size() >= 1 && items[0].name.size() <= 220
-          && items[0].priceUsd is number && items[0].priceUsd >= 0 && items[0].priceUsd <= 50000
-          && items[0].quantity is number && items[0].quantity >= 1 && items[0].quantity <= 99
+          isValidCartItem(items[0])
+          && isValidCartItem(items[items.size() - 1])
         ));
     }
 
@@ -448,6 +461,7 @@ service cloud.firestore {
 
     function isValidUserOrderBatchUpdate(userId) {
       return isOwner(userId)
+        && isUserNotRestricted(userId)
         && ('referralCode' in existing())
         && ('walletBalanceIqd' in existing())
         && ('firstOrderUsed' in existing())
@@ -476,7 +490,10 @@ service cloud.firestore {
             ? incoming().ordersCount == 1
             : incoming().ordersCount == (existing().ordersCount + 1)
         )
+        && !exists(/databases/$(database)/documents/orders/$(incoming().lastWalletOrderId))
         && existsAfter(/databases/$(database)/documents/orders/$(incoming().lastWalletOrderId))
+        && getAfter(/databases/$(database)/documents/orders/$(incoming().lastWalletOrderId)).data.ownerId == userId
+        && getAfter(/databases/$(database)/documents/orders/$(incoming().lastWalletOrderId)).data.walletUsedIqd == incoming().lastWalletOrderDeductedIqd
         && (
           (!('lastFirstOrderId' in existing()) && !('lastFirstOrderId' in incoming()))
           || (('lastFirstOrderId' in existing()) && ('lastFirstOrderId' in incoming()) && incoming().lastFirstOrderId == existing().lastFirstOrderId)
@@ -503,6 +520,52 @@ service cloud.firestore {
             && ('usedReferralCode' in incoming()) && isValidReferralCodeStr(incoming().usedReferralCode)
             && ('lastReferralOrderId' in incoming()) && incoming().lastReferralOrderId == incoming().lastWalletOrderId
             && existsAfter(/databases/$(database)/documents/orders/$(incoming().lastReferralOrderId))
+          )
+        );
+    }
+
+    function isValidOrderCreateIntegrity(data) {
+      return isValidIraqiPhone(data.phone)
+        && data.customerName.size() >= 2
+        && isValidIraqiGovernorate(data.governorate)
+        && data.district.size() >= 2
+        && data.fullAddress.size() >= 5
+        && data.subtotalOriginalIqd >= 250
+        && ('walletUsedIqd' in data)
+        && data.walletUsedIqd is int
+        && data.walletUsedIqd >= 0
+        && data.totalAfterDiscountIqd <= (data.subtotalOriginalIqd + data.shippingFeeIqd)
+        && (data.totalAfterDiscountIqd + data.walletUsedIqd) <= (data.subtotalOriginalIqd + data.shippingFeeIqd)
+        && (
+          data.paymentMethod == 'wallet'
+            ? (
+              data.depositPercent == 0
+              && data.depositAmountIqd == 0
+              && data.totalAfterDiscountIqd == 0
+              && data.walletUsedIqd >= 1
+            )
+            : (
+              data.depositPercent == 10
+              && data.totalAfterDiscountIqd >= 1
+              && (
+                (data.totalAfterDiscountIqd < 1000 && data.depositAmountIqd == data.totalAfterDiscountIqd)
+                || (
+                  data.depositAmountIqd >= 1000
+                  && data.depositAmountIqd <= data.totalAfterDiscountIqd
+                  && data.depositAmountIqd >= (data.totalAfterDiscountIqd * 0.10 - 1000)
+                  && data.depositAmountIqd <= (data.totalAfterDiscountIqd * 0.10 + 1000)
+                )
+              )
+            )
+        )
+        && (
+          (data.paymentMethod != 'zain_cash' && data.paymentMethod != 'super_qi')
+          || data.receiptImageUrl.matches('^https://.+$')
+          || (
+            ('receiptImageKey' in data)
+            && isValidReceiptDocId(data.receiptImageKey)
+            && exists(/databases/$(database)/documents/depositReceipts/$(data.receiptImageKey))
+            && get(/databases/$(database)/documents/depositReceipts/$(data.receiptImageKey)).data.ownerId == request.auth.uid
           )
         );
     }
@@ -537,6 +600,7 @@ service cloud.firestore {
           )
         )
         && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.lastWalletOrderId == orderId
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.lastWalletOrderDeductedIqd == data.walletUsedIqd
         && (
           !('ordersCount' in get(/databases/$(database)/documents/users/$(request.auth.uid)).data)
             ? getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.ordersCount == 1
@@ -753,6 +817,7 @@ service cloud.firestore {
           && isUserNotRestricted(request.auth.uid)
           && incoming().ownerId == request.auth.uid
           && isValidOrder(incoming(), orderId)
+          && isValidOrderCreateIntegrity(incoming())
           && isValidOrderDeliveryAndDiscountCreate(incoming(), orderId)
           && isValidOrderReferralCreate(incoming(), orderId)
           && isValidOrderCouponCreate(incoming())
@@ -834,6 +899,7 @@ service cloud.firestore {
         || (
           isValidId(reviewId)
           && isVerifiedUser()
+          && isUserNotRestricted(request.auth.uid)
           && isValidProductReview(incoming(), reviewId)
           && incoming().createdAt == request.time
           && exists(/databases/$(database)/documents/orders/$(incoming().orderId))
