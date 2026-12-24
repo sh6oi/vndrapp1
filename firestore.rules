@@ -54,6 +54,10 @@ service cloud.firestore {
       return phone is string && phone.size() == 11 && phone.matches('^07[0-9]{9}$');
     }
 
+    function isValidInstagramAccount(val) {
+      return val is string && val.size() >= 2 && val.size() <= 180;
+    }
+
     function isValidReceiptDocId(id) {
       return id is string
         && id.size() >= 8
@@ -227,17 +231,18 @@ service cloud.firestore {
 
     function isValidDeliveryProfile(data, userId) {
       return data.keys().hasAll([
-          'ownerId', 'fullName', 'email', 'phone', 'governorate',
+          'ownerId', 'fullName', 'email', 'phone', 'instagramAccount', 'governorate',
           'district', 'fullAddress', 'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'ownerId', 'fullName', 'email', 'phone', 'governorate',
+          'ownerId', 'fullName', 'email', 'phone', 'instagramAccount', 'governorate',
           'district', 'fullAddress', 'notes', 'createdAt', 'updatedAt'
         ])
         && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid
         && data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120
         && data.email is string && data.email.size() >= 3 && data.email.size() <= 150
         && isValidIraqiPhone(data.phone)
+        && isValidInstagramAccount(data.instagramAccount)
         && isValidIraqiGovernorate(data.governorate)
         && data.district is string && data.district.size() >= 2 && data.district.size() <= 120
         && data.fullAddress is string && data.fullAddress.size() >= 5 && data.fullAddress.size() <= 300
@@ -314,7 +319,7 @@ service cloud.firestore {
           'status', 'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'orderId', 'ownerId', 'customerName', 'phone', 'governorate',
+          'orderId', 'ownerId', 'customerName', 'phone', 'instagramAccount', 'governorate',
           'district', 'fullAddress', 'notes', 'items', 'totalCount',
           'subtotalOriginalIqd', 'totalAfterDiscountIqd', 'totalAfterDiscountUsd',
           'shippingFeeIqd', 'firstOrderDiscountPercent', 'firstOrderDiscountIqd',
@@ -328,6 +333,7 @@ service cloud.firestore {
         && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
         && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120
         && data.phone is string && data.phone.size() >= 8 && data.phone.size() <= 20
+        && (!('instagramAccount' in data) || isValidInstagramAccount(data.instagramAccount))
         && data.governorate is string && data.governorate.size() >= 2 && data.governorate.size() <= 60
         && data.district is string && data.district.size() >= 1 && data.district.size() <= 120
         && data.fullAddress is string && data.fullAddress.size() >= 2 && data.fullAddress.size() <= 300
@@ -665,7 +671,7 @@ service cloud.firestore {
             && incoming().ownerId == existing().ownerId
             && incoming().createdAt == existing().createdAt
             && incoming().diff(existing()).affectedKeys().hasOnly([
-              'fullName', 'email', 'phone', 'governorate', 'district', 'fullAddress', 'notes', 'updatedAt'
+              'fullName', 'email', 'phone', 'instagramAccount', 'governorate', 'district', 'fullAddress', 'notes', 'updatedAt'
             ])
           );
         allow delete: if isAdmin();
@@ -749,7 +755,7 @@ service cloud.firestore {
           && existing().status == 'pending'
           && incoming().status == 'pending'
           && incoming().diff(existing()).affectedKeys().hasOnly([
-            'customerName', 'phone', 'governorate', 'district', 'fullAddress', 'notes', 'updatedAt'
+            'customerName', 'phone', 'instagramAccount', 'governorate', 'district', 'fullAddress', 'notes', 'updatedAt'
           ])
         );
       allow delete: if isAdmin();

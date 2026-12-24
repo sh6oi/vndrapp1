@@ -66,6 +66,38 @@ function isGeminiQuotaExhaustedError(err: unknown): boolean {
   return /429|RESOURCE_EXHAUSTED/i.test(msg);
 }
 
+const VISUAL_SEARCH_CACHE_TTL_MS = 15 * 60 * 1000;
+const MAX_VISUAL_SEARCH_CACHE = 80;
+const visualSearchResultCache = new Map<string, { expiresAt: number; payload: Record<string, unknown> }>();
+
+function getVisualSearchCache(hash: string): Record<string, unknown> | null {
+  const hit = visualSearchResultCache.get(hash);
+  if (!hit) return null;
+  if (Date.now() > hit.expiresAt) {
+    visualSearchResultCache.delete(hash);
+    return null;
+  }
+  return hit.payload;
+}
+
+function setVisualSearchCache(hash: string, payload: Record<string, unknown>) {
+  if (visualSearchResultCache.size >= MAX_VISUAL_SEARCH_CACHE) {
+    const now = Date.now();
+    for (const [k, v] of visualSearchResultCache.entries()) {
+      if (v.expiresAt <= now) visualSearchResultCache.delete(k);
+    }
+    while (visualSearchResultCache.size >= MAX_VISUAL_SEARCH_CACHE) {
+      const oldest = visualSearchResultCache.keys().next().value;
+      if (!oldest) break;
+      visualSearchResultCache.delete(oldest);
+    }
+  }
+  visualSearchResultCache.set(hash, {
+    expiresAt: Date.now() + VISUAL_SEARCH_CACHE_TTL_MS,
+    payload,
+  });
+}
+
 const r2UploadMiddleware = multer({
   storage: multer.memoryStorage(),
   limits: {
@@ -958,6 +990,132 @@ async function startServer() {
     next();
   });
 
+  // Reverse-proxy Firebase Auth helper paths so custom domains (e.g. vndriq.store) can act as authDomain
+  const FIREBASE_AUTH_UPSTREAM_ORIGIN = `https://${FIREBASE_PROJECT_ID}.firebaseapp.com`;
+  const FIREBASE_PROXY_ALLOWED_METHODS = new Set(['GET', 'HEAD', 'POST', 'OPTIONS']);
+  const FIREBASE_PROXY_HOP_BY_HOP = new Set([
+    'connection',
+    'keep-alive',
+    'proxy-authenticate',
+    'proxy-authorization',
+    'te',
+    'trailer',
+    'transfer-encoding',
+    'upgrade',
+    'content-encoding',
+    'content-length',
+    'strict-transport-security',
+    'alt-svc',
+  ]);
+
+  const proxyFirebaseAuthHelper = async (req: Request, res: Response) => {
+    const method = (req.method || 'GET').toUpperCase();
+    if (!FIREBASE_PROXY_ALLOWED_METHODS.has(method)) {
+      res.status(405).send('Method Not Allowed');
+      return;
+    }
+
+    const originalUrl = req.originalUrl || '';
+    if (
+      (!originalUrl.startsWith('/__/auth') && !originalUrl.startsWith('/__/firebase')) ||
+      originalUrl.includes('..') ||
+      originalUrl.includes('\\')
+    ) {
+      res.status(400).send('Bad Request');
+      return;
+    }
+
+    const upstreamUrl = `${FIREBASE_AUTH_UPSTREAM_ORIGIN}${originalUrl}`;
+    const forwardHeaders: Record<string, string> = {};
+    const passThroughRequestHeaders = [
+      'accept',
+      'accept-language',
+      'content-type',
+      'cookie',
+      'user-agent',
+      'referer',
+      'origin',
+    ];
+    for (const h of passThroughRequestHeaders) {
+      const val = req.headers[h];
+      if (typeof val === 'string' && val.length > 0) {
+        forwardHeaders[h] = val;
+      }
+    }
+
+    let rawBody: Buffer | undefined;
+    if (method === 'POST') {
+      try {
+        rawBody = await new Promise<Buffer>((resolve, reject) => {
+          const chunks: Buffer[] = [];
+          let total = 0;
+          const MAX_AUTH_POST_BYTES = 64 * 1024;
+          req.on('data', (chunk: Buffer | string) => {
+            const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+            total += buf.byteLength;
+            if (total > MAX_AUTH_POST_BYTES) {
+              reject(new Error('BODY_TOO_LARGE'));
+              req.destroy();
+              return;
+            }
+            chunks.push(buf);
+          });
+          req.on('end', () => resolve(Buffer.concat(chunks)));
+          req.on('error', reject);
+        });
+      } catch {
+        res.status(413).send('Payload Too Large');
+        return;
+      }
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15_000);
+    try {
+      const upstreamRes = await fetch(upstreamUrl, {
+        method,
+        headers: forwardHeaders,
+        body: rawBody ? new Uint8Array(rawBody) : undefined,
+        redirect: 'manual',
+        signal: controller.signal,
+      });
+
+      res.status(upstreamRes.status);
+
+      upstreamRes.headers.forEach((value, key) => {
+        const lowerKey = key.toLowerCase();
+        if (lowerKey === 'set-cookie' || FIREBASE_PROXY_HOP_BY_HOP.has(lowerKey)) return;
+        res.setHeader(key, value);
+      });
+
+      const setCookies =
+        typeof upstreamRes.headers.getSetCookie === 'function'
+          ? upstreamRes.headers.getSetCookie()
+          : [];
+      if (setCookies.length > 0) {
+        const rewrittenCookies = setCookies.map((c) =>
+          c.replace(/;\s*domain=[^;]+/gi, '')
+        );
+        res.setHeader('Set-Cookie', rewrittenCookies);
+      }
+
+      if (method === 'HEAD') {
+        res.end();
+        return;
+      }
+
+      const buf = Buffer.from(await upstreamRes.arrayBuffer());
+      res.send(buf);
+    } catch {
+      res.status(502).send('Bad Gateway');
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
+  app.use('/__/auth', proxyFirebaseAuthHelper);
+  app.use('/__/firebase', proxyFirebaseAuthHelper);
+
   app.use(express.json({ limit: '64kb' }));
 
   const generalApiLimiter = createRateLimiter('api', 120, 60_000);
@@ -1393,6 +1551,17 @@ async function startServer() {
       return;
     }
 
+    // Fast repeat-image cache (returns instantly without another Gemini or catalog call)
+    const imageHash = crypto.createHash('sha256').update(file.buffer).digest('hex');
+    const cachedVisual = getVisualSearchCache(imageHash);
+    if (cachedVisual) {
+      const cachedItems = Array.isArray(cachedVisual.items)
+        ? applySyncedStockToItems(cachedVisual.items as any[])
+        : [];
+      res.json({ ...cachedVisual, items: cachedItems });
+      return;
+    }
+
     // Always query by relevance ('default') first so the closest visually similar products appear at the top.
     const visualSearchSort = 'default';
 
@@ -1408,10 +1577,9 @@ async function startServer() {
         model,
         store: false,
         system_instruction:
-          'You are an expert e-commerce visual product matcher for an Arabic online store in Iraq. ' +
-          'Analyze the main commercial product shown in the user photo (clothing, shoes, bags, electronics, accessories, beauty, home decor, toys, watches, appliances, etc.). ' +
-          'Return concise, high-recall shopping search keywords that accurately match the exact item style, type, color, and target gender/category. ' +
-          'Never mention external marketplace brand names like SHEIN or Amazon.',
+          'You are a fast e-commerce visual product matcher for an Arabic store in Iraq. ' +
+          'Identify the main product in the photo and return concise, high-recall shopping search keywords (item type, style, color, gender). ' +
+          'Never mention external marketplace names like SHEIN or Amazon.',
         input: [
           {
             type: 'image',
@@ -1420,13 +1588,14 @@ async function startServer() {
           },
           {
             type: 'text',
-            text:
-              `Identify the main product in this photo and generate the best search terms to find visually similar items in our catalog. ` +
-              `Choose the closest categoryId from: ${allowedChannels.join(', ')}.`,
+            text: `Identify this product and output search keywords + closest categoryId from: ${allowedChannels.join(', ')}.`,
           },
         ],
         generation_config: {
-          thinking_level: 'low',
+          thinking_level:
+            model === 'gemini-3.5-flash-lite' || model === 'gemini-helium'
+              ? 'minimal'
+              : 'low',
         },
         response_format: {
           type: 'text',
@@ -1543,7 +1712,12 @@ async function startServer() {
       }
 
       const primaryRuns = await Promise.allSettled(
-        activeQueries.map((q) => searchSheinLive(q, visualSearchSort, 1))
+        activeQueries.map((q, idx) =>
+          searchSheinLive(q, visualSearchSort, 1, {
+            limit: 44,
+            skipSuggestions: idx > 0,
+          })
+        )
       );
 
       const scoreMap = new Map<string, { item: any; score: number }>();
@@ -1570,9 +1744,12 @@ async function startServer() {
         });
       });
 
-      if (scoreMap.size < 48 && broadQueryAr && !activeQueries.includes(broadQueryAr)) {
+      if (scoreMap.size < 24 && broadQueryAr && !activeQueries.includes(broadQueryAr)) {
         try {
-          const broadRes = await searchSheinLive(broadQueryAr, visualSearchSort, 1);
+          const broadRes = await searchSheinLive(broadQueryAr, visualSearchSort, 1, {
+            limit: 44,
+            skipSuggestions: true,
+          });
           if (broadRes.hasMore) anyHasMore = true;
           (broadRes.suggestions || []).forEach((s) => {
             const cleanS = cleanStr(s, 48);
@@ -1602,7 +1779,7 @@ async function startServer() {
         new Set([primaryQueryAr, secondaryQueryEn, broadQueryAr].filter(Boolean))
       ).slice(0, 3);
 
-      res.json({
+      const responsePayload = {
         summary: arabicSummary,
         primaryQuery: primaryQueryAr || broadQueryAr || secondaryQueryEn,
         searchQueries,
@@ -1613,7 +1790,9 @@ async function startServer() {
         totalFound: syncedItems.length,
         hasMore: anyHasMore && searchQueries.length > 0,
         suggestions: alternativeQueries,
-      });
+      };
+      setVisualSearchCache(imageHash, responsePayload);
+      res.json(responsePayload);
     } catch (err) {
       const errMsg = err instanceof Error ? err.message : '';
       if (isGeminiQuotaExhaustedError(err)) {

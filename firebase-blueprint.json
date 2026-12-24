@@ -175,6 +175,12 @@
           "maxLength": 20,
           "pattern": "^07[0-9]{9}$"
         },
+        "instagramAccount": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 180,
+          "description": "Required customer Instagram profile URL or username"
+        },
         "governorate": {
           "type": "string",
           "minLength": 2,
@@ -208,6 +214,7 @@
         "fullName",
         "email",
         "phone",
+        "instagramAccount",
         "governorate",
         "district",
         "fullAddress",
@@ -268,6 +275,12 @@
           "minLength": 10,
           "maxLength": 20,
           "pattern": "^07[0-9]{9}$"
+        },
+        "instagramAccount": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 180,
+          "description": "Customer Instagram profile URL or username"
         },
         "governorate": {
           "type": "string",
