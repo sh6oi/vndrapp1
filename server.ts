@@ -2007,7 +2007,7 @@ async function startServer() {
     }
 
     const rawItems = Array.isArray(req.body?.items) ? req.body.items : [];
-    if (rawItems.length === 0 || rawItems.length > 60) {
+    if (rawItems.length === 0 || rawItems.length > 100) {
       res.status(400).json({ error: 'عدد المنتجات في هذا الطلب غير صالح.' });
       return;
     }

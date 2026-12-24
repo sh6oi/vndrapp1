@@ -4267,6 +4267,7 @@ export function startSilentStockSyncScheduler(seedGoodsIds: string[] = []): void
 }
 
 export interface SheinCartShareInputItem {
+  id?: string;
   goodsId?: string;
   productId?: string;
   key?: string;
@@ -4283,6 +4284,7 @@ function extractNumericSheinGoodsId(it: SheinCartShareInputItem): string {
   const candidates = [
     it.goodsId,
     it.productId,
+    it.id,
     it.sheinUrl,
     it.url,
     it.key,
@@ -4303,7 +4305,7 @@ function isRealSheinSkuCode(code: string): boolean {
   const trimmed = String(code || '').trim();
   if (!trimmed) return false;
   // Real SHEIN sku_code is typically I-prefixed alphanumeric (e.g., I83x9abc1234) or pure numeric 8-20 digits.
-  // Never confuse goods_sn (sb24..., sc23..., sw24..., rm23..., etc.) with sku_code.
+  // Never confuse goods_sn (sb24..., sc23..., sw24..., sz23..., rm23..., etc.) with sku_code.
   return /^I[a-z0-9]{6,28}$/i.test(trimmed) || /^\d{8,20}$/.test(trimmed);
 }
 
@@ -4368,7 +4370,7 @@ function pickBestSizeSku(
 async function fetchDirectRealSheinSkuCode(
   goodsId: string,
   requestedSize: string
-): Promise<{ skuCode: string; itemSku: string }> {
+): Promise<{ skuCode: string }> {
   const session = await getSheinUaeSession(false);
   const headers = buildApiHeaders(session);
   const reqRaw = String(requestedSize || '').trim().toLowerCase();
@@ -4387,10 +4389,14 @@ async function fetchDirectRealSheinSkuCode(
       const json = (await res.json()) as Record<string, unknown>;
       const info = (json.info || {}) as Record<string, unknown>;
       const prod = (info.productInfo || {}) as Record<string, unknown>;
-      const itemSku = String(prod.goods_sn ?? '').trim();
+      const goodsSn = String(prod.goods_sn ?? '').trim();
       const saleAttr = (info.saleAttr || {}) as Record<string, unknown>;
       const multi = (saleAttr.multiLevelSaleAttribute || {}) as Record<string, unknown>;
-      const skuList = Array.isArray(multi.sku_list) ? multi.sku_list : [];
+      const skuList = Array.isArray(multi.sku_list)
+        ? multi.sku_list
+        : Array.isArray(saleAttr.sku_list)
+          ? saleAttr.sku_list
+          : [];
 
       let firstReal = '';
       let firstInStockReal = '';
@@ -4398,7 +4404,8 @@ async function fetchDirectRealSheinSkuCode(
         if (!raw || typeof raw !== 'object') continue;
         const entry = raw as Record<string, unknown>;
         const code = String(entry.sku_code ?? '').trim();
-        if (!isRealSheinSkuCode(code)) continue;
+        if (!code || code === goodsSn) continue;
+        if (!isRealSheinSkuCode(code) && !/^[A-Z0-9]{8,28}$/i.test(code)) continue;
         const st = Number.parseInt(String(entry.stock ?? '0'), 10);
         const inSt = !Number.isFinite(st) || st > 0;
         if (!firstReal) firstReal = code;
@@ -4414,19 +4421,23 @@ async function fetchDirectRealSheinSkuCode(
               nm &&
               (nm.toLowerCase() === reqRaw || (reqNorm && normalizeSizeToken(nm) === reqNorm))
             ) {
-              return { skuCode: code, itemSku };
+              return { skuCode: code };
             }
           }
         }
       }
       if (firstInStockReal || firstReal) {
-        return { skuCode: firstInStockReal || firstReal, itemSku };
+        return { skuCode: firstInStockReal || firstReal };
+      }
+      const directProdSku = String(prod.sku_code ?? info.sku_code ?? '').trim();
+      if (directProdSku && directProdSku !== goodsSn && isRealSheinSkuCode(directProdSku)) {
+        return { skuCode: directProdSku };
       }
     } catch {
       // Try next locale
     }
   }
-  return { skuCode: '', itemSku: '' };
+  return { skuCode: '' };
 }
 
 export async function createSheinShareCartLink(
@@ -4442,11 +4453,11 @@ export async function createSheinShareCartLink(
   totalItemsCount: number;
   unresolvedItems: string[];
 }> {
-  const sliced = rawItems.slice(0, 60);
+  const sliced = rawItems.slice(0, 100);
   const totalItemsCount = sliced.length;
   const unresolvedItems: string[] = [];
 
-  const resolvedEntries: Array<{ skc: string; sku: string; itemSku: string; num: number } | null> =
+  const resolvedEntries: Array<{ skc: string; sku: string } | null> =
     new Array(sliced.length).fill(null);
 
   const CONCURRENCY = 5;
@@ -4460,7 +4471,6 @@ export async function createSheinShareCartLink(
         const origSku = String(it.sku || '').trim();
         const reqSize = String(it.size || '').trim();
         const reqColor = String(it.colorName || '').trim().toLowerCase();
-        const qty = Math.max(1, Math.min(99, Math.round(Number(it.quantity) || 1)));
 
         // Fallback search by SKU or name when goodsId is missing
         if (!goodsId && (origSku || it.name)) {
@@ -4481,7 +4491,6 @@ export async function createSheinShareCartLink(
         }
 
         let skuCode = isRealSheinSkuCode(origSku) ? origSku : '';
-        let itemSku = origSku;
 
         // Always inspect detail when real sku_code is missing OR when colorName might map to a sibling goodsId
         if (!skuCode || reqColor) {
@@ -4526,16 +4535,12 @@ export async function createSheinShareCartLink(
                 skuCode = picked;
               }
             }
-            if (detail.sku) {
-              itemSku = detail.sku;
-            }
           } catch {
             // Retry once with live detail
             try {
               const liveDetail = await fetchSheinProductDetail(goodsId, true, true);
               const livePicked = pickBestSizeSku(liveDetail.sizes || [], reqSize);
               if (isRealSheinSkuCode(livePicked)) skuCode = livePicked;
-              if (liveDetail.sku) itemSku = liveDetail.sku;
             } catch {
               // Proceed to direct fallback below
             }
@@ -4545,15 +4550,12 @@ export async function createSheinShareCartLink(
         // Direct multi-locale SKU fallback so zero SHEIN items lose their real sku_code
         if (!isRealSheinSkuCode(skuCode)) {
           const direct = await fetchDirectRealSheinSkuCode(goodsId, reqSize);
-          if (isRealSheinSkuCode(direct.skuCode)) {
+          if (direct.skuCode) {
             skuCode = direct.skuCode;
-          }
-          if (direct.itemSku && !itemSku) {
-            itemSku = direct.itemSku;
           }
         }
 
-        if (!skuCode && origSku) {
+        if (!skuCode && isRealSheinSkuCode(origSku)) {
           skuCode = origSku;
         }
         if (!skuCode) {
@@ -4561,26 +4563,23 @@ export async function createSheinShareCartLink(
           return;
         }
 
+        // CRITICAL: Never send goods_sn as `itemSku` — SHEIN's landing page overrides `sku_code`
+        // with `itemSku` during `/order/cart/batch_add`, causing error 300402 ("No in-stock products available").
         resolvedEntries[idx] = {
           skc: goodsId,
           sku: skuCode,
-          itemSku: itemSku || skuCode,
-          num: qty,
         };
       })
     );
   }
 
-  // Merge duplicate (skc, sku) pairs by summing quantities so SHEIN cart API accepts 100% of items cleanly
-  const mergedMap = new Map<string, { skc: string; sku: string; itemSku: string; num: number }>();
+  // Deduplicate exact (skc, sku) pairs so SHEIN cart_goods_info accepts 100% of items cleanly
+  const mergedMap = new Map<string, { skc: string; sku: string }>();
   for (const entry of resolvedEntries) {
     if (!entry) continue;
     const pairKey = `${entry.skc}::${entry.sku}`;
-    const existing = mergedMap.get(pairKey);
-    if (existing) {
-      existing.num = Math.min(99, existing.num + entry.num);
-    } else {
-      mergedMap.set(pairKey, { ...entry });
+    if (!mergedMap.has(pairKey)) {
+      mergedMap.set(pairKey, { skc: entry.skc, sku: entry.sku });
     }
   }
   const goodsInfo = Array.from(mergedMap.values());
@@ -4624,7 +4623,9 @@ export async function createSheinShareCartLink(
 
   const groupId = String(json1.info.groupId);
   const shortCode = String(json1.info.shortCode || '');
-  const landingUrl = `https://m.shein.com/ar/cart/share/landing?group_id=${encodeURIComponent(groupId)}&countryCode=AE&local_country=AE&cart_share=1`;
+  // Do NOT force countryCode=AE/local_country=AE so the SHEIN app & website resolve inventory
+  // against the admin's own active store region (e.g., Kuwait, UAE, Saudi) without cross-country stock errors.
+  const landingUrl = `https://m.shein.com/ar/cart/share/landing?group_id=${encodeURIComponent(groupId)}&cart_share=1`;
   const appDeepLink = `sheinlink://applink/web?url=${encodeURIComponent(landingUrl)}`;
 
   let shareUrl = landingUrl;

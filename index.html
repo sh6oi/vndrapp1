@@ -6100,11 +6100,11 @@
 
       .shein-dual-actions-row {
         display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: 10px;
       }
 
-      @media (max-width: 639px) {
+      @media (max-width: 767px) {
         .shein-dual-actions-row {
           grid-template-columns: 1fr;
         }
@@ -6118,6 +6118,16 @@
 
       .shein-cart-export-btn.web-btn:hover {
         background: #f5f5ee;
+      }
+
+      .shein-cart-export-btn.copy-btn {
+        background: #facc15;
+        color: #0d0d0d;
+        border: 1.5px solid #0d0d0d;
+      }
+
+      .shein-cart-export-btn.copy-btn:hover {
+        background: #eab308;
       }
 
       .cust-order-prod-btn {
@@ -20691,7 +20701,6 @@
                     var thumb = safeImgUrl(it.image);
                     var itemUnit = itemUnitIqd(it);
                     var itemSheinAppHref = buildAdminItemSheinAppUrl(it);
-                    var itemSheinWebHref = buildAdminItemSheinUrl(it);
                     return (
                       '<div class="admin-item-row">' +
                       '<button type="button" data-open-shein-app-item="1" data-order-id="' +
@@ -20719,9 +20728,6 @@
                       '</span>' +
                       icon('externalLink', 12) +
                       '</a>' +
-                      '<a href="' +
-                      escapeHtml(itemSheinWebHref) +
-                      '" target="_blank" rel="noopener noreferrer" style="font-size:10.5px;color:#5e5e58;text-decoration:none;border:1px solid #dcdcd2;border-radius:6px;padding:1px 6px;background:#fafaf6;white-space:nowrap;">الموقع</a>' +
                       '</div>' +
                       '<div style="font-size:11px;color:#66665f;margin-top:2px;">' +
                       escapeHtml([it.colorName, it.size].filter(Boolean).join(' · ')) +
@@ -20745,6 +20751,7 @@
                     var webTargetHref = safeLanding || safeShare;
                     var isReady = Boolean(cartLinkState && !cartLinkState.loading && !cartLinkState.error && (appTargetHref || webTargetHref));
                     var isLoadingCart = Boolean(cartLinkState && cartLinkState.loading);
+                    var activeMode = cartLinkState && cartLinkState.mode ? cartLinkState.mode : '';
 
                     return (
                       '<div class="shein-cart-export-box" style="' +
@@ -20755,22 +20762,24 @@
                           : '') +
                       '">' +
                       '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">' +
-                      '<div style="font-size:12.5px;color:#0d0d0d;"><strong>فتح سلة المنتجات داخل تطبيق شي إن (جميع القطع بدون نقص)</strong>' +
+                      '<div style="font-size:12.5px;color:#0d0d0d;"><strong>سلة الطلب الكاملة في شي إن (جميع المنتجات بدون نقص)</strong>' +
                       '<div style="font-size:11px;color:#5e5e58;margin-top:2px;">' +
                       (isReady
                         ? 'تم تجهيز ' +
                           Number(cartLinkState.linkedCount || 0) +
                           ' من أصل ' +
                           Number(cartLinkState.totalItemsCount || itemsList.length) +
-                          ' منتج وجاهز للفتح المباشر داخل تطبيق شي إن أو الموقع.'
-                        : 'اضغط أدناه لتجميع جميع منتجات الطلب مع القياسات والألوان والكميات وفتحها مباشرة داخل تطبيق شي إن.') +
+                          ' منتج — جاهز للفتح في التطبيق أو الموقع أو نسخ الرابط.'
+                        : isLoadingCart
+                          ? 'جاري تجهيز رابط السلة الكاملة لجميع منتجات الطلب (' + itemsList.length + ' منتج)...'
+                          : 'افتح جميع منتجات هذا الطلب دفعة واحدة داخل تطبيق شي إن أو الموقع أو انسخ رابط السلة.') +
                       '</div></div>' +
                       (isReady
                         ? '<button type="button" class="mini-action-link" data-shein-cart-action="refresh" data-order-id="' +
                           escapeHtml(ord.orderId) +
                           '" style="height:30px;">' +
                           icon('refresh', 12) +
-                          '<span>تحديث الروابط</span></button>'
+                          '<span>تحديث</span></button>'
                         : '') +
                       '</div>' +
 
@@ -20786,17 +20795,17 @@
                           escapeHtml(appTargetHref) +
                           '" class="shein-cart-export-btn" style="justify-content:center;text-decoration:none;">' +
                           icon('bag', 15) +
-                          '<span>فتح سلة المنتجات داخل تطبيق شي إن</span></a>'
+                          '<span>فتح السلة بالكامل داخل تطبيق شي إن</span></a>'
                         : '<button type="button" class="shein-cart-export-btn" data-shein-cart-action="app" data-order-id="' +
                           escapeHtml(ord.orderId) +
                           '" style="justify-content:center;"' +
-                          (isLoadingCart ? ' disabled' : '') +
+                          (isLoadingCart && activeMode === 'app' ? ' disabled' : '') +
                           '>' +
-                          (isLoadingCart && cartLinkState.mode === 'app' ? icon('loader', 15) : icon('bag', 15)) +
+                          (isLoadingCart && activeMode === 'app' ? icon('loader', 15) : icon('bag', 15)) +
                           '<span>' +
-                          (isLoadingCart && cartLinkState.mode === 'app'
-                            ? 'جاري تجهيز سلة التطبيق...'
-                            : 'فتح سلة المنتجات داخل تطبيق شي إن') +
+                          (isLoadingCart && activeMode === 'app'
+                            ? 'جاري الفتح في التطبيق...'
+                            : 'فتح السلة بالكامل داخل تطبيق شي إن') +
                           '</span></button>') +
 
                       (isReady && webTargetHref
@@ -20804,38 +20813,37 @@
                           escapeHtml(webTargetHref) +
                           '" target="_blank" rel="noopener noreferrer" class="shein-cart-export-btn web-btn" style="justify-content:center;text-decoration:none;">' +
                           icon('externalLink', 15) +
-                          '<span>فتح سلة المنتجات في موقع شي إن</span></a>'
+                          '<span>فتح السلة كاملةً داخل موقع شي إن</span></a>'
                         : '<button type="button" class="shein-cart-export-btn web-btn" data-shein-cart-action="web" data-order-id="' +
                           escapeHtml(ord.orderId) +
                           '" style="justify-content:center;"' +
-                          (isLoadingCart ? ' disabled' : '') +
+                          (isLoadingCart && activeMode === 'web' ? ' disabled' : '') +
                           '>' +
-                          (isLoadingCart && cartLinkState.mode === 'web' ? icon('loader', 15) : icon('externalLink', 15)) +
+                          (isLoadingCart && activeMode === 'web' ? icon('loader', 15) : icon('externalLink', 15)) +
                           '<span>' +
-                          (isLoadingCart && cartLinkState.mode === 'web'
-                            ? 'جاري تجهيز سلة الموقع...'
-                            : 'فتح سلة المنتجات في موقع شي إن') +
+                          (isLoadingCart && activeMode === 'web'
+                            ? 'جاري الفتح في الموقع...'
+                            : 'فتح السلة كاملةً داخل موقع شي إن') +
+                          '</span></button>') +
+
+                      (isReady && webTargetHref
+                        ? '<button type="button" class="shein-cart-export-btn copy-btn copy-small-btn" data-copy-text="' +
+                          escapeHtml(webTargetHref) +
+                          '" style="justify-content:center;">' +
+                          icon('copy', 15) +
+                          '<span>نسخ رابط السلة</span></button>'
+                        : '<button type="button" class="shein-cart-export-btn copy-btn" data-shein-cart-action="copy" data-order-id="' +
+                          escapeHtml(ord.orderId) +
+                          '" style="justify-content:center;"' +
+                          (isLoadingCart && activeMode === 'copy' ? ' disabled' : '') +
+                          '>' +
+                          (isLoadingCart && activeMode === 'copy' ? icon('loader', 15) : icon('copy', 15)) +
+                          '<span>' +
+                          (isLoadingCart && activeMode === 'copy'
+                            ? 'جاري تجهيز ونسخ الرابط...'
+                            : 'نسخ رابط السلة') +
                           '</span></button>') +
                       '</div>' +
-
-                      (isReady
-                        ? '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">' +
-                          (safeShare
-                            ? '<a href="' +
-                              escapeHtml(safeShare) +
-                              '" target="_blank" rel="noopener noreferrer" class="mini-action-link" style="height:32px;padding:0 10px;">' +
-                              icon('link', 12) +
-                              '<span>رابط المشاركة المختصر (للتطبيق)</span></a>'
-                            : '') +
-                          (webTargetHref
-                            ? '<button type="button" class="mini-action-link copy-small-btn" data-copy-text="' +
-                              escapeHtml(webTargetHref) +
-                              '" style="height:32px;padding:0 10px;">' +
-                              icon('copy', 12) +
-                              '<span>نسخ رابط السلة</span></button>'
-                            : '') +
-                          '</div>'
-                        : '') +
 
                       (cartLinkState && cartLinkState.unresolvedItems && cartLinkState.unresolvedItems.length > 0
                         ? '<div style="font-size:11px;color:#854d0e;">منتجات مخصصة بدون معرف شي إن: ' +
@@ -21608,7 +21616,7 @@
           }
           var gid = extractNumericSheinGoodsId(it);
           if (gid) {
-            return 'https://m.shein.com/ar/product-p-' + encodeURIComponent(gid) + '.html?countryCode=AE';
+            return 'https://m.shein.com/ar/product-p-' + encodeURIComponent(gid) + '.html';
           }
           var q = String((it && (it.sku || it.name)) || '').trim();
           if (q) {
@@ -21620,7 +21628,10 @@
         function buildAdminItemSheinAppUrl(it) {
           var gid = extractNumericSheinGoodsId(it);
           if (gid) {
-            return 'sheinlink://applink/goods_detail?goods_id=' + encodeURIComponent(gid);
+            return (
+              'sheinlink://applink/goods?data=' +
+              encodeURIComponent(JSON.stringify({ goods_id: String(gid) }))
+            );
           }
           var webUrl = buildAdminItemSheinUrl(it);
           return 'sheinlink://applink/web?url=' + encodeURIComponent(webUrl);
@@ -21629,30 +21640,8 @@
         function openAdminSheinItemInApp(it) {
           if (!it) return;
           var appUrl = buildAdminItemSheinAppUrl(it);
-          var webUrl = buildAdminItemSheinUrl(it);
-          var isMobileDevice = /Android|iPhone|iPad|iPod/i.test(
-            (typeof navigator !== 'undefined' && navigator.userAgent) || ''
-          );
-          if (!isMobileDevice) {
-            launchSafeExternalHref(webUrl, false);
-            return;
-          }
-          var fallbackTimer = null;
-          var onVisChange = function () {
-            if (document.hidden && fallbackTimer) {
-              clearTimeout(fallbackTimer);
-              fallbackTimer = null;
-              document.removeEventListener('visibilitychange', onVisChange);
-            }
-          };
-          document.addEventListener('visibilitychange', onVisChange);
+          // Open directly inside the SHEIN mobile app without redirecting back to the SHEIN website
           launchSafeExternalHref(appUrl, true);
-          fallbackTimer = setTimeout(function () {
-            document.removeEventListener('visibilitychange', onVisChange);
-            if (!document.hidden && webUrl) {
-              launchSafeExternalHref(webUrl, false);
-            }
-          }, 850);
         }
 
         function launchSafeExternalHref(url, preferSameWindow) {
@@ -21740,6 +21729,13 @@
           if (!isAdminUser() || !ord || !ord.orderId) return;
           var oid = String(ord.orderId);
           var existing = state.adminSheinCartMap && state.adminSheinCartMap[oid];
+          if (existing && existing.loading) {
+            if (targetMode) {
+              existing.mode = targetMode;
+              renderAdminModal();
+            }
+            return;
+          }
           if (
             existing &&
             !existing.loading &&
@@ -21753,6 +21749,15 @@
             }
             if (targetMode === 'web') {
               launchSafeExternalHref(existing.landingUrl || existing.shareUrl, false);
+              return;
+            }
+            if (targetMode === 'copy') {
+              var readyCopyUrl = existing.landingUrl || existing.shareUrl || existing.appDeepLink;
+              if (readyCopyUrl) {
+                copyTextToClipboard(readyCopyUrl).then(function (ok) {
+                  showToast(ok ? 'تم نسخ رابط السلة بنجاح' : 'تعذر نسخ الرابط، يرجى المحاولة مرة أخرى');
+                });
+              }
               return;
             }
           }
@@ -21771,6 +21776,7 @@
               body: JSON.stringify({
                 items: (Array.isArray(ord.items) ? ord.items : []).map(function (it) {
                   return {
+                    id: it.id || '',
                     goodsId: it.goodsId || it.productId || '',
                     productId: it.productId || '',
                     key: it.key || '',
@@ -21797,6 +21803,8 @@
                     ? ord.items.length
                     : resolvedCount
               ) || resolvedCount;
+            var pendingMode =
+              (state.adminSheinCartMap[oid] && state.adminSheinCartMap[oid].mode) || targetMode || '';
             var nextEntry = {
               loading: false,
               shareUrl: data.shareUrl || '',
@@ -21808,10 +21816,14 @@
               error: null,
             };
             state.adminSheinCartMap[oid] = nextEntry;
-            if (targetMode === 'app' && (nextEntry.appDeepLink || nextEntry.shareUrl)) {
-              launchSafeExternalHref(nextEntry.appDeepLink || nextEntry.shareUrl, true);
-            } else if (targetMode === 'web' && (nextEntry.landingUrl || nextEntry.shareUrl)) {
+            if (pendingMode === 'app' && (nextEntry.appDeepLink || nextEntry.shareUrl || nextEntry.landingUrl)) {
+              launchSafeExternalHref(nextEntry.appDeepLink || nextEntry.shareUrl || nextEntry.landingUrl, true);
+            } else if (pendingMode === 'web' && (nextEntry.landingUrl || nextEntry.shareUrl)) {
               launchSafeExternalHref(nextEntry.landingUrl || nextEntry.shareUrl, false);
+            } else if (pendingMode === 'copy' && (nextEntry.landingUrl || nextEntry.shareUrl)) {
+              copyTextToClipboard(nextEntry.landingUrl || nextEntry.shareUrl).then(function (ok) {
+                showToast(ok ? 'تم نسخ رابط السلة بنجاح' : 'تم تجهيز الرابط — اضغط نسخ رابط السلة مرة أخرى');
+              });
             }
           } catch (err) {
             state.adminSheinCartMap[oid] = {
@@ -23357,6 +23369,15 @@
               }
               state.adminDepositCodeError = null;
               renderAdminModal();
+              if (openingNext) {
+                var expOrd = (state.adminOrders || []).find(function (o) {
+                  return o.orderId === toggleOid;
+                });
+                var expCartState = state.adminSheinCartMap && state.adminSheinCartMap[toggleOid];
+                if (expOrd && (!expCartState || expCartState.error)) {
+                  void generateAdminOrderSheinCartLink(expOrd, '');
+                }
+              }
             }
             return;
           }
