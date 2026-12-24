@@ -4626,7 +4626,6 @@ export async function createSheinShareCartLink(
   // Do NOT force countryCode=AE/local_country=AE so the SHEIN app & website resolve inventory
   // against the admin's own active store region (e.g., Kuwait, UAE, Saudi) without cross-country stock errors.
   const landingUrl = `https://m.shein.com/ar/cart/share/landing?group_id=${encodeURIComponent(groupId)}&cart_share=1`;
-  const appDeepLink = `sheinlink://applink/web?url=${encodeURIComponent(landingUrl)}`;
 
   let shareUrl = landingUrl;
   if (shortCode) {
@@ -4655,6 +4654,30 @@ export async function createSheinShareCartLink(
       // Fall back to direct landingUrl
     }
   }
+
+  // Extract official `shc` share code (e.g. "2_RzRqRKryohL") from SHEIN's OneLink URL when present
+  let shcToken = shortCode ? `2_${shortCode}` : '';
+  try {
+    const parsedShare = new URL(shareUrl);
+    const urlShc = parsedShare.searchParams.get('shc');
+    if (urlShc && urlShc.trim()) {
+      shcToken = urlShc.trim();
+    }
+  } catch {
+    // Keep derived shcToken
+  }
+
+  // Official SHEIN native app deep link for shared carts (same payload used by onelink.shein.com)
+  const appDeepLinkData: Record<string, string> = {
+    group_id: groupId,
+    cart_share: '1',
+  };
+  if (shcToken) {
+    appDeepLinkData.shc = shcToken;
+  }
+  const appDeepLink = `sheinlink://applink/share_receiver?data=${encodeURIComponent(
+    JSON.stringify(appDeepLinkData)
+  )}`;
 
   return {
     shareUrl,

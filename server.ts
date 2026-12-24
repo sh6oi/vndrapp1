@@ -272,7 +272,7 @@ function normalizeR2ImageUrl(rawUrlOrKey: { url?: string; key?: string }): {
 
 const PORT = Number(process.env.PORT) || 3000;
 const IQD_EXCHANGE_RATE = 1520;
-const PRICE_INCREASE_MULTIPLIER = 1.4375;
+const PRICE_INCREASE_MULTIPLIER = 2.0125;
 const USD_PRICE_MULTIPLIER = 1.0746;
 const REQUEST_TIMEOUT_MS = 12_000;
 const MAX_REDIRECTS = 6;
@@ -835,7 +835,7 @@ async function fetchSheinCartData(groupId: string, localCountry: string) {
   const totalUsd =
     Math.round(items.reduce((sum, item) => sum + item.priceUsd * item.quantity, 0) * 100) /
     100;
-  const totalIqd = Math.round(totalUsd * IQD_EXCHANGE_RATE);
+  const totalIqd = Math.round(totalUsd * IQD_EXCHANGE_RATE * PRICE_INCREASE_MULTIPLIER);
 
   return {
     title: payload.info.title || 'سلة شي إن',

@@ -7573,7 +7573,7 @@
         }
 
         var IQD_EXCHANGE_RATE = 1520;
-        var PRICE_INCREASE_MULTIPLIER = 1.4375;
+        var PRICE_INCREASE_MULTIPLIER = 2.0125;
         var FIRST_ORDER_DISCOUNT_PERCENT = 0;
         var FREE_DELIVERY_FIRST_ORDERS_LIMIT = 3;
         var FREE_DELIVERY_MIN_ITEMS_EXCEED = 10;
@@ -21634,7 +21634,10 @@
             );
           }
           var webUrl = buildAdminItemSheinUrl(it);
-          return 'sheinlink://applink/web?url=' + encodeURIComponent(webUrl);
+          return (
+            'sheinlink://applink/pushtoweb2?data=' +
+            encodeURIComponent(JSON.stringify({ url: webUrl }))
+          );
         }
 
         function openAdminSheinItemInApp(it) {
