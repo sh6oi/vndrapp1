@@ -212,6 +212,10 @@
       /* Splash Screen — Winter Holiday Edition */
       .splash-overlay {
         position: fixed;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        left: 0;
         inset: 0;
         z-index: 60;
         background:
@@ -1386,6 +1390,10 @@
 
       .hero-holiday-bg {
         position: absolute;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        left: 0;
         inset: 0;
         width: 100%;
         height: 100%;
@@ -1398,6 +1406,10 @@
 
       .hero-holiday-scrim {
         position: absolute;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        left: 0;
         inset: 0;
         z-index: 1;
         background: linear-gradient(
@@ -1960,6 +1972,10 @@
       .product-hover-img {
         display: none;
         position: absolute;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        left: 0;
         inset: 0;
         width: 100%;
         height: 100%;
@@ -2479,9 +2495,14 @@
       /* Dialogs & Drawers */
       .modal-backdrop {
         position: fixed;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        left: 0;
         inset: 0;
         z-index: 45;
         background: rgba(0, 0, 0, 0.65);
+        -webkit-backdrop-filter: blur(2px);
         backdrop-filter: blur(2px);
         display: flex;
         align-items: flex-end;
@@ -2502,6 +2523,7 @@
         max-width: 1024px;
         background: #ffffff;
         border-radius: 18px 18px 0 0;
+        max-height: 93vh;
         max-height: 93dvh;
         display: flex;
         flex-direction: column;
@@ -2574,7 +2596,8 @@
       }
 
       .modal-scroll {
-        flex: 1;
+        flex: 1 1 auto;
+        min-height: 0;
         min-width: 0;
         max-width: 100%;
         overflow-y: auto;
@@ -2596,6 +2619,7 @@
       .modal-card.welcome {
         width: 100%;
         max-width: 416px;
+        max-height: 91vh;
         max-height: 91dvh;
         background: #ffffff;
         border-radius: 24px;
@@ -2684,6 +2708,10 @@
       .welcome-visual::after {
         content: "";
         position: absolute;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        left: 0;
         inset: 0;
         border-bottom: 2px solid rgba(250, 204, 21, 0.45);
         pointer-events: none;
@@ -2699,6 +2727,10 @@
 
       .welcome-visual-img {
         position: absolute;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        left: 0;
         inset: 0;
         width: 100%;
         height: 100%;
@@ -3055,6 +3087,7 @@
       #product-modal .modal-card {
         width: 100%;
         max-width: 100%;
+        max-height: 92vh;
         max-height: 92dvh;
         border-radius: 22px 22px 0 0;
         border-left: 0;
@@ -3185,6 +3218,7 @@
         border: 1px solid rgba(255, 255, 255, 0.28);
         background: rgba(13, 13, 13, 0.62);
         color: #ffffff;
+        -webkit-backdrop-filter: blur(6px);
         backdrop-filter: blur(6px);
         display: flex;
         align-items: center;
@@ -3217,6 +3251,7 @@
         color: #ffffff;
         font-size: 11px;
         font-weight: 700;
+        -webkit-backdrop-filter: blur(6px);
         backdrop-filter: blur(6px);
       }
 
@@ -3231,6 +3266,7 @@
         border: 1px solid rgba(255, 255, 255, 0.25);
         background: rgba(13, 13, 13, 0.68);
         color: #ffffff;
+        -webkit-backdrop-filter: blur(6px);
         backdrop-filter: blur(6px);
         display: flex;
         align-items: center;
@@ -3978,9 +4014,14 @@
       /* Cart Slide-Over Drawer */
       .drawer-backdrop {
         position: fixed;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        left: 0;
         inset: 0;
         z-index: 45;
         background: rgba(0, 0, 0, 0.6);
+        -webkit-backdrop-filter: blur(2px);
         backdrop-filter: blur(2px);
         display: flex;
         justify-content: flex-end;
@@ -3990,6 +4031,7 @@
         width: 100%;
         max-width: 512px;
         height: 100%;
+        min-height: 0;
         background: #f4f6f9;
         border-right: 1px solid rgba(15, 23, 42, 0.08);
         display: flex;
@@ -6766,6 +6808,10 @@
       /* Subtle Winter Snowfall & Slim Holiday Ribbon */
       .holiday-snow-layer {
         position: fixed;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        left: 0;
         inset: 0;
         z-index: 24;
         pointer-events: none;
@@ -7452,6 +7498,7 @@
       } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-auth.js';
       import {
         getFirestore,
+        initializeFirestore,
         doc,
         getDoc,
         getDocFromServer,
@@ -9493,29 +9540,6 @@
             } catch (e) {}
             return defaults;
           })(),
-          sizeGuideOpen: false,
-          sizeGuideTab: 'calc', // 'calc' | 'chart'
-          sizeProfile: (function () {
-            var defaults = {
-              heightCm: 168,
-              weightKg: 68,
-              fitPref: 'regular', // 'slim' | 'regular' | 'loose'
-              footCm: 24.5,
-              footWidth: 'regular', // 'narrow' | 'regular' | 'wide'
-              kidHeightCm: 115,
-              kidAge: 6,
-            };
-            try {
-              var raw = window.localStorage.getItem('fender_size_profile_v1');
-              if (raw) {
-                var parsed = JSON.parse(raw);
-                if (parsed && typeof parsed === 'object') {
-                  return Object.assign(defaults, parsed);
-                }
-              }
-            } catch (e) {}
-            return defaults;
-          })(),
           sharedRecord: null,
           sharedLoading: false,
           sharedError: null,
@@ -9769,6 +9793,14 @@
             if (navigator.platform === 'MacIntel' && Number(navigator.maxTouchPoints || 0) > 1) {
               return true;
             }
+          } catch (e) {}
+          return false;
+        }
+
+        function isSafariBrowser() {
+          try {
+            var ua = String(navigator.userAgent || '');
+            return /Safari/i.test(ua) && !/Chrome|CriOS|FxiOS|Edg|OPR|Android/i.test(ua);
           } catch (e) {}
           return false;
         }
@@ -11931,13 +11963,10 @@
         }
 
         function warmUpPopupResolverOnce() {
-          if (popupResolverWarmupStarted || !fbAuth) return;
+          // Intentionally no-op: calling getRedirectResult() speculatively on signed-out loads
+          // acquires Firebase Auth's popup/redirect resolver lock in Safari and can collide with
+          // user-triggered signInWithPopup() taps.
           popupResolverWarmupStarted = true;
-          try {
-            // Public SDK warm-up run strictly AFTER auth state resolves as signed-out,
-            // so iOS Safari already has the OAuth relay iframe ready before the user taps Sign-In.
-            void getRedirectResult(fbAuth, browserPopupRedirectResolver).catch(function () {});
-          } catch (e) {}
         }
 
         function ensureFirebaseAuthSync(customCfg) {
@@ -11952,16 +11981,15 @@
             }
             if (!fbAuth) {
               try {
-                // CRITICAL iOS Safari fix:
+                // CRITICAL Safari / iOS fix:
                 // 1) Never include indexedDBLocalPersistence when localStorage works:
-                //    Firebase's PersistenceUserManager.create() probes EVERY persistence via Promise.all,
-                //    and iOS WebKit's indexedDB.open() frequently hangs indefinitely on reload/resume.
-                // 2) Do NOT pass popupRedirectResolver on normal loads (only when returning from redirect):
-                //    on iOS/Safari, passing it blocks onAuthStateChanged until gapi + /__/auth/iframe load (up to 60s).
+                //    iOS WebKit's indexedDB.open() frequently hangs indefinitely on reload/resume.
+                // 2) Include session/memory fallback for Safari Private Browsing.
+                // 3) Only attach popupRedirectResolver at init when returning from a redirect.
                 var hasLs = canUseLocalStorageSync();
                 var authOpts = {
                   persistence: hasLs
-                    ? [browserLocalPersistence]
+                    ? [browserLocalPersistence, browserSessionPersistence, inMemoryPersistence]
                     : [browserSessionPersistence, inMemoryPersistence],
                 };
                 if (hasRedirectPendingFlag()) {
@@ -11983,13 +12011,20 @@
           }
 
           if (!fbDb && firebaseApp) {
+            var dbId = cfg.firestoreDatabaseId || '(default)';
             try {
-              fbDb = getFirestore(
+              // Auto-detect long polling avoids Safari / iCloud Private Relay WebChannel stalls
+              fbDb = initializeFirestore(
                 firebaseApp,
-                cfg.firestoreDatabaseId || '(default)'
+                { experimentalAutoDetectLongPolling: true },
+                dbId
               );
-            } catch (dbErr) {
-              console.error('Firestore init failed:', dbErr);
+            } catch (initDbErr) {
+              try {
+                fbDb = getFirestore(firebaseApp, dbId);
+              } catch (dbErr) {
+                console.error('Firestore init failed:', dbErr);
+              }
             }
           }
 
@@ -12193,11 +12228,20 @@
           }
           state.authBusy = true;
           state.authError = null;
-          renderAuthModal();
 
-          // Always trigger popup synchronously inside the user tap gesture (required by iOS Safari),
-          // passing browserPopupRedirectResolver explicitly so initial page loads stay instant.
-          signInWithPopup(fbAuth, googleProvider, browserPopupRedirectResolver)
+          // CRITICAL Safari fix: trigger signInWithPopup() synchronously BEFORE mutating/re-rendering
+          // modal innerHTML, so Safari keeps the user tap activation intact for window.open().
+          var popupPromise = signInWithPopup(fbAuth, googleProvider, browserPopupRedirectResolver);
+
+          // Update the existing button in-place without tearing down the modal DOM during click
+          var activeSignInBtn = document.getElementById('google-signin-btn');
+          if (activeSignInBtn) {
+            activeSignInBtn.disabled = true;
+            var labelSpan = activeSignInBtn.querySelector('span');
+            if (labelSpan) labelSpan.textContent = 'جاري تسجيل الدخول...';
+          }
+
+          popupPromise
             .then(function (cred) {
               clearRedirectPendingFlag();
               state.authTab = 'address';
@@ -12208,11 +12252,13 @@
             })
             .catch(function (err) {
               var code = (err && err.code) || '';
+              var isAppleSafari = isIosDevice() || isSafariBrowser();
               var canFallbackRedirect =
                 isSameOriginAuthDomain() &&
                 (code === 'auth/popup-blocked' ||
                   code === 'auth/operation-not-supported-in-this-environment' ||
-                  (isIosDevice() && code === 'auth/internal-error'));
+                  code === 'auth/cancelled-popup-request' ||
+                  (isAppleSafari && code === 'auth/internal-error'));
               if (canFallbackRedirect) {
                 setRedirectPendingFlag();
                 signInWithRedirect(fbAuth, googleProvider, browserPopupRedirectResolver).catch(function (redirErr) {
@@ -13503,7 +13549,7 @@
                           (thumb
                             ? '<img class="cust-item-thumb" src="' +
                               escapeHtml(thumb) +
-                              '" alt="" referrerpolicy="no-referrer" onerror="this.style.display=\'none\';if(this.nextElementSibling)this.nextElementSibling.style.display=\'flex\';" />' +
+                              '" alt="" referrerpolicy="no-referrer" data-img-err="hide-show-next" />' +
                               '<span class="cust-item-fallback" style="display:none;">' +
                               icon('bag', 15) +
                               '</span>'
@@ -15756,7 +15802,7 @@
                 escapeHtml(thumbU) +
                 '" data-fallback-full="' +
                 escapeHtml(fallbackFull) +
-                '" alt="صورة من زبون" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="window.__fenderHandleReviewImgErr && window.__fenderHandleReviewImgErr(this)" />' +
+                '" alt="صورة من زبون" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-img-err="review" />' +
                 '</button>';
             });
             imgsHtml += '</div>';
@@ -18956,7 +19002,7 @@
             '<div class="welcome-visual">' +
             '<img src="' +
             escapeHtml(visualImg) +
-            '" alt="عروض متجر فندر" class="welcome-visual-img" referrerpolicy="no-referrer" onerror="this.style.display=\'none\'" />' +
+            '" alt="عروض متجر فندر" class="welcome-visual-img" referrerpolicy="no-referrer" data-img-err="hide" />' +
             '<div class="welcome-visual-top-brand">' +
             '<span class="welcome-brand-chip">ف</span>' +
             '<span class="welcome-brand-text">متجر فندر</span>' +
@@ -22410,8 +22456,30 @@
           window.scrollTo({ top: 0, behavior: 'smooth' });
         });
 
+        document.addEventListener(
+          'error',
+          function (e) {
+            var imgEl = e.target;
+            if (!imgEl || imgEl.tagName !== 'IMG') return;
+            var errMode = imgEl.getAttribute('data-img-err');
+            if (!errMode) return;
+            if (errMode === 'hide') {
+              imgEl.style.display = 'none';
+            } else if (errMode === 'hide-show-next') {
+              imgEl.style.display = 'none';
+              if (imgEl.nextElementSibling) {
+                imgEl.nextElementSibling.style.display = 'flex';
+              }
+            } else if (errMode === 'review' && typeof window.__fenderHandleReviewImgErr === 'function') {
+              window.__fenderHandleReviewImgErr(imgEl);
+            }
+          },
+          true
+        );
+
         document.addEventListener('click', function (e) {
           var target = e.target;
+          if (target && target.nodeType === 3) target = target.parentElement;
           if (!target || !target.closest) return;
 
           var heroNavBtn = target.closest('[data-hero-nav]');
@@ -24339,76 +24407,94 @@
           window.location.protocol !== 'file:' &&
           !/github\.io$/i.test(window.location.hostname || '');
 
-        if (canProbeBackend && typeof AbortController !== 'undefined') {
-          var initCatalogUrl =
-            './api/fender/catalog?channel=all&page=1&sort=' +
-            encodeURIComponent(state.sortMode || 'price-asc');
-          var ctrl = new AbortController();
-          setTimeout(function () {
-            ctrl.abort();
-          }, 4500);
+        if (canProbeBackend) {
+          var probeLiveBackend = function (attempt) {
+            var initCatalogUrl =
+              './api/fender/catalog?channel=all&page=1&sort=' +
+              encodeURIComponent(state.sortMode || 'price-asc');
+            var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+            var chTimer = ctrl
+              ? setTimeout(function () {
+                  try {
+                    ctrl.abort();
+                  } catch (e) {}
+                }, 12000)
+              : null;
 
-          var channelsPromise = fetch('./api/fender/channels', { signal: ctrl.signal })
-            .then(function (r) {
-              if (!r.ok) throw new Error('no_api');
-              return r.json();
-            })
-            .catch(function () {
-              return null;
+            var channelsPromise = fetch(
+              './api/fender/channels',
+              ctrl ? { signal: ctrl.signal } : undefined
+            )
+              .then(function (r) {
+                if (!r.ok) throw new Error('no_api');
+                return r.json();
+              })
+              .catch(function () {
+                return null;
+              })
+              .finally(function () {
+                if (chTimer) clearTimeout(chTimer);
+              });
+
+            var initialCatalogPromise = fetch(initCatalogUrl)
+              .then(function (r) {
+                return r.ok ? r.json() : null;
+              })
+              .catch(function () {
+                return null;
+              });
+
+            channelsPromise.then(function (data) {
+              if (
+                data &&
+                Array.isArray(data.departments) &&
+                data.departments.length > 0
+              ) {
+                state.hasLiveApi = true;
+                startStorefrontStockSyncTimer();
+                state.departments = data.departments;
+                if (Array.isArray(data.trends)) state.trends = data.trends;
+                renderNavAndTabs();
+                checkSharedCartParam();
+              }
             });
 
-          var initialCatalogPromise = fetch(initCatalogUrl)
-            .then(function (r) {
-              return r.ok ? r.json() : null;
-            })
-            .catch(function () {
-              return null;
-            });
-
-          channelsPromise.then(function (data) {
-            if (
-              data &&
-              Array.isArray(data.departments) &&
-              data.departments.length > 0
-            ) {
+            initialCatalogPromise.then(function (catData) {
+              if (!catData || !Array.isArray(catData.items) || catData.items.length === 0) {
+                if (attempt < 2 && !state.hasLiveApi) {
+                  setTimeout(function () {
+                    probeLiveBackend(attempt + 1);
+                  }, 1800 * (attempt + 1));
+                }
+                return;
+              }
               state.hasLiveApi = true;
               startStorefrontStockSyncTimer();
-              state.departments = data.departments;
-              if (Array.isArray(data.trends)) state.trends = data.trends;
-              renderNavAndTabs();
-              checkSharedCartParam();
-            }
-          });
-
-          initialCatalogPromise.then(function (catData) {
-            if (!catData || !Array.isArray(catData.items) || catData.items.length === 0) {
-              return;
-            }
-            state.hasLiveApi = true;
-            startStorefrontStockSyncTimer();
-            setCachedClientEntry(
-              clientCatalogPageCache,
-              initCatalogUrl,
-              { items: catData.items, hasMore: Boolean(catData.hasMore) },
-              CLIENT_CATALOG_CACHE_TTL_MS,
-              32
-            );
-            registerCatalogItems(catData.items);
-            if (
-              state.activeChannel === 'all' &&
-              !state.activeSearchQuery &&
-              !state.activeSubcategory &&
-              !state.activeBrand &&
-              state.page === 1
-            ) {
-              state.products = catData.items;
-              state.hasMore = Boolean(catData.hasMore);
-              state.loadingInitial = false;
-              state.catalogError = null;
-              renderCatalog();
-            }
-            scheduleIdleCategoryPrefetch();
-          });
+              setCachedClientEntry(
+                clientCatalogPageCache,
+                initCatalogUrl,
+                { items: catData.items, hasMore: Boolean(catData.hasMore) },
+                CLIENT_CATALOG_CACHE_TTL_MS,
+                32
+              );
+              registerCatalogItems(catData.items);
+              if (
+                state.activeChannel === 'all' &&
+                !state.activeSearchQuery &&
+                !state.activeSubcategory &&
+                !state.activeBrand &&
+                state.page === 1
+              ) {
+                state.products = catData.items;
+                state.hasMore = Boolean(catData.hasMore);
+                state.loadingInitial = false;
+                state.catalogError = null;
+                renderCatalog();
+              }
+              scheduleIdleCategoryPrefetch();
+            });
+          };
+          probeLiveBackend(0);
         }
 
         // Anti-cloning / anti-scraping browser deterrence (keeps form inputs/copy buttons working)

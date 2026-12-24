@@ -7,6 +7,9 @@ import {defineConfig} from 'vite';
 export default defineConfig(() => {
   return {
     base: './',
+    build: {
+      target: ['es2020', 'safari14'],
+    },
     plugins: [
       react(),
       tailwindcss(),

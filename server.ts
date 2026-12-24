@@ -954,12 +954,72 @@ async function startServer() {
   app.set('etag', 'weak');
   app.use(compression({ threshold: 1024 }));
 
-  // Baseline Security Headers (iframe-safe for AI Studio preview, popup-safe for Google Auth)
-  app.use((_req: Request, res: Response, next) => {
+  // Security Headers (preserves existing passing headers, adds CSP + production HSTS + X-Frame-Options)
+  const isProdRuntime = process.env.NODE_ENV === 'production';
+
+  app.use((req: Request, res: Response, next) => {
+    const reqHost = String(req.headers['x-forwarded-host'] || req.headers.host || '')
+      .split(',')[0]
+      .trim()
+      .split(':')[0]
+      .toLowerCase();
+    const forwardedProto = String(req.headers['x-forwarded-proto'] || '')
+      .split(',')[0]
+      .trim()
+      .toLowerCase();
+    const isHttps = req.secure || forwardedProto === 'https';
+    const isLocalHost =
+      !reqHost || reqHost === 'localhost' || reqHost === '127.0.0.1' || reqHost === '0.0.0.0';
+    const isAiStudioPreviewHost = reqHost.endsWith('.run.app');
+    const isFirebaseAuthHelperPath =
+      req.path.startsWith('/__/auth') || req.path.startsWith('/__/firebase');
+
+    // Existing passing headers (preserved unchanged)
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
     res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+
+    // 1. Strict-Transport-Security (HSTS) — HTTPS in production only (no preload)
+    if (isHttps && !isLocalHost && (isProdRuntime || !isAiStudioPreviewHost)) {
+      res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    }
+
+    // 2. X-Frame-Options — SAMEORIGIN on production (allows same-origin /__/auth/iframe while blocking external clickjacking)
+    if (!isAiStudioPreviewHost && !isLocalHost) {
+      res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+    }
+
+    // 3. Content-Security-Policy (CSP) tailored to all audited origins
+    const scriptSrc = isFirebaseAuthHelperPath
+      ? "script-src 'self' 'nonce-firebase-auth-helper' https://www.gstatic.com https://apis.google.com https://accounts.google.com https://gen-lang-client-0516637607.firebaseapp.com"
+      : isProdRuntime
+        ? "script-src 'self' https://www.gstatic.com https://apis.google.com https://accounts.google.com"
+        : "script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com https://accounts.google.com";
+
+    const frameAncestors =
+      isAiStudioPreviewHost || isLocalHost
+        ? "frame-ancestors 'self' https://aistudio.google.com https://*.google.com"
+        : "frame-ancestors 'self'";
+
+    const cspDirectives = [
+      "default-src 'self'",
+      "base-uri 'self'",
+      "object-src 'none'",
+      frameAncestors,
+      scriptSrc,
+      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+      "font-src 'self' https://fonts.gstatic.com data:",
+      "img-src 'self' data: blob: https://*.ltwebstatic.com https://*.shein.com https://asiaex-image-api.goosiq10.workers.dev https://*.googleusercontent.com https://encrypted-tbn0.gstatic.com https://cdn.aptoide.com https://www.gstatic.com",
+      "connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://firebase.googleapis.com https://firebaseinstallations.googleapis.com https://asiaex-image-api.goosiq10.workers.dev https://apis.google.com https://accounts.google.com https://www.gstatic.com https://gen-lang-client-0516637607.firebaseapp.com",
+      "frame-src 'self' https://accounts.google.com https://apis.google.com https://gen-lang-client-0516637607.firebaseapp.com",
+      "form-action 'self' https://accounts.google.com",
+    ];
+    if (isHttps && !isLocalHost && (isProdRuntime || !isAiStudioPreviewHost)) {
+      cspDirectives.push('upgrade-insecure-requests');
+    }
+    res.setHeader('Content-Security-Policy', cspDirectives.join('; '));
+
     next();
   });
 
@@ -1005,6 +1065,9 @@ async function startServer() {
     'content-encoding',
     'content-length',
     'strict-transport-security',
+    'content-security-policy',
+    'x-frame-options',
+    'cross-origin-opener-policy',
     'alt-svc',
   ]);
 
