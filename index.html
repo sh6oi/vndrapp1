@@ -7872,12 +7872,6 @@
             sub: 'تحويل SuperQi + صورة',
             iconUrl: 'https://cdn.aptoide.com/imgs/7/9/d/79dae1c2f359a3bb187017c1add89eeb_icon.png',
           },
-          {
-            id: 'asiacell',
-            label: 'رصيد آسيا سيل',
-            sub: 'للعربون 10,000 د.ع فأقل',
-            iconUrl: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQsZphd0It3E7eUUDjT0V1y318n8Xwaeu1heRwtSSAA0A&s',
-          },
         ];
 
         var FALLBACK_FIREBASE_CONFIG = {
@@ -8317,6 +8311,7 @@
             if (PAYMENT_METHODS[i].id === id) return PAYMENT_METHODS[i].label;
           }
           if (id === 'wallet') return 'محفظة متجر فندر';
+          if (id === 'asiacell') return 'رصيد آسيا سيل';
           if (id === 'master_rafidain') return 'ماستر الرافدين';
           return id || '';
         }
@@ -11499,32 +11494,13 @@
           if (
             summary.finalIqd > 0 &&
             method !== 'zain_cash' &&
-            method !== 'super_qi' &&
-            method !== 'asiacell'
+            method !== 'super_qi'
           ) {
             method = 'zain_cash';
             state.checkoutPaymentMethod = 'zain_cash';
           }
 
-          if (method === 'asiacell' && depositIqd > 10000) {
-            state.placingOrder = false;
-            state.checkoutPaymentMethod = 'zain_cash';
-            state.orderActionError =
-              'الدفع برصيد آسيا سيل متاح فقط عندما يكون المبلغ المطلوب تحويله 10,000 د.ع أو أقل. يرجى اختيار زين كاش أو سوبر كي (الرافدين).';
-            renderCartDrawer();
-            return;
-          }
-
-          if (method === 'asiacell') {
-            var cleanPin = String(state.checkoutAsiacellCard || '').trim();
-            if (cleanPin.length < 6 || cleanPin.length > 40) {
-              state.placingOrder = false;
-              state.orderActionError =
-                'يرجى إدخال رقم كارت تعبئة آسيا سيل بشكل صحيح (من 6 إلى 40 خانة).';
-              renderCartDrawer();
-              return;
-            }
-          } else if (method !== 'wallet') {
+          if (method !== 'wallet') {
             if (state.receiptUploadState.uploading) {
               state.placingOrder = false;
               state.orderActionError = 'يرجى الانتظار لحين اكتمال رفع صورة إيصال التحويل.';
@@ -11654,9 +11630,7 @@
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
           };
-          if (method === 'asiacell') {
-            orderPayload.asiacellCardNumber = String(state.checkoutAsiacellCard || '').trim().slice(0, 40);
-          } else if (method !== 'wallet') {
+          if (method !== 'wallet') {
             var proofUrl = String(state.receiptUploadState.url || '').trim().slice(0, 500);
             var parsedReceiptKey = parseFirestoreReceiptId(proofUrl);
             var proofKey = String(parsedReceiptKey || state.receiptUploadState.key || '').trim().slice(0, 300);
@@ -17856,7 +17830,7 @@
           var baseHref = window.location.href.split('?')[0].split('#')[0];
           var effectiveShareUrl = state.shareUrl || baseHref;
 
-          if (summary.depositIqd > 10000 && state.checkoutPaymentMethod === 'asiacell') {
+          if (state.checkoutPaymentMethod !== 'zain_cash' && state.checkoutPaymentMethod !== 'super_qi') {
             state.checkoutPaymentMethod = 'zain_cash';
           }
 
@@ -18315,16 +18289,9 @@
               '</div>' +
               '</div>';
 
-            var availableMethods = PAYMENT_METHODS.filter(function (pm) {
-              if (pm.id === 'asiacell') return summary.depositIqd <= 10000;
-              return true;
-            });
+            var availableMethods = PAYMENT_METHODS.slice();
             var selectedMethod = state.checkoutPaymentMethod || 'zain_cash';
-            if (selectedMethod !== 'zain_cash' && selectedMethod !== 'super_qi' && selectedMethod !== 'asiacell') {
-              selectedMethod = 'zain_cash';
-              state.checkoutPaymentMethod = 'zain_cash';
-            }
-            if (selectedMethod === 'asiacell' && summary.depositIqd > 10000) {
+            if (selectedMethod !== 'zain_cash' && selectedMethod !== 'super_qi') {
               selectedMethod = 'zain_cash';
               state.checkoutPaymentMethod = 'zain_cash';
             }
@@ -18367,78 +18334,64 @@
               '<span>يجب أن تكون صورة التحويل صورة حقيقية حتى تتجنب حظر حسابك</span>' +
               '</div>';
 
-            var paymentProofHtml = '';
-            if (selectedMethod === 'asiacell') {
-              paymentProofHtml =
-                '<div class="field-group">' +
-                '<label for="checkout-asiacell-input" class="field-label">أدخل رقم كارت تعبئة آسيا سيل بقيمة العربون (10%): ' +
-                escapeHtml(formatIqd(summary.depositIqd)) +
-                '</label>' +
-                '<input id="checkout-asiacell-input" type="text" dir="ltr" maxlength="40" class="field-input font-latin tabular-nums" value="' +
-                escapeHtml(state.checkoutAsiacellCard || '') +
-                '" placeholder="مثال: 12345678901234" />' +
-                '<p style="margin:0;font-size:11px;color:#64748b;">سيتم تدقيق الرصيد من قبل الإدارة لتأكيد الطلب فوراً.</p>' +
-                '</div>';
-            } else {
-              var ru = state.receiptUploadState || {};
-              paymentProofHtml =
-                (accountNumber
-                  ? '<div class="fdr-acct-row">' +
-                    '<div><div style="font-size:11px;color:#64748b;">' +
-                    escapeHtml(accountLabel) +
-                    '</div><div class="font-latin tabular-nums" dir="ltr" style="font-size:15px;font-weight:800;color:#0f172a;margin-top:2px;">' +
-                    escapeHtml(accountNumber) +
-                    '</div></div>' +
-                    '<button type="button" class="copy-small-btn fdr-copy-btn" data-copy-text="' +
-                    escapeHtml(accountNumber) +
-                    '">' +
-                    icon('copy', 13) +
-                    '<span>نسخ</span></button></div>'
-                  : '<p style="margin:0;font-size:11.5px;color:#64748b;">حوّل مبلغ العربون المطلوب إلى حساب ' +
-                    escapeHtml(getPaymentMethodLabel(selectedMethod)) +
-                    ' المعتمد لدى المتجر ثم أرفق صورة الإيصال أدناه.</p>') +
-                (ru.url
-                  ? (function () {
-                      var ruRid = parseFirestoreReceiptId(ru.url);
-                      var ruImgAttr = ruRid
-                        ? 'data-receipt-id="' + escapeHtml(ruRid) + '"'
-                        : 'src="' + escapeHtml(safeImgUrl(ru.url)) + '"';
-                      return (
-                        '<div style="background:#f8fbff;border:1px solid #bfdbfe;border-radius:14px;padding:11px 12px;display:flex;align-items:center;justify-content:space-between;gap:10px;">' +
-                        '<div style="display:flex;align-items:center;gap:10px;min-width:0;">' +
-                        '<img ' +
-                        ruImgAttr +
-                        ' alt="إيصال التحويل" data-lightbox-url="' +
-                        escapeHtml(ru.url) +
-                        '" style="width:52px;height:52px;border-radius:10px;object-fit:cover;border:1px solid #cbd5e1;cursor:zoom-in;flex-shrink:0;background:#f1f5f9;" />' +
-                        '<div style="min-width:0;"><div style="font-size:12.5px;font-weight:800;color:#1565d8;">تم رفع صورة الإيصال بنجاح</div>' +
-                        '<div style="font-size:11px;color:#64748b;">اضغط على الصورة للمعاينة</div></div></div>' +
-                        '<button type="button" id="clear-checkout-receipt-btn" style="height:32px;padding:0 11px;border-radius:9px;border:1px solid #e2e8f0;background:#ffffff;color:#0f172a;font-size:11.5px;font-weight:700;cursor:pointer;">تغيير</button></div>'
-                      );
-                    })()
-                  : '<label class="upload-drop">' +
-                    '<input id="checkout-receipt-input" type="file" accept="image/*" style="display:none;"' +
-                    (ru.uploading ? ' disabled' : '') +
-                    ' />' +
-                    '<span class="fdr-upload-badge">' +
-                    (ru.uploading ? icon('loader', 19) : icon('upload', 19)) +
-                    '</span>' +
-                    '<span style="font-size:12.5px;font-weight:800;color:#0f172a;">' +
-                    (ru.uploading
-                      ? 'جاري ضغط ورفع صورة الإيصال...'
-                      : 'رفع صورة إثبات العربون (' +
-                        escapeHtml(getPaymentMethodLabel(selectedMethod)) +
-                        ')') +
-                    '</span>' +
-                    '<span style="font-size:11px;color:#64748b;">يدعم صور JPG / PNG / WebP · يتم التأكيد سريعاً</span>' +
-                    '</label>') +
-                realProofWarningHtml +
-                (ru.error
-                  ? '<p style="margin:0;font-size:12px;color:#b91c1c;">' +
-                    escapeHtml(ru.error) +
-                    '</p>'
-                  : '');
-            }
+            var ru = state.receiptUploadState || {};
+            var paymentProofHtml =
+              (accountNumber
+                ? '<div class="fdr-acct-row">' +
+                  '<div><div style="font-size:11px;color:#64748b;">' +
+                  escapeHtml(accountLabel) +
+                  '</div><div class="font-latin tabular-nums" dir="ltr" style="font-size:15px;font-weight:800;color:#0f172a;margin-top:2px;">' +
+                  escapeHtml(accountNumber) +
+                  '</div></div>' +
+                  '<button type="button" class="copy-small-btn fdr-copy-btn" data-copy-text="' +
+                  escapeHtml(accountNumber) +
+                  '">' +
+                  icon('copy', 13) +
+                  '<span>نسخ</span></button></div>'
+                : '<p style="margin:0;font-size:11.5px;color:#64748b;">حوّل مبلغ العربون المطلوب إلى حساب ' +
+                  escapeHtml(getPaymentMethodLabel(selectedMethod)) +
+                  ' المعتمد لدى المتجر ثم أرفق صورة الإيصال أدناه.</p>') +
+              (ru.url
+                ? (function () {
+                    var ruRid = parseFirestoreReceiptId(ru.url);
+                    var ruImgAttr = ruRid
+                      ? 'data-receipt-id="' + escapeHtml(ruRid) + '"'
+                      : 'src="' + escapeHtml(safeImgUrl(ru.url)) + '"';
+                    return (
+                      '<div style="background:#f8fbff;border:1px solid #bfdbfe;border-radius:14px;padding:11px 12px;display:flex;align-items:center;justify-content:space-between;gap:10px;">' +
+                      '<div style="display:flex;align-items:center;gap:10px;min-width:0;">' +
+                      '<img ' +
+                      ruImgAttr +
+                      ' alt="إيصال التحويل" data-lightbox-url="' +
+                      escapeHtml(ru.url) +
+                      '" style="width:52px;height:52px;border-radius:10px;object-fit:cover;border:1px solid #cbd5e1;cursor:zoom-in;flex-shrink:0;background:#f1f5f9;" />' +
+                      '<div style="min-width:0;"><div style="font-size:12.5px;font-weight:800;color:#1565d8;">تم رفع صورة الإيصال بنجاح</div>' +
+                      '<div style="font-size:11px;color:#64748b;">اضغط على الصورة للمعاينة</div></div></div>' +
+                      '<button type="button" id="clear-checkout-receipt-btn" style="height:32px;padding:0 11px;border-radius:9px;border:1px solid #e2e8f0;background:#ffffff;color:#0f172a;font-size:11.5px;font-weight:700;cursor:pointer;">تغيير</button></div>'
+                    );
+                  })()
+                : '<label class="upload-drop">' +
+                  '<input id="checkout-receipt-input" type="file" accept="image/*" style="display:none;"' +
+                  (ru.uploading ? ' disabled' : '') +
+                  ' />' +
+                  '<span class="fdr-upload-badge">' +
+                  (ru.uploading ? icon('loader', 19) : icon('upload', 19)) +
+                  '</span>' +
+                  '<span style="font-size:12.5px;font-weight:800;color:#0f172a;">' +
+                  (ru.uploading
+                    ? 'جاري ضغط ورفع صورة الإيصال...'
+                    : 'رفع صورة إثبات العربون (' +
+                      escapeHtml(getPaymentMethodLabel(selectedMethod)) +
+                      ')') +
+                  '</span>' +
+                  '<span style="font-size:11px;color:#64748b;">يدعم صور JPG / PNG / WebP · يتم التأكيد سريعاً</span>' +
+                  '</label>') +
+              realProofWarningHtml +
+              (ru.error
+                ? '<p style="margin:0;font-size:12px;color:#b91c1c;">' +
+                  escapeHtml(ru.error) +
+                  '</p>'
+                : '');
 
             depositHtml =
               depositHeroHtml +
@@ -18454,9 +18407,6 @@
               '</span></div>' +
               '<p class="fdr-transfer-note">' +
               'اختر وسيلة التحويل المناسبة وأرفق صورة إثبات العربون لتثبيت طلبك فوراً، والباقي يُدفع للمندوب عند الاستلام.' +
-              (summary.depositIqd > 10000
-                ? '<span class="fdr-transfer-subhint">ملاحظة: رصيد آسيا سيل متاح فقط للمبالغ التي لا تتجاوز 10,000 د.ع.</span>'
-                : '') +
               '</p>' +
               methodsGridHtml +
               paymentProofHtml +
@@ -22481,7 +22431,7 @@
               '<div class="field-group"><label class="field-label">رقم تحويل الزين كاش</label><input id="as-zain" type="text" dir="ltr" maxlength="40" class="field-input font-latin tabular-nums" value="' + escapeHtml(ss.zainCashNumber || DEFAULT_ZAIN_CASH_NUMBER) + '" placeholder="07821426607" /></div>' +
               '<div class="field-group"><label class="field-label">رقم تحويل سوبر كي (الرافدين)</label><input id="as-superqi" type="text" dir="ltr" maxlength="60" class="field-input font-latin tabular-nums" value="' + escapeHtml(ss.superQiNumber || DEFAULT_SUPER_QI_NUMBER) + '" placeholder="7533677139" /></div>' +
               '</div>' +
-              '<div class="alert-info">نسبة العربون مضبوطة على <strong>10%</strong> مقربة لأقرب عدد صحيح، ورصيد آسيا سيل يظهر تلقائياً فقط عندما يكون العربون <strong>10,000 د.ع أو أقل</strong>.</div>' +
+              '<div class="alert-info">نسبة العربون مضبوطة على <strong>10%</strong>، ووسائل التحويل المعتمدة هي <strong>زين كاش</strong> و<strong>سوبر كي (الرافدين)</strong>.</div>' +
               '<button type="submit" class="primary-cta" style="width:100%;"' + (state.adminSettingsSaving ? ' disabled' : '') + '>' +
               (state.adminSettingsSaving ? icon('loader', 16) : icon('shield', 16)) +
               '<span>' + (state.adminSettingsSaving ? 'جاري حفظ الإعدادات...' : 'حفظ إعدادات المتجر والدعم') + '</span></button></form>';
@@ -23677,7 +23627,7 @@
           var payMethodBtn = target.closest('[data-pay-method]');
           if (payMethodBtn) {
             var chosenPm = payMethodBtn.getAttribute('data-pay-method');
-            if (chosenPm) {
+            if (chosenPm === 'zain_cash' || chosenPm === 'super_qi') {
               state.checkoutPaymentMethod = chosenPm;
               state.orderActionError = null;
               renderCartDrawer();

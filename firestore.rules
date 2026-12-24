@@ -833,6 +833,8 @@ service cloud.firestore {
           && isValidOrderReferralCreate(incoming(), orderId)
           && isValidOrderCouponCreate(incoming())
           && incoming().totalCount >= 5
+          && incoming().paymentMethod != 'asiacell'
+          && !('asiacellCardNumber' in incoming())
           && incoming().status == 'pending'
           && !('depositConfirmedAt' in incoming())
           && !('adminNotes' in incoming())
