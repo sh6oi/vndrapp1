@@ -3488,13 +3488,305 @@
       }
 
       .measurements-box {
-        background: #f7f7f4;
-        border: 1px solid #e6e6e0;
-        border-radius: 12px;
-        padding: 10px 14px;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 14px;
+        padding: 12px 14px;
         font-size: 12px;
         max-width: 100%;
         min-width: 0;
+      }
+
+      /* ============================================================
+         SMART SIZE FINDER & FIT ASSISTANT (CLOTHING & SHOES)
+         ============================================================ */
+      .fdr-size-trigger-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 30px;
+        padding: 0 11px;
+        border-radius: 9px;
+        border: 1px solid #bfdbfe;
+        background: #eff6ff;
+        color: #1565d8;
+        font-size: 11.5px;
+        font-weight: 700;
+        cursor: pointer;
+        transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+      }
+
+      .fdr-size-trigger-btn:hover {
+        background: #dbeafe;
+        border-color: #93c5fd;
+      }
+
+      .fdr-size-trigger-btn.active {
+        background: #0f172a;
+        border-color: #0f172a;
+        color: #ffffff;
+      }
+
+      .fdr-size-panel {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 18px;
+        padding: 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        box-shadow: 0 12px 28px -20px rgba(15, 23, 42, 0.2);
+      }
+
+      .fdr-size-panel-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+
+      .fdr-size-tabs {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 4px;
+        padding: 4px;
+        border-radius: 12px;
+        background: #f1f5f9;
+      }
+
+      .fdr-size-tab-btn {
+        height: 34px;
+        border: 0;
+        border-radius: 9px;
+        background: transparent;
+        color: #475569;
+        font-size: 12px;
+        font-weight: 700;
+        cursor: pointer;
+        transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+      }
+
+      .fdr-size-tab-btn.active {
+        background: #ffffff;
+        color: #0f172a;
+        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+      }
+
+      .fdr-size-control {
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+      }
+
+      .fdr-size-control-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      .fdr-size-control-label {
+        font-size: 12px;
+        font-weight: 700;
+        color: #334155;
+      }
+
+      .fdr-size-stepper {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        padding: 3px;
+      }
+
+      .fdr-size-step-btn {
+        width: 26px;
+        height: 26px;
+        border: 0;
+        border-radius: 7px;
+        background: #ffffff;
+        color: #0f172a;
+        font-size: 14px;
+        font-weight: 800;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+      }
+
+      .fdr-size-step-btn:hover {
+        background: #e2e8f0;
+      }
+
+      .fdr-size-val-readout {
+        min-width: 66px;
+        text-align: center;
+        font-size: 12.5px;
+        font-weight: 800;
+        color: #0f172a;
+      }
+
+      .fdr-size-range {
+        width: 100%;
+        accent-color: #0f172a;
+        cursor: pointer;
+        height: 6px;
+      }
+
+      .fdr-size-seg-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 6px;
+      }
+
+      .fdr-size-seg-btn {
+        height: 36px;
+        padding: 0 8px;
+        border-radius: 10px;
+        border: 1.5px solid #e2e8f0;
+        background: #ffffff;
+        color: #475569;
+        font-size: 11.5px;
+        font-weight: 700;
+        cursor: pointer;
+        transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+      }
+
+      .fdr-size-seg-btn.active {
+        border-color: #0f172a;
+        background: #0f172a;
+        color: #ffffff;
+      }
+
+      .fdr-size-rec-card {
+        background: linear-gradient(145deg, #0d121d 0%, #172033 100%);
+        color: #ffffff;
+        border-radius: 16px;
+        padding: 15px 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .fdr-size-rec-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+
+      .fdr-size-rec-size {
+        font-size: 20px;
+        font-weight: 800;
+        color: #facc15;
+        letter-spacing: -0.01em;
+      }
+
+      .fdr-size-rec-note {
+        margin: 0;
+        font-size: 11.5px;
+        color: #cbd5e1;
+        line-height: 1.6;
+      }
+
+      .fdr-size-apply-btn {
+        width: 100%;
+        height: 40px;
+        border: 0;
+        border-radius: 11px;
+        background: #ffffff;
+        color: #0f172a;
+        font-size: 12.5px;
+        font-weight: 800;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        transition: background-color 0.15s ease, transform 0.15s ease;
+      }
+
+      .fdr-size-apply-btn:hover {
+        background: #f1f5f9;
+        transform: translateY(-1px);
+      }
+
+      .fdr-size-apply-btn.is-applied {
+        background: rgba(250, 204, 21, 0.16);
+        color: #facc15;
+        border: 1px solid rgba(250, 204, 21, 0.35);
+      }
+
+      .fdr-foot-steps {
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        padding: 10px 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        font-size: 11px;
+        color: #475569;
+        line-height: 1.55;
+      }
+
+      .fdr-size-table-wrap {
+        width: 100%;
+        overflow-x: auto;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+      }
+
+      .fdr-size-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 11.5px;
+        text-align: center;
+      }
+
+      .fdr-size-table th {
+        background: #f8fafc;
+        color: #475569;
+        font-weight: 700;
+        padding: 8px 6px;
+        border-bottom: 1px solid #e2e8f0;
+        white-space: nowrap;
+      }
+
+      .fdr-size-table td {
+        padding: 8px 6px;
+        color: #0f172a;
+        border-bottom: 1px solid #f1f5f9;
+        white-space: nowrap;
+      }
+
+      .fdr-size-table tr:last-child td {
+        border-bottom: 0;
+      }
+
+      .fdr-size-table tr.is-match {
+        background: #eff6ff;
+        font-weight: 800;
+      }
+
+      .fdr-size-table tr.is-selectable {
+        cursor: pointer;
+      }
+
+      .fdr-size-table tr.is-selectable:hover td {
+        background: #f1f5f9;
+      }
+
+      .fdr-size-table tr.is-match td {
+        color: #1565d8;
+      }
+
+      .size-chip.is-recommended {
+        border-color: #1565d8;
+        box-shadow: 0 0 0 1px rgba(21, 101, 216, 0.25);
       }
 
       .detail-specs-grid {
@@ -9098,6 +9390,29 @@
           selectedSize: null,
           detailQuantity: 1,
           detailJustAdded: false,
+          sizeGuideOpen: false,
+          sizeGuideTab: 'calc', // 'calc' | 'chart'
+          sizeProfile: (function () {
+            var defaults = {
+              heightCm: 168,
+              weightKg: 68,
+              fitPref: 'regular', // 'slim' | 'regular' | 'loose'
+              footCm: 24.5,
+              footWidth: 'regular', // 'narrow' | 'regular' | 'wide'
+              kidHeightCm: 115,
+              kidAge: 6,
+            };
+            try {
+              var raw = window.localStorage.getItem('fender_size_profile_v1');
+              if (raw) {
+                var parsed = JSON.parse(raw);
+                if (parsed && typeof parsed === 'object') {
+                  return Object.assign(defaults, parsed);
+                }
+              }
+            } catch (e) {}
+            return defaults;
+          })(),
           sharedRecord: null,
           sharedLoading: false,
           sharedError: null,
@@ -15412,6 +15727,8 @@
           state.photoReviewsLoading = false;
           state.visiblePhotoReviewsLimit = 24;
           state.selectedSize = null;
+          state.sizeGuideOpen = false;
+          state.sizeGuideTab = 'calc';
           if (
             state.productDetail &&
             state.productDetail.sizes &&
@@ -15424,10 +15741,7 @@
           }
           els.productModal.classList.remove('hidden');
           document.body.style.overflow = 'hidden';
-          renderProductModal();
-          var modalSc =
-            els.productModalContent && els.productModalContent.querySelector('.modal-scroll');
-          if (modalSc) modalSc.scrollTop = 0;
+          renderProductModal({ resetScroll: true });
           if (state.hasLiveApi && !product.isCustom) {
             loadLiveProductDetail(state.activeGoodsId);
             // Gentle 90-second cached refresh only while modal stays open & tab is visible
@@ -15586,9 +15900,690 @@
           document.body.style.overflow = '';
         }
 
-        function renderProductModal() {
+        function saveSizeProfile() {
+          try {
+            window.localStorage.setItem(
+              'fender_size_profile_v1',
+              JSON.stringify(state.sizeProfile || {})
+            );
+          } catch (e) {}
+        }
+
+        function parseShoeSizeEu(label) {
+          var raw = String(label || '').trim().toUpperCase();
+          if (!raw) return null;
+          var euMatch = raw.match(/(?:EU|EUR|CN)\s*[-:]?\s*(\d{2}(?:\.\d)?)/);
+          if (euMatch) {
+            var vEu = parseFloat(euMatch[1]);
+            if (vEu >= 18 && vEu <= 49) return vEu;
+          }
+          var bareMatch = raw.match(/^(\d{2}(?:\.\d)?)(?:\s*(?:[-/]\s*(\d{2}(?:\.\d)?)))?$/);
+          if (bareMatch) {
+            var v1 = parseFloat(bareMatch[1]);
+            var v2 = bareMatch[2] ? parseFloat(bareMatch[2]) : v1;
+            if (v1 >= 20 && v1 <= 49 && v2 >= 20 && v2 <= 49) {
+              return (v1 + v2) / 2;
+            }
+          }
+          var usMatch = raw.match(/US\s*[-:]?\s*(\d{1,2}(?:\.\d)?)/);
+          if (usMatch) {
+            var vUs = parseFloat(usMatch[1]);
+            if (vUs >= 4 && vUs <= 15) return Math.round((vUs + 31.5) * 2) / 2;
+          }
+          return null;
+        }
+
+        function parseClothingSizeRank(label) {
+          var raw = String(label || '').trim().toUpperCase();
+          if (!raw) return null;
+          var clean = raw.replace(/\([^)]*\)/g, '').trim();
+          var alphaMap = {
+            XXS: 0, '2XS': 0,
+            XS: 1,
+            S: 2,
+            M: 3,
+            L: 4,
+            XL: 5,
+            XXL: 6, '2XL': 6, '0XL': 6,
+            XXXL: 7, '3XL': 7, '1XL': 7,
+            '4XL': 8, '2XL+': 8,
+            '5XL': 9, '6XL': 10,
+          };
+          if (alphaMap[clean] !== undefined) return { type: 'alpha', val: alphaMap[clean] };
+          var alphaTok = clean.match(/\b(XXS|2XS|XS|S|M|L|XL|XXL|XXXL|0XL|1XL|2XL|3XL|4XL|5XL)\b/);
+          if (alphaTok && alphaMap[alphaTok[1]] !== undefined) {
+            return { type: 'alpha', val: alphaMap[alphaTok[1]] };
+          }
+          var kidY = clean.match(/\b(\d{1,2})\s*(?:-\s*(\d{1,2})\s*)?Y\b/);
+          if (kidY) {
+            var y1 = parseInt(kidY[1], 10);
+            var y2 = kidY[2] ? parseInt(kidY[2], 10) : y1;
+            if (y1 >= 1 && y1 <= 16) return { type: 'kidAge', val: (y1 + y2) / 2 };
+          }
+          var kidCm = clean.match(/^(80|90|100|110|120|130|140|150|160)$/);
+          if (kidCm) {
+            return { type: 'kidCm', val: parseInt(kidCm[1], 10) };
+          }
+          var euNum = clean.match(/(?:EU|EUR)?\s*(32|34|36|38|40|42|44|46|48|50)\b/);
+          if (euNum) {
+            var n = parseInt(euNum[1], 10);
+            var euToRank = { 32: 0, 34: 1, 36: 2, 38: 3, 40: 4, 42: 5, 44: 6, 46: 7, 48: 8, 50: 9 };
+            if (euToRank[n] !== undefined) return { type: 'alpha', val: euToRank[n] };
+          }
+          return null;
+        }
+
+        function detectSizeGuideCategory(product, detail) {
+          var target = detail || product;
+          if (!target) return null;
+          var sizes = (detail && Array.isArray(detail.sizes) ? detail.sizes : []) || [];
+          if (sizes.length === 0) return null;
+
+          var combinedText =
+            String((detail && detail.categoryName) || (product && product.categoryName) || '') +
+            ' ' +
+            String((detail && detail.name) || (product && product.name) || '');
+          var chs = Array.isArray(product && product.channels) ? product.channels : [];
+
+          var SHOE_GUIDE_RE = /(حذاء|أحذية|احذية|صندل|صنادل|سنيكرز|كعب|بوت|شبشب|شباشب|جزمة|كوتشي|لوفر|سبورت قدم|shoe|sneaker|boot|heel|sandal|slipper|loafer|mule|clog|slide)/i;
+          var KIDS_GUIDE_RE = /(أطفال|اطفال|بناتي|ولادي|طفل|طفلة|رضيع|أولاد|بنات صغار|kids|kid|child|baby|toddler|girls|boys)/i;
+          var MEN_GUIDE_RE = /(رجالي|رجال|شبابي|للرجال|men's|mens|\bmen\b)/i;
+
+          var shoeSizeHits = 0;
+          var clothingSizeHits = 0;
+          var kidSizeHits = 0;
+          sizes.forEach(function (sz) {
+            if (!sz || !sz.name) return;
+            if (parseShoeSizeEu(sz.name) !== null) shoeSizeHits++;
+            var r = parseClothingSizeRank(sz.name);
+            if (r) {
+              clothingSizeHits++;
+              if (r.type === 'kidAge' || r.type === 'kidCm') kidSizeHits++;
+            }
+          });
+
+          var isKids =
+            KIDS_GUIDE_RE.test(combinedText) ||
+            chs.indexOf('kids') !== -1 ||
+            kidSizeHits >= 2;
+          var isMen = MEN_GUIDE_RE.test(combinedText) || chs.indexOf('men') !== -1;
+          var subKind = isKids ? 'kids' : isMen ? 'men' : 'women';
+
+          if (
+            chs.indexOf('shoes') !== -1 ||
+            SHOE_GUIDE_RE.test(combinedText) ||
+            (shoeSizeHits >= 2 && clothingSizeHits === 0)
+          ) {
+            return { kind: 'shoes', subKind: subKind };
+          }
+          if (
+            isClothingItem(detail || product) ||
+            isClothingItem(product) ||
+            clothingSizeHits >= 2
+          ) {
+            return { kind: 'clothing', subKind: subKind };
+          }
+          return null;
+        }
+
+        function computeSizeRecommendation(guideCat, detailSizes, profile) {
+          var p = profile || state.sizeProfile;
+          var sizes = Array.isArray(detailSizes) ? detailSizes : [];
+          var alphaLabels = ['XXS', 'XS', 'S', 'M', 'L', 'XL', '2XL', '3XL', '4XL', '5XL'];
+
+          if (guideCat.kind === 'shoes') {
+            var footCm = Math.max(14, Math.min(31.5, Number(p.footCm) || 24.5));
+            var widthExtra = p.footWidth === 'wide' ? 0.85 : p.footWidth === 'narrow' ? 0.3 : 0.5;
+            var insoleCm = Math.round((footCm + widthExtra) * 10) / 10;
+            var idealEu = Math.round((insoleCm + 1.5) * 1.5);
+            idealEu = Math.max(22, Math.min(47, idealEu));
+
+            var bestIdx = -1;
+            var bestDiff = 999;
+            var exactMatchOutOfStock = false;
+
+            sizes.forEach(function (sz, idx) {
+              var eu = parseShoeSizeEu(sz.name);
+              if (eu === null) return;
+              var diff = Math.abs(eu - idealEu);
+              if (diff <= 0.5 && sz.inStock === false) exactMatchOutOfStock = true;
+              if (sz.inStock === false) return;
+              if (diff < bestDiff) {
+                bestDiff = diff;
+                bestIdx = idx;
+              }
+            });
+
+            var matchedSize = bestIdx >= 0 ? sizes[bestIdx] : null;
+            var widthLabel =
+              p.footWidth === 'wide'
+                ? 'قدم عريضة (مع هامش راحة إضافي)'
+                : p.footWidth === 'narrow'
+                  ? 'قدم ضيّقة'
+                  : 'قدم عادية';
+            var reasonText =
+              'بناءً على طول قدمك ' +
+              footCm.toFixed(1) +
+              ' سم (' +
+              widthLabel +
+              ')، الطول الداخلي المثالي للحذاء هو حوالي ' +
+              insoleCm.toFixed(1) +
+              ' سم وهو ما يطابق قياس EU ' +
+              idealEu +
+              '.';
+            if (exactMatchOutOfStock && matchedSize) {
+              reasonText +=
+                ' القياس الدقيق غير متوفر حالياً، لذا رشّحنا لك أقرب قياس متوفر: ' +
+                matchedSize.name +
+                '.';
+            }
+
+            return {
+              idealLabel: 'EU ' + idealEu,
+              idealEu: idealEu,
+              insoleCm: insoleCm,
+              matchedIdx: bestIdx,
+              matchedSize: matchedSize,
+              exactInStock: !exactMatchOutOfStock && bestDiff <= 0.6,
+              reasonText: reasonText,
+            };
+          }
+
+          if (guideCat.subKind === 'kids') {
+            var kHeight = Math.max(75, Math.min(165, Number(p.kidHeightCm) || 115));
+            var kAge = Math.max(1, Math.min(14, Number(p.kidAge) || 6));
+            var targetAge = Math.round((kAge * 0.45 + ((kHeight - 72) / 6.2) * 0.55) * 2) / 2;
+            targetAge = Math.max(1, Math.min(14, targetAge));
+            var targetCm = Math.round(kHeight / 10) * 10;
+
+            var kBestIdx = -1;
+            var kBestDiff = 999;
+            sizes.forEach(function (sz, idx) {
+              if (sz.inStock === false) return;
+              var parsed = parseClothingSizeRank(sz.name);
+              if (!parsed) return;
+              var d = 999;
+              if (parsed.type === 'kidAge') d = Math.abs(parsed.val - targetAge);
+              else if (parsed.type === 'kidCm') d = Math.abs(parsed.val - targetCm) / 8;
+              if (d < kBestDiff) {
+                kBestDiff = d;
+                kBestIdx = idx;
+              }
+            });
+            var kMatched = kBestIdx >= 0 ? sizes[kBestIdx] : null;
+            return {
+              idealLabel: kMatched ? kMatched.name : Math.round(targetAge) + 'Y (' + targetCm + ' سم)',
+              matchedIdx: kBestIdx,
+              matchedSize: kMatched,
+              exactInStock: kBestIdx >= 0,
+              reasonText:
+                'مناسب لطفل بطول ' +
+                kHeight +
+                ' سم وعمر ' +
+                kAge +
+                (kAge === 1 ? ' سنة' : ' سنوات') +
+                ' مع مساحة مريحة للحركة والنمو.',
+            };
+          }
+
+          // Adult Clothing (Women / Men)
+          var h = Math.max(142, Math.min(205, Number(p.heightCm) || 168));
+          var w = Math.max(38, Math.min(145, Number(p.weightKg) || 68));
+          var isMen = guideCat.subKind === 'men';
+          var fitOffset = p.fitPref === 'loose' ? 0.6 : p.fitPref === 'slim' ? -0.45 : 0;
+
+          // Calibrated scoring combining weight (primary) + height adjustment
+          var score = isMen
+            ? (w - 54) / 11 + (h - 172) / 26 + 1.55 + fitOffset
+            : (w - 45) / 9.2 + (h - 163) / 28 + 1.15 + fitOffset;
+          var idealRank = Math.max(1, Math.min(8, Math.round(score)));
+          var idealAlpha = alphaLabels[idealRank] || 'M';
+
+          var cBestIdx = -1;
+          var cBestDiff = 999;
+          var cExactOut = false;
+
+          sizes.forEach(function (sz, idx) {
+            var parsed = parseClothingSizeRank(sz.name);
+            if (!parsed || parsed.type !== 'alpha') return;
+            var diff = Math.abs(parsed.val - idealRank);
+            if (diff === 0 && sz.inStock === false) cExactOut = true;
+            if (sz.inStock === false) return;
+            if (diff < cBestDiff) {
+              cBestDiff = diff;
+              cBestIdx = idx;
+            }
+          });
+
+          var cMatched = cBestIdx >= 0 ? sizes[cBestIdx] : null;
+          var fitTxt =
+            p.fitPref === 'loose'
+              ? 'بقصة واسعة ومريحة'
+              : p.fitPref === 'slim'
+                ? 'بقصة مضبوطة على الجسم'
+                : 'بقصة عادية متوازنة';
+          var cReason =
+            'مناسب لطول ' +
+            h +
+            ' سم ووزن ' +
+            w +
+            ' كغم ' +
+            fitTxt +
+            '، ليمنحك تناسقاً مريحاً ومضموناً عند الارتداء.';
+          if (cExactOut && cMatched) {
+            cReason +=
+              ' المقاس المثالي (' +
+              idealAlpha +
+              ') نفذ حالياً، لذا اخترنا لك أقرب مقاس متوفر: ' +
+              cMatched.name +
+              '.';
+          }
+
+          return {
+            idealLabel: idealAlpha,
+            idealRank: idealRank,
+            matchedIdx: cBestIdx,
+            matchedSize: cMatched,
+            exactInStock: !cExactOut && cBestDiff === 0,
+            reasonText: cReason,
+          };
+        }
+
+        function renderSizeRecommendationCardHtml(rec, selectedSize) {
+          var displayRecLabel = (rec.matchedSize && rec.matchedSize.name) || rec.idealLabel;
+          var isAlreadySelected =
+            Boolean(selectedSize && rec.matchedSize && selectedSize.id === rec.matchedSize.id);
+          return (
+            '<div class="fdr-size-rec-card">' +
+            '<div class="fdr-size-rec-top">' +
+            '<div>' +
+            '<div style="font-size:11px;color:#94a3b8;font-weight:600;">القياس الأنسب والمضمون لك</div>' +
+            '<div class="fdr-size-rec-size font-latin tabular-nums">' +
+            escapeHtml(displayRecLabel) +
+            '</div>' +
+            '</div>' +
+            '<span style="font-size:11px;font-weight:700;color:' +
+            (rec.exactInStock ? '#facc15' : '#93c5fd') +
+            ';">' +
+            (rec.matchedSize ? 'متوفر بالمخزون' : 'قياس مرجعي') +
+            '</span>' +
+            '</div>' +
+            '<p class="fdr-size-rec-note tabular-nums">' +
+            escapeHtml(rec.reasonText) +
+            '</p>' +
+            (rec.matchedIdx >= 0
+              ? '<button type="button" class="fdr-size-apply-btn' +
+                (isAlreadySelected ? ' is-applied' : '') +
+                '" data-apply-rec-size="' +
+                rec.matchedIdx +
+                '">' +
+                icon('check', 15) +
+                '<span>' +
+                (isAlreadySelected
+                  ? 'تم اختيار القياس الأنسب (' + escapeHtml(displayRecLabel) + ')'
+                  : 'اختيار قياس ' + escapeHtml(displayRecLabel) + ' الآن') +
+                '</span></button>'
+              : '') +
+            '</div>'
+          );
+        }
+
+        function renderSizeGuidePanelHtml(guideCat, product, detail, rec) {
+          if (!guideCat || !state.sizeGuideOpen) return '';
+          var p = state.sizeProfile;
+          var sizes = (detail && Array.isArray(detail.sizes) ? detail.sizes : []) || [];
+          var activeTab = state.sizeGuideTab === 'chart' ? 'chart' : 'calc';
+
+          var bodyHtml = '';
+          if (activeTab === 'calc') {
+            if (guideCat.kind === 'shoes') {
+              bodyHtml =
+                '<div class="fdr-size-control">' +
+                '<div class="fdr-size-control-row">' +
+                '<span class="fdr-size-control-label">طول القدم (بالسنتيمتر)</span>' +
+                '<div class="fdr-size-stepper">' +
+                '<button type="button" class="fdr-size-step-btn" data-size-step="footCm" data-step-delta="-0.5" aria-label="تقليل طول القدم">-</button>' +
+                '<span class="fdr-size-val-readout tabular-nums" data-size-readout="footCm">' +
+                Number(p.footCm || 24.5).toFixed(1) +
+                ' سم</span>' +
+                '<button type="button" class="fdr-size-step-btn" data-size-step="footCm" data-step-delta="0.5" aria-label="زيادة طول القدم">+</button>' +
+                '</div></div>' +
+                '<input type="range" class="fdr-size-range" data-size-range="footCm" min="15" max="30.5" step="0.5" value="' +
+                Number(p.footCm || 24.5) +
+                '" />' +
+                '</div>' +
+
+                '<div class="fdr-size-control">' +
+                '<span class="fdr-size-control-label">عرض القدم</span>' +
+                '<div class="fdr-size-seg-grid">' +
+                '<button type="button" class="fdr-size-seg-btn' +
+                (p.footWidth === 'narrow' ? ' active' : '') +
+                '" data-size-pref="footWidth" data-pref-val="narrow">ضيّقة</button>' +
+                '<button type="button" class="fdr-size-seg-btn' +
+                (p.footWidth === 'regular' ? ' active' : '') +
+                '" data-size-pref="footWidth" data-pref-val="regular">عادية</button>' +
+                '<button type="button" class="fdr-size-seg-btn' +
+                (p.footWidth === 'wide' ? ' active' : '') +
+                '" data-size-pref="footWidth" data-pref-val="wide">عريضة</button>' +
+                '</div></div>' +
+
+                '<div class="fdr-foot-steps">' +
+                '<strong style="color:#0f172a;font-size:11.5px;">كيف تقيس طول قدمك بدقة في 30 ثانية؟</strong>' +
+                '<span>1. ضع ورقة بيضاء على الأرض بجانب الحائط وقف عليها مع إلصاق الكعب بالحائط.</span>' +
+                '<span>2. ضع علامة بالقلم أمام أطول إصبع في قدمك.</span>' +
+                '<span>3. قِس المسافة بالمسطرة من حافة الورقة إلى العلامة وأدخل الرقم أعلاه.</span>' +
+                '</div>' +
+                '<div class="fdr-size-rec-slot">' +
+                renderSizeRecommendationCardHtml(rec, state.selectedSize) +
+                '</div>';
+            } else if (guideCat.subKind === 'kids') {
+              bodyHtml =
+                '<div class="fdr-size-control">' +
+                '<div class="fdr-size-control-row">' +
+                '<span class="fdr-size-control-label">طول الطفل</span>' +
+                '<div class="fdr-size-stepper">' +
+                '<button type="button" class="fdr-size-step-btn" data-size-step="kidHeightCm" data-step-delta="-2" aria-label="تقليل الطول">-</button>' +
+                '<span class="fdr-size-val-readout tabular-nums" data-size-readout="kidHeightCm">' +
+                Math.round(Number(p.kidHeightCm) || 115) +
+                ' سم</span>' +
+                '<button type="button" class="fdr-size-step-btn" data-size-step="kidHeightCm" data-step-delta="2" aria-label="زيادة الطول">+</button>' +
+                '</div></div>' +
+                '<input type="range" class="fdr-size-range" data-size-range="kidHeightCm" min="75" max="165" step="1" value="' +
+                Math.round(Number(p.kidHeightCm) || 115) +
+                '" />' +
+                '</div>' +
+
+                '<div class="fdr-size-control">' +
+                '<div class="fdr-size-control-row">' +
+                '<span class="fdr-size-control-label">عمر الطفل</span>' +
+                '<div class="fdr-size-stepper">' +
+                '<button type="button" class="fdr-size-step-btn" data-size-step="kidAge" data-step-delta="-1" aria-label="تقليل العمر">-</button>' +
+                '<span class="fdr-size-val-readout tabular-nums" data-size-readout="kidAge">' +
+                Math.round(Number(p.kidAge) || 6) +
+                ' سنوات</span>' +
+                '<button type="button" class="fdr-size-step-btn" data-size-step="kidAge" data-step-delta="1" aria-label="زيادة العمر">+</button>' +
+                '</div></div>' +
+                '<input type="range" class="fdr-size-range" data-size-range="kidAge" min="1" max="14" step="1" value="' +
+                Math.round(Number(p.kidAge) || 6) +
+                '" />' +
+                '</div>' +
+                '<div class="fdr-size-rec-slot">' +
+                renderSizeRecommendationCardHtml(rec, state.selectedSize) +
+                '</div>';
+            } else {
+              bodyHtml =
+                '<div class="fdr-size-control">' +
+                '<div class="fdr-size-control-row">' +
+                '<span class="fdr-size-control-label">الطول</span>' +
+                '<div class="fdr-size-stepper">' +
+                '<button type="button" class="fdr-size-step-btn" data-size-step="heightCm" data-step-delta="-1" aria-label="تقليل الطول">-</button>' +
+                '<span class="fdr-size-val-readout tabular-nums" data-size-readout="heightCm">' +
+                Math.round(Number(p.heightCm) || 168) +
+                ' سم</span>' +
+                '<button type="button" class="fdr-size-step-btn" data-size-step="heightCm" data-step-delta="1" aria-label="زيادة الطول">+</button>' +
+                '</div></div>' +
+                '<input type="range" class="fdr-size-range" data-size-range="heightCm" min="142" max="202" step="1" value="' +
+                Math.round(Number(p.heightCm) || 168) +
+                '" />' +
+                '</div>' +
+
+                '<div class="fdr-size-control">' +
+                '<div class="fdr-size-control-row">' +
+                '<span class="fdr-size-control-label">الوزن</span>' +
+                '<div class="fdr-size-stepper">' +
+                '<button type="button" class="fdr-size-step-btn" data-size-step="weightKg" data-step-delta="-1" aria-label="تقليل الوزن">-</button>' +
+                '<span class="fdr-size-val-readout tabular-nums" data-size-readout="weightKg">' +
+                Math.round(Number(p.weightKg) || 68) +
+                ' كغم</span>' +
+                '<button type="button" class="fdr-size-step-btn" data-size-step="weightKg" data-step-delta="1" aria-label="زيادة الوزن">+</button>' +
+                '</div></div>' +
+                '<input type="range" class="fdr-size-range" data-size-range="weightKg" min="38" max="135" step="1" value="' +
+                Math.round(Number(p.weightKg) || 68) +
+                '" />' +
+                '</div>' +
+
+                '<div class="fdr-size-control">' +
+                '<span class="fdr-size-control-label">كيف تفضل أن تكون القَصّة؟</span>' +
+                '<div class="fdr-size-seg-grid">' +
+                '<button type="button" class="fdr-size-seg-btn' +
+                (p.fitPref === 'slim' ? ' active' : '') +
+                '" data-size-pref="fitPref" data-pref-val="slim">مضبوطة</button>' +
+                '<button type="button" class="fdr-size-seg-btn' +
+                (p.fitPref === 'regular' ? ' active' : '') +
+                '" data-size-pref="fitPref" data-pref-val="regular">عادية ومريحة</button>' +
+                '<button type="button" class="fdr-size-seg-btn' +
+                (p.fitPref === 'loose' ? ' active' : '') +
+                '" data-size-pref="fitPref" data-pref-val="loose">واسعة</button>' +
+                '</div></div>' +
+                '<div class="fdr-size-rec-slot">' +
+                renderSizeRecommendationCardHtml(rec, state.selectedSize) +
+                '</div>';
+            }
+          } else {
+            // Tab 2: Official product measurements matrix (if available) + Calibrated Fender Reference Table
+            var prodMeasRows = sizes.filter(function (sz) {
+              return sz && Array.isArray(sz.measurements) && sz.measurements.length > 0;
+            });
+            if (prodMeasRows.length > 0) {
+              var colHeaders = [];
+              prodMeasRows[0].measurements.slice(0, 5).forEach(function (m) {
+                colHeaders.push(m.label);
+              });
+              bodyHtml +=
+                '<div style="font-size:11.5px;font-weight:700;color:#334155;">أبعاد هذا المنتج الرسمية (اضغط على الصف لاختيار القياس)</div>' +
+                '<div class="fdr-size-table-wrap"><table class="fdr-size-table tabular-nums"><thead><tr><th>القياس</th>' +
+                colHeaders
+                  .map(function (hLabel) {
+                    return '<th>' + escapeHtml(hLabel) + '</th>';
+                  })
+                  .join('') +
+                '</tr></thead><tbody>';
+              sizes.forEach(function (sz, sIdx) {
+                if (!sz || !Array.isArray(sz.measurements) || sz.measurements.length === 0) return;
+                var isCur = state.selectedSize && state.selectedSize.id === sz.id;
+                var valMap = {};
+                sz.measurements.forEach(function (m) {
+                  valMap[m.label] = m.value;
+                });
+                bodyHtml +=
+                  '<tr class="' +
+                  (isCur ? 'is-match ' : '') +
+                  (sz.inStock !== false ? 'is-selectable' : '') +
+                  '"' +
+                  (sz.inStock !== false ? ' data-chart-pick-idx="' + sIdx + '"' : '') +
+                  '><td><strong>' +
+                  escapeHtml(sz.name) +
+                  '</strong></td>' +
+                  colHeaders
+                    .map(function (hLabel) {
+                      return '<td>' + escapeHtml(valMap[hLabel] || '—') + '</td>';
+                    })
+                    .join('') +
+                  '</tr>';
+              });
+              bodyHtml += '</tbody></table></div>';
+            }
+
+            if (guideCat.kind === 'shoes') {
+              var shoeRows = [
+                { eu: 36, us: '5.5', cm: '22.5 – 23.0' },
+                { eu: 37, us: '6.5', cm: '23.1 – 23.6' },
+                { eu: 38, us: '7.5', cm: '23.7 – 24.2' },
+                { eu: 39, us: '8.0', cm: '24.3 – 24.8' },
+                { eu: 40, us: '8.5', cm: '24.9 – 25.4' },
+                { eu: 41, us: '9.0', cm: '25.5 – 26.0' },
+                { eu: 42, us: '9.5', cm: '26.1 – 26.7' },
+                { eu: 43, us: '10.0', cm: '26.8 – 27.3' },
+                { eu: 44, us: '11.0', cm: '27.4 – 28.0' },
+                { eu: 45, us: '12.0', cm: '28.1 – 28.8' },
+              ];
+              bodyHtml +=
+                '<div style="font-size:11.5px;font-weight:700;color:#334155;">دليل قياسات الأحذية المعتمد (EU / طول القدم)</div>' +
+                '<div class="fdr-size-table-wrap"><table class="fdr-size-table tabular-nums"><thead><tr><th>المقاس (EU)</th><th>المقاس (US)</th><th>طول القدم (سم)</th></tr></thead><tbody>' +
+                shoeRows
+                  .map(function (r) {
+                    var idxInProd = sizes.findIndex(function (s) {
+                      var parsedEu = parseShoeSizeEu(s.name);
+                      return s.inStock !== false && parsedEu !== null && Math.abs(parsedEu - r.eu) <= 0.4;
+                    });
+                    var isMatch = rec && rec.idealEu === r.eu;
+                    return (
+                      '<tr class="' +
+                      (isMatch ? 'is-match ' : '') +
+                      (idxInProd >= 0 ? 'is-selectable' : '') +
+                      '"' +
+                      (idxInProd >= 0 ? ' data-chart-pick-idx="' + idxInProd + '"' : '') +
+                      '><td><strong class="font-latin">EU ' +
+                      r.eu +
+                      '</strong></td><td class="font-latin">' +
+                      r.us +
+                      '</td><td>' +
+                      r.cm +
+                      ' سم</td></tr>'
+                    );
+                  })
+                  .join('') +
+                '</tbody></table></div>';
+            } else {
+              var clothRows =
+                guideCat.subKind === 'men'
+                  ? [
+                      { sz: 'S', kg: '52 – 62', cm: '165 – 173', chest: '92 – 97' },
+                      { sz: 'M', kg: '63 – 73', cm: '170 – 178', chest: '98 – 103' },
+                      { sz: 'L', kg: '74 – 84', cm: '175 – 183', chest: '104 – 109' },
+                      { sz: 'XL', kg: '85 – 95', cm: '178 – 188', chest: '110 – 116' },
+                      { sz: '2XL', kg: '96 – 108', cm: '180 – 192', chest: '117 – 124' },
+                      { sz: '3XL', kg: '109 – 122', cm: '182 – 196', chest: '125 – 132' },
+                    ]
+                  : [
+                      { sz: 'XS', kg: '42 – 49', cm: '152 – 162', chest: '80 – 85' },
+                      { sz: 'S', kg: '50 – 57', cm: '156 – 166', chest: '86 – 90' },
+                      { sz: 'M', kg: '58 – 66', cm: '160 – 170', chest: '91 – 96' },
+                      { sz: 'L', kg: '67 – 76', cm: '162 – 173', chest: '97 – 103' },
+                      { sz: 'XL', kg: '77 – 87', cm: '164 – 175', chest: '104 – 111' },
+                      { sz: '2XL', kg: '88 – 100', cm: '165 – 178', chest: '112 – 120' },
+                    ];
+              bodyHtml +=
+                '<div style="font-size:11.5px;font-weight:700;color:#334155;">جدول قياسات الملابس الاسترشادي (حسب الوزن والطول)</div>' +
+                '<div class="fdr-size-table-wrap"><table class="fdr-size-table tabular-nums"><thead><tr><th>القياس</th><th>الوزن (كغم)</th><th>الطول (سم)</th><th>الصدر (سم)</th></tr></thead><tbody>' +
+                clothRows
+                  .map(function (r) {
+                    var targetRank = parseClothingSizeRank(r.sz);
+                    var idxInProd = sizes.findIndex(function (s) {
+                      var parsed = parseClothingSizeRank(s.name);
+                      return (
+                        s.inStock !== false &&
+                        parsed &&
+                        targetRank &&
+                        parsed.type === 'alpha' &&
+                        parsed.val === targetRank.val
+                      );
+                    });
+                    var isMatch = rec && rec.idealLabel === r.sz;
+                    return (
+                      '<tr class="' +
+                      (isMatch ? 'is-match ' : '') +
+                      (idxInProd >= 0 ? 'is-selectable' : '') +
+                      '"' +
+                      (idxInProd >= 0 ? ' data-chart-pick-idx="' + idxInProd + '"' : '') +
+                      '><td><strong class="font-latin">' +
+                      r.sz +
+                      '</strong></td><td>' +
+                      r.kg +
+                      '</td><td>' +
+                      r.cm +
+                      '</td><td>' +
+                      r.chest +
+                      '</td></tr>'
+                    );
+                  })
+                  .join('') +
+                '</tbody></table></div>';
+            }
+          }
+
+          return (
+            '<div class="fdr-size-panel" data-fdr-size-panel="1">' +
+            '<div class="fdr-size-panel-head">' +
+            '<div style="display:flex;align-items:center;gap:8px;">' +
+            '<span class="fdr-transfer-icon" style="width:30px;height:30px;border-radius:9px;background:#eff6ff;color:#1565d8;">' +
+            icon('ruler', 15) +
+            '</span>' +
+            '<div>' +
+            '<div style="font-size:13px;font-weight:800;color:#0f172a;">مساعد فندر لاختيار القياس</div>' +
+            '<div style="font-size:11px;color:#64748b;">' +
+            (guideCat.kind === 'shoes'
+              ? 'أدخل طول قدمك لنحدد لك مقاس الحذاء الدقيق'
+              : 'أدخل قياساتك لنرشّح لك المقاس الأنسب بثقة') +
+            '</div></div></div>' +
+            '<button type="button" data-toggle-size-guide aria-label="إغلاق مساعد القياس" style="width:28px;height:28px;border-radius:8px;border:1px solid #e2e8f0;background:#ffffff;color:#64748b;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;">' +
+            icon('x', 14) +
+            '</button></div>' +
+            '<div class="fdr-size-tabs">' +
+            '<button type="button" class="fdr-size-tab-btn' +
+            (activeTab === 'calc' ? ' active' : '') +
+            '" data-size-guide-tab="calc">حاسبة القياس الذكية</button>' +
+            '<button type="button" class="fdr-size-tab-btn' +
+            (activeTab === 'chart' ? ' active' : '') +
+            '" data-size-guide-tab="chart">جدول القياسات (سم)</button>' +
+            '</div>' +
+            bodyHtml +
+            '</div>'
+          );
+        }
+
+        function updateLiveSizeFinderInPlace() {
+          var panel = els.productModalContent
+            ? els.productModalContent.querySelector('[data-fdr-size-panel]')
+            : null;
+          if (!panel || !state.selectedProduct) return;
+          var guideCat = detectSizeGuideCategory(state.selectedProduct, state.productDetail);
+          if (!guideCat) return;
+          var p = state.sizeProfile;
+
+          var readoutMap = {
+            footCm: Number(p.footCm || 24.5).toFixed(1) + ' سم',
+            heightCm: Math.round(Number(p.heightCm) || 168) + ' سم',
+            weightKg: Math.round(Number(p.weightKg) || 68) + ' كغم',
+            kidHeightCm: Math.round(Number(p.kidHeightCm) || 115) + ' سم',
+            kidAge: Math.round(Number(p.kidAge) || 6) + ' سنوات',
+          };
+          Object.keys(readoutMap).forEach(function (key) {
+            var ro = panel.querySelector('[data-size-readout="' + key + '"]');
+            if (ro) ro.textContent = readoutMap[key];
+            var rng = panel.querySelector('[data-size-range="' + key + '"]');
+            if (rng && document.activeElement !== rng) {
+              rng.value = String(p[key]);
+            }
+          });
+
+          var sizes =
+            state.productDetail && Array.isArray(state.productDetail.sizes)
+              ? state.productDetail.sizes
+              : [];
+          var rec = computeSizeRecommendation(guideCat, sizes, p);
+          var recSlot = panel.querySelector('.fdr-size-rec-slot');
+          if (recSlot) {
+            recSlot.innerHTML = renderSizeRecommendationCardHtml(rec, state.selectedSize);
+          }
+
+          if (els.productModalContent) {
+            els.productModalContent.querySelectorAll('.size-chip[data-size-idx]').forEach(function (chip) {
+              var idx = Number(chip.getAttribute('data-size-idx'));
+              chip.classList.toggle('is-recommended', rec.matchedIdx >= 0 && idx === rec.matchedIdx);
+            });
+          }
+        }
+
+        function renderProductModal(renderOpts) {
           var product = state.selectedProduct;
           if (!product) return;
+          var shouldResetProdScroll = Boolean(renderOpts && renderOpts.resetScroll);
+          var prevProdScrollEl =
+            !shouldResetProdScroll && els.productModalContent
+              ? els.productModalContent.querySelector('.modal-scroll')
+              : null;
+          var savedProdScrollTop = prevProdScrollEl ? prevProdScrollEl.scrollTop : 0;
           var detail = state.productDetail;
 
           var images =
@@ -15722,21 +16717,39 @@
             colorsHtml += '</div></div>';
           }
 
+          var sizeGuideCat = detectSizeGuideCategory(product, detail);
+          var sizeGuideRec =
+            sizeGuideCat && detail && Array.isArray(detail.sizes)
+              ? computeSizeRecommendation(sizeGuideCat, detail.sizes, state.sizeProfile)
+              : null;
+
           var sizesHtml = '';
           if (detail && detail.sizes && detail.sizes.length > 0) {
             sizesHtml =
               '<div style="display:flex;flex-direction:column;gap:12px;">' +
-              '<div style="display:flex;align-items:center;justify-content:space-between;font-size:12px;">' +
+              '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px;">' +
               '<span style="font-weight:600;">القياس / المواصفة: <span style="font-weight:400;color:#5e5e58;">' +
               escapeHtml(
                 (state.selectedSize && state.selectedSize.name) ||
                   detail.sizes[0].name
               ) +
-              '</span></span><span style="color:#7a7a73;">قياسات فندر المعتمدة</span></div>' +
+              '</span></span>' +
+              (sizeGuideCat
+                ? '<button type="button" class="fdr-size-trigger-btn' +
+                  (state.sizeGuideOpen ? ' active' : '') +
+                  '" data-toggle-size-guide>' +
+                  icon('ruler', 13) +
+                  '<span>' +
+                  (state.sizeGuideOpen ? 'إخفاء مساعد القياس' : 'مساعد اختيار القياس') +
+                  '</span></button>'
+                : '<span style="color:#7a7a73;">قياسات فندر المعتمدة</span>') +
+              '</div>' +
               '<div class="variant-chip-list">';
             detail.sizes.forEach(function (sz, idx) {
               var isSel =
                 state.selectedSize && state.selectedSize.id === sz.id;
+              var isRecChip =
+                Boolean(state.sizeGuideOpen && sizeGuideRec && sizeGuideRec.matchedIdx === idx);
               var szPriceTag = '';
               if (sz.priceIqdDirect > 0 || (sz.priceUsd && sz.priceUsd > 0)) {
                 var rawSzIqd =
@@ -15757,6 +16770,7 @@
               sizesHtml +=
                 '<button type="button" class="size-chip' +
                 (isSel ? ' active' : '') +
+                (isRecChip ? ' is-recommended' : '') +
                 '" data-size-idx="' +
                 idx +
                 '"' +
@@ -15775,22 +16789,26 @@
             });
             sizesHtml += '</div>';
 
+            if (sizeGuideCat && state.sizeGuideOpen) {
+              sizesHtml += renderSizeGuidePanelHtml(sizeGuideCat, product, detail, sizeGuideRec);
+            }
+
             if (
               state.selectedSize &&
               state.selectedSize.measurements &&
               state.selectedSize.measurements.length > 0
             ) {
               sizesHtml +=
-                '<div class="measurements-box"><div style="display:flex;align-items:center;gap:6px;font-weight:600;margin-bottom:6px;">' +
+                '<div class="measurements-box"><div style="display:flex;align-items:center;gap:6px;font-weight:700;color:#0f172a;margin-bottom:6px;">' +
                 icon('ruler', 14) +
                 '<span>أبعاد القياس (' +
                 escapeHtml(state.selectedSize.name) +
-                ')</span></div><div style="display:flex;flex-wrap:wrap;gap:6px 16px;color:#55554e;" class="tabular-nums">';
+                ')</span></div><div style="display:flex;flex-wrap:wrap;gap:6px 16px;color:#475569;" class="tabular-nums">';
               state.selectedSize.measurements.slice(0, 6).forEach(function (m) {
                 sizesHtml +=
                   '<span>' +
                   escapeHtml(m.label) +
-                  ': <strong style="color:#0d0d0d;font-weight:600;">' +
+                  ': <strong style="color:#0f172a;font-weight:700;">' +
                   escapeHtml(m.value) +
                   '</strong></span>';
               });
@@ -16035,6 +17053,18 @@
               ? '<button type="button" id="detail-open-cart-mobile" class="secondary-cta" style="padding:0 14px;">السلة</button>'
               : '') +
             '</div>';
+          if (savedProdScrollTop > 0) {
+            var nextProdScrollEl = els.productModalContent.querySelector('.modal-scroll');
+            if (nextProdScrollEl) {
+              nextProdScrollEl.scrollTop = savedProdScrollTop;
+              requestAnimationFrame(function () {
+                var curProdScrollEl = els.productModalContent.querySelector('.modal-scroll');
+                if (curProdScrollEl && Math.abs(curProdScrollEl.scrollTop - savedProdScrollTop) > 2) {
+                  curProdScrollEl.scrollTop = savedProdScrollTop;
+                }
+              });
+            }
+          }
           hydrateReviewImageThumbnails(els.productModalContent);
         }
 
@@ -16123,7 +17153,7 @@
           els.cartDrawer.classList.remove('hidden');
           document.body.style.overflow = 'hidden';
           refreshCartShareUrl();
-          renderCartDrawer();
+          renderCartDrawer({ resetScroll: true });
           syncCartLiveStock();
         }
 
@@ -16135,8 +17165,15 @@
           document.body.style.overflow = '';
         }
 
-        function renderCartDrawer() {
+        function renderCartDrawer(renderOpts) {
           if (!state.cartOpen) return;
+          var shouldResetScroll = Boolean(renderOpts && renderOpts.resetScroll);
+          var prevScrollEl =
+            !shouldResetScroll && els.cartDrawerPanel
+              ? els.cartDrawerPanel.querySelector('.modal-scroll')
+              : null;
+          var savedCartScrollTop = prevScrollEl ? prevScrollEl.scrollTop : 0;
+
           var priorOrdersCount = getUserPriorOrdersCount();
           var walletBal = getAvailableWalletIqd();
           var promoPercent = state.appliedPromo ? Number(state.appliedPromo.percent) || 0 : 0;
@@ -16971,6 +18008,18 @@
             footerCtaHtml;
 
           els.cartDrawerPanel.setAttribute('data-order-message', orderMessage);
+          if (savedCartScrollTop > 0) {
+            var nextCartScrollEl = els.cartDrawerPanel.querySelector('.modal-scroll');
+            if (nextCartScrollEl) {
+              nextCartScrollEl.scrollTop = savedCartScrollTop;
+              requestAnimationFrame(function () {
+                var curCartScrollEl = els.cartDrawerPanel.querySelector('.modal-scroll');
+                if (curCartScrollEl && Math.abs(curCartScrollEl.scrollTop - savedCartScrollTop) > 2) {
+                  curCartScrollEl.scrollTop = savedCartScrollTop;
+                }
+              });
+            }
+          }
           hydrateReceiptThumbnails(els.cartDrawerPanel);
         }
 
@@ -20823,6 +21872,68 @@
             }
             return;
           }
+          if (target.closest('[data-toggle-size-guide]')) {
+            state.sizeGuideOpen = !state.sizeGuideOpen;
+            renderProductModal();
+            return;
+          }
+          var sgTabBtn = target.closest('[data-size-guide-tab]');
+          if (sgTabBtn) {
+            state.sizeGuideTab = sgTabBtn.getAttribute('data-size-guide-tab') === 'chart' ? 'chart' : 'calc';
+            renderProductModal();
+            return;
+          }
+          var sgStepBtn = target.closest('[data-size-step]');
+          if (sgStepBtn) {
+            var stepKey = sgStepBtn.getAttribute('data-size-step');
+            var delta = parseFloat(sgStepBtn.getAttribute('data-step-delta') || '0');
+            var bounds = {
+              footCm: [15, 30.5],
+              heightCm: [142, 202],
+              weightKg: [38, 135],
+              kidHeightCm: [75, 165],
+              kidAge: [1, 14],
+            };
+            if (stepKey && bounds[stepKey] && Number.isFinite(delta)) {
+              var nextVal = Math.round(((Number(state.sizeProfile[stepKey]) || 0) + delta) * 10) / 10;
+              state.sizeProfile[stepKey] = Math.max(bounds[stepKey][0], Math.min(bounds[stepKey][1], nextVal));
+              saveSizeProfile();
+              updateLiveSizeFinderInPlace();
+            }
+            return;
+          }
+          var sgPrefBtn = target.closest('[data-size-pref]');
+          if (sgPrefBtn) {
+            var prefKey = sgPrefBtn.getAttribute('data-size-pref');
+            var prefVal = sgPrefBtn.getAttribute('data-pref-val');
+            if ((prefKey === 'fitPref' || prefKey === 'footWidth') && prefVal) {
+              state.sizeProfile[prefKey] = prefVal;
+              saveSizeProfile();
+              renderProductModal();
+            }
+            return;
+          }
+          var applyRecBtn = target.closest('[data-apply-rec-size]') || target.closest('[data-chart-pick-idx]');
+          if (applyRecBtn && state.productDetail && state.productDetail.sizes) {
+            var recAttr =
+              applyRecBtn.getAttribute('data-apply-rec-size') ||
+              applyRecBtn.getAttribute('data-chart-pick-idx');
+            var recIdx = Number(recAttr);
+            var recPicked = state.productDetail.sizes[recIdx];
+            if (recPicked && recPicked.inStock !== false) {
+              state.selectedSize = recPicked;
+              var recMaxStock = getSelectedSizeMaxStock();
+              if (recMaxStock > 0 && state.detailQuantity > recMaxStock) {
+                state.detailQuantity = recMaxStock;
+              }
+              var recImg = safeImgUrl(recPicked.image || recPicked.mainImage || recPicked.swatchImage);
+              if (recImg) switchDetailImageToUrl(recImg);
+              state.detailJustAdded = false;
+              renderProductModal();
+              showToast('تم اختيار القياس الأنسب لك: ' + recPicked.name);
+            }
+            return;
+          }
           var sizeBtn = target.closest('[data-size-idx]');
           if (sizeBtn && state.productDetail && state.productDetail.sizes) {
             var sIdx = Number(sizeBtn.getAttribute('data-size-idx'));
@@ -21631,6 +22742,16 @@
           if (t.hasAttribute && t.hasAttribute('data-repl-field') && state.adminReplacementDraft) {
             var rField = t.getAttribute('data-repl-field');
             state.adminReplacementDraft[rField] = t.value;
+            return;
+          }
+          if (t.hasAttribute && t.hasAttribute('data-size-range')) {
+            var rngKey = t.getAttribute('data-size-range');
+            var rngVal = parseFloat(t.value);
+            if (rngKey && Number.isFinite(rngVal)) {
+              state.sizeProfile[rngKey] = rngVal;
+              saveSizeProfile();
+              updateLiveSizeFinderInPlace();
+            }
             return;
           }
           if (!t.id) return;
