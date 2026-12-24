@@ -4682,7 +4682,7 @@
 
       .fdr-track-nodes-row {
         display: grid;
-        grid-template-columns: repeat(4, minmax(0, 1fr));
+        grid-template-columns: repeat(5, minmax(0, 1fr));
         gap: 6px;
       }
 
@@ -7563,14 +7563,22 @@
         }
 
         var IQD_EXCHANGE_RATE = 1520;
-        var PRICE_INCREASE_MULTIPLIER = 1.15;
+        var PRICE_INCREASE_MULTIPLIER = 1.4375;
         var FIRST_ORDER_DISCOUNT_PERCENT = 0;
         var FREE_DELIVERY_FIRST_ORDERS_LIMIT = 3;
         var FREE_DELIVERY_MIN_ITEMS_EXCEED = 10;
         var STANDARD_DELIVERY_FEE_IQD = 5000;
         var REFERRAL_PERCENT = 3;
+        var REFERRAL_REWARD_LOW_IQD = 1500;
+        var REFERRAL_REWARD_HIGH_IQD = 3000;
+        var REFERRAL_REWARD_THRESHOLD_IQD = 100000;
         var REFERRAL_REWARD_IQD = 3000;
-        var REFERRAL_MIN_ORDER_IQD = 100000;
+        var REFERRAL_MIN_ORDER_IQD = 0;
+        function computeReferralRewardIqd(orderAmountIqd) {
+          return (Number(orderAmountIqd) || 0) >= REFERRAL_REWARD_THRESHOLD_IQD
+            ? REFERRAL_REWARD_HIGH_IQD
+            : REFERRAL_REWARD_LOW_IQD;
+        }
         var CART_STORAGE_KEY = 'fender_store_cart_v3';
         var ADMIN_EMAIL = 'goosiq10@gmail.com';
         var DEFAULT_SUPPORT_WHATSAPP = '07732773761';
@@ -9189,7 +9197,7 @@
           var firstOrderPct = 0;
           var isReferralPromo = Boolean(opts.isReferralPromo);
           var promoMinOrderIqd = isReferralPromo
-            ? REFERRAL_MIN_ORDER_IQD
+            ? 0
             : Math.max(0, Math.round(Number(opts.promoMinOrderIqd) || 0));
           var promoMeetsMinimum =
             promoMinOrderIqd <= 0 || saleSubtotalIqd > promoMinOrderIqd;
@@ -9242,7 +9250,7 @@
               : 0;
           var referralRewardIqd =
             isReferralPromo && referralMeetsMinimum && afterDiscountsIqd > 0
-              ? REFERRAL_REWARD_IQD
+              ? computeReferralRewardIqd(afterDiscountsIqd)
               : 0;
 
           return {
@@ -9578,10 +9586,13 @@
           reviewModal: {
             open: false,
             orderId: '',
-            goodsId: '',
+            goodsId: 'ORDER',
             productName: '',
             productImage: '',
+            orderThumbs: [],
+            itemCount: 0,
             rating: 5,
+            comment: '',
             images: [],
             uploading: false,
             submitting: false,
@@ -10337,7 +10348,7 @@
               }
               if (state.authUser && rData.ownerId === state.authUser.uid) {
                 throw new Error(
-                  'لا يمكنك استخدام كود الدعوة الخاص بك شخصياً — شاركه مع أصدقائك ليحصلوا على خصم 3% (للطلبات التي تتجاوز 100,000 د.ع) وتربح 3,000 د.ع لمحفظتك بعد تسليم الطلب بالكامل.'
+                  'لا يمكنك استخدام كود الدعوة الخاص بك شخصياً — شاركه مع أصدقائك ليحصلوا على خصم 3% على أي طلب، وتربح 1,500 د.ع إذا كان الطلب أقل من 100,000 د.ع أو 3,000 د.ع إذا كان 100,000 د.ع فأكثر بعد تحويل الطلب إلى تم التسليم.'
                 );
               }
               if (hasUserUsedAnyReferralCode()) {
@@ -10345,19 +10356,11 @@
                   'لقد استخدمت كود إحالة سابقاً؛ يحق لكل مستخدم استخدام كود إحالة واحد فقط لمرة واحدة ولا يمكن استخدام أي كود إحالة آخر. يمكنك الاستفادة من أكواد الخصم المقدمة من فندر.'
                 );
               }
-              var curCartSubtotal = getCartSaleSubtotalIqd(state.cartItems);
-              if (curCartSubtotal <= REFERRAL_MIN_ORDER_IQD) {
-                throw new Error(
-                  'كود الإحالة (خصم 3%) يُستخدم فقط مع الطلبات التي تتجاوز قيمتها 100,000 د.ع (قيمة سلتك الحالية: ' +
-                    formatIqd(curCartSubtotal) +
-                    ').'
-                );
-              }
               return {
                 code: String(rData.code || code),
                 percent: REFERRAL_PERCENT,
-                minOrderIqd: REFERRAL_MIN_ORDER_IQD,
-                label: 'خصم كود إحالة (3% للطلبات فوق 100,000 د.ع)',
+                minOrderIqd: 0,
+                label: 'خصم كود إحالة (3% على أي طلب)',
                 isReferral: true,
                 ownerId: String(rData.ownerId || ''),
               };
@@ -11433,14 +11436,6 @@
               renderCartDrawer();
               return;
             }
-            var checkedSubtotal = getCartSaleSubtotalIqd(state.cartItems);
-            if (checkedSubtotal <= REFERRAL_MIN_ORDER_IQD) {
-              state.placingOrder = false;
-              state.orderActionError =
-                'كود الإحالة (خصم 3%) يعمل فقط مع الطلبات التي تتجاوز قيمتها 100,000 د.ع. أضف منتجات أخرى لتتجاوز 100,000 د.ع أو قم بإزالة كود الإحالة.';
-              renderCartDrawer();
-              return;
-            }
           } else if (state.appliedPromo && Number(state.appliedPromo.minOrderIqd) > 0) {
             var checkedCouponSub = getCartSaleSubtotalIqd(state.cartItems);
             var reqMinCoupon = Math.round(Number(state.appliedPromo.minOrderIqd) || 0);
@@ -11670,7 +11665,9 @@
                 safeSubtotalOriginalIqd,
                 Math.max(0, Math.trunc(Math.round(Number(summary.promoDiscountIqd || 0))) || 0)
               );
-              orderPayload.referralRewardIqd = REFERRAL_REWARD_IQD;
+              orderPayload.referralRewardIqd = computeReferralRewardIqd(
+                safeTotalAfterDiscountIqd + safeWalletUsedIqd - safeShippingFeeIqd
+              );
               orderPayload.referralCredited = false;
             } else {
               orderPayload.promoCode = cleanPromoCode;
@@ -12516,11 +12513,11 @@
               kind: 'delivered',
               activeStep: 5,
               badgeCls: 'order-status-delivered',
-              badgeLabel: 'تم التوصيل بنجاح',
-              dayLabel: 'مكتمل 100%',
+              badgeLabel: 'تم التسليم',
+              dayLabel: 'تم التسليم 100%',
               confirmedDateStr: confirmedDateStr,
               etaWindowStr: 'تم التسليم',
-              hint: 'تم تسليم الشحنة بنجاح إلى عنوانك في العراق.',
+              hint: 'تم تسليم الشحنة بنجاح إلى عنوانك في العراق بتأكيد إدارة متجر فندر.',
             };
           }
 
@@ -12882,16 +12879,16 @@
           var progressPct = isCancelled
             ? 0
             : isPending
-              ? 8
+              ? 6
               : isDelivered
                 ? 100
                 : activeStep === 1
-                  ? 25
+                  ? 20
                   : activeStep === 2
-                    ? 52
+                    ? 40
                     : activeStep === 3
-                      ? 78
-                      : 94;
+                      ? 62
+                      : 82;
 
           var headerIconName = isCancelled
             ? 'x'
@@ -12907,17 +12904,19 @@
                       ? 'planeLand'
                       : 'truck';
 
-          var stageCodes = ['HUB', 'AUH', 'BGW', 'IRQ'];
-          var stageShortLabels = ['التجهيز', 'أبو ظبي', 'بغداد', 'التوصيل'];
+          var stageCodes = ['HUB', 'AUH', 'BGW', 'IRQ', 'DONE'];
+          var stageShortLabels = ['التجهيز', 'أبو ظبي', 'بغداد', 'التوصيل', 'تم التسليم'];
           var stageDescs = [
             'يتم فحص القطع وتغليفها وتجهيزها للشحن الجوي داخل مستودعات فندر.',
             'غادرت الشحنة مستودعات التجهيز وهي في طريقها جواً إلى مطار أبو ظبي الدولي.',
             'وصلت الشحنة الأجواء العراقية باتجاه مطار بغداد الدولي وإجراءات التخليص الجمركي.',
             'وصلت الشحنة إلى ' + govName + ' وهي الآن مع مندوب فندر للتوصيل — يرجى إبقاء هاتفك متاحاً.',
+            'تم تسليم الشحنة بنجاح إلى عنوانك في ' + govName + ' بتأكيد إدارة متجر فندر.',
           ];
 
-          var activeSummaryText =
-            activeStep >= 1 && activeStep <= 4
+          var activeSummaryText = isDelivered
+            ? stageDescs[4]
+            : activeStep >= 1 && activeStep <= 4
               ? stageDescs[activeStep - 1]
               : t.hint;
 
@@ -12966,11 +12965,13 @@
               stageCodes
                 .map(function (code, idx) {
                   var stNum = idx + 1;
-                  var cls = activeStep > stNum ? ' is-done' : activeStep === stNum ? ' is-active' : '';
+                  var isNodeDone = isDelivered || activeStep > stNum;
+                  var isNodeActive = !isDelivered && activeStep === stNum;
+                  var cls = isNodeDone ? ' is-done' : isNodeActive ? ' is-active' : '';
                   return (
                     '<div class="fdr-track-node' + cls + '">' +
                     '<span class="fdr-track-node-dot font-latin">' +
-                    (activeStep > stNum ? icon('check', 12) : stNum) +
+                    (isNodeDone ? icon('check', 12) : stNum) +
                     '</span>' +
                     '<span class="fdr-track-node-code font-latin">' + code + '</span>' +
                     '<span class="fdr-track-node-label">' + stageShortLabels[idx] + '</span>' +
@@ -13023,20 +13024,29 @@
               '</span></div>' +
               '</div>';
 
+            var allStages = ORDER_ROUTE_STAGES.concat([
+              {
+                step: 5,
+                range: 'بتأكيد الإدارة',
+                title: 'تم التسليم',
+                city: govName,
+                iconName: 'check',
+              },
+            ]);
             var milestonesHtml =
               '<div class="fender-journey-ledger">' +
               '<div class="fender-ledger-heading">' +
               '<span>مراحل الشحن والتسليم</span>' +
               '<span class="tabular-nums">' +
               (isDelivered
-                ? '4 / 4 مكتملة'
+                ? '5 / 5 مكتملة'
                 : isPending
-                  ? '0 / 4 قيد التفعيل'
-                  : 'المرحلة ' + activeStep + ' من 4') +
+                  ? '0 / 5 قيد التفعيل'
+                  : 'المرحلة ' + activeStep + ' من 5') +
               '</span></div>' +
-              ORDER_ROUTE_STAGES.map(function (st, idx) {
-                var isDone = activeStep > st.step;
-                var isActive = activeStep === st.step;
+              allStages.map(function (st, idx) {
+                var isDone = isDelivered ? st.step <= 5 : activeStep > st.step;
+                var isActive = !isDelivered && activeStep === st.step;
                 var cls = isActive ? ' is-active' : isDone ? ' is-done' : '';
                 var stTitle =
                   st.step === 4
@@ -13046,7 +13056,9 @@
                   ? 'تم الإنجاز'
                   : isActive
                     ? 'جارٍ الآن'
-                    : 'مرحلة قادمة';
+                    : st.step === 5
+                      ? 'بانتظار تأكيد التسليم'
+                      : 'مرحلة قادمة';
                 return (
                   '<div class="fender-milestone' + cls + '">' +
                   '<span class="fender-milestone-dot">' +
@@ -13069,7 +13081,7 @@
                   '<span class="fender-milestone-state">' +
                   escapeHtml(stateLabel) +
                   '</span></span></div>' +
-                  (isActive
+                  (isActive || (isDelivered && st.step === 5)
                     ? '<div class="fender-milestone-desc">' +
                       escapeHtml(stageDescs[idx] || t.hint) +
                       '</div>'
@@ -13306,7 +13318,7 @@
             var refShareMsg =
               'استخدم كود الدعوة الخاص بي (' +
               myRefCode +
-              ') في متجر فندر واحصل على خصم 3% على الطلبات فوق 100,000 د.ع مع توصيل مجاني لأول 3 طلبات!';
+              ') في متجر فندر واحصل على خصم 3% على أي طلب مع توصيل مجاني لأول 3 طلبات!';
             var waShareHref =
               'https://wa.me/?text=' + encodeURIComponent(refShareMsg + '\n' + window.location.href.split('?')[0].split('#')[0]);
             var remainingFreeDel = getRemainingFreeDeliveryOrders();
@@ -13327,9 +13339,9 @@
               '</div>' +
               '<div class="cart-card" style="padding:16px;display:flex;flex-direction:column;gap:12px;">' +
               '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
-              '<h3 style="margin:0;font-size:14.5px;font-weight:700;">كود الدعوة الخاص بك (3% للأصدقاء و 3,000 د.ع لك)</h3>' +
+              '<h3 style="margin:0;font-size:14.5px;font-weight:700;">كود الدعوة الخاص بك (3% لأي طلب · ربح 1,500 إلى 3,000 د.ع)</h3>' +
               '<span style="font-size:11px;font-weight:700;color:#854d0e;">للأصدقاء فقط</span></div>' +
-              '<p style="margin:0;font-size:12px;color:#5e5e58;line-height:1.6;">أرسل هذا الكود لزملائك وأصدقائك: يحق لكل صديق استخدام كود إحالة واحد فقط لمرة واحدة ليحصل على <strong>خصم 3%</strong> على الطلبات التي تتجاوز قيمتها <strong>100,000 د.ع</strong>، وبعد تسليم الطلب للزبون بالكامل يُضاف لك تلقائياً <strong>3,000 د.ع</strong> كرصيد في محفظتك! (لا يمكن استخدام هذا الكود لطلبك الشخصي).</p>' +
+              '<p style="margin:0;font-size:12px;color:#5e5e58;line-height:1.6;">أرسل هذا الكود لزملائك وأصدقائك: يحق لكل صديق استخدام كود إحالة واحد فقط لمرة واحدة ليحصل على <strong>خصم 3% على أي مبلغ للطلب</strong>! وعندما تتحول حالة طلبه إلى <strong>تم التسليم</strong>، يُضاف إلى محفظتك تلقائياً <strong>1,500 د.ع</strong> إذا كان الطلب أقل من 100,000 د.ع، أو <strong>3,000 د.ع</strong> إذا كان الطلب 100,000 د.ع فأكثر. (لا يمكن استخدام هذا الكود لطلبك الشخصي).</p>' +
               '<div class="referral-code-box">' +
               '<div><div style="font-size:11px;color:#713f12;">كود الدعوة الحصري</div>' +
               '<div class="font-latin" dir="ltr" style="font-size:20px;font-weight:800;letter-spacing:0.06em;color:#0d0d0d;">' +
@@ -13375,7 +13387,7 @@
                         lg.kind === 'compensation'
                           ? 'تعويض مباشر'
                           : lg.kind === 'referral_reward'
-                            ? 'مكافأة دعوة صديق (3,000 د.ع)'
+                            ? 'مكافأة دعوة صديق (' + formatIqd(lg.amountIqd || 0) + ')'
                             : 'إضافة رصيد من الإدارة';
                       return (
                         '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 11px;border-radius:10px;background:#fafaf6;border:1px solid #e6e6e0;">' +
@@ -13485,17 +13497,45 @@
                 }
 
                 var isOrderDelivered = ord.status === 'delivered';
+                var orderReviewKey = makeReviewDocId(ord.orderId, 'ORDER');
+                var existingOrderRev = state.userReviewsMap
+                  ? state.userReviewsMap[orderReviewKey]
+                  : null;
+                var wholeOrderRateHtml = '';
+                if (isOrderDelivered && ord.orderId) {
+                  if (existingOrderRev) {
+                    wholeOrderRateHtml =
+                      '<div class="delivered-rate-banner" style="background:#f0fdf4;border-color:#bbf7d0;color:#166534;flex-direction:column;align-items:flex-start;gap:4px;">' +
+                      '<span style="display:inline-flex;align-items:center;gap:6px;font-weight:700;">' +
+                      icon('check', 14) +
+                      '<span>شكراً لك! تم تقييم هذا الطلب بالكامل (★ ' +
+                      Number(existingOrderRev.rating || 5) +
+                      ' من 5)</span></span>' +
+                      (existingOrderRev.comment
+                        ? '<span style="font-size:11.5px;color:#14532d;font-weight:500;">«' +
+                          escapeHtml(existingOrderRev.comment) +
+                          '»</span>'
+                        : '') +
+                      '</div>';
+                  } else {
+                    wholeOrderRateHtml =
+                      '<div class="delivered-rate-banner" style="justify-content:space-between;flex-wrap:wrap;gap:8px;">' +
+                      '<span style="display:inline-flex;align-items:center;gap:6px;font-weight:700;">' +
+                      icon('star', 14) +
+                      '<span>تم تسليم طلبك! شاركنا رأيك بتقييم الطلب ككل</span></span>' +
+                      '<button type="button" class="cust-rate-item-btn" data-open-review-order="' +
+                      escapeHtml(ord.orderId) +
+                      '" data-open-review-gid="ORDER">' +
+                      icon('star', 12) +
+                      '<span>قيّم الطلب ككل</span></button>' +
+                      '</div>';
+                  }
+                }
                 var itemsSectionHtml = '';
                 if (ordItems.length > 0) {
                   itemsSectionHtml =
                     '<div class="cust-items-block">' +
-                    (isOrderDelivered
-                      ? '<div class="delivered-rate-banner">' +
-                        '<span style="display:inline-flex;align-items:center;gap:6px;font-weight:700;">' +
-                        icon('star', 14) +
-                        '<span>تم تسليم طلبك! يمكنك الآن تقييم منتجات هذا الطلب وإضافة صورك</span></span>' +
-                        '</div>'
-                      : '') +
+                    wholeOrderRateHtml +
                     '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">' +
                     '<span style="font-size:12px;font-weight:800;color:#0d0d0d;display:inline-flex;align-items:center;gap:6px;">' +
                     icon('bag', 14) +
@@ -13510,35 +13550,6 @@
                         var qty = Math.max(1, Number(it.quantity || 1));
                         var unitIqd = itemUnitIqd(it);
                         var attrs = [it.colorName, it.size].filter(Boolean).join(' · ');
-                        var itemCleanGid = sanitizeReviewGoodsId(
-                          it.goodsId || it.productId || it.sku || ('item' + itemIdx)
-                        );
-                        var itemRevKey = makeReviewDocId(ord.orderId, itemCleanGid);
-                        var existingRev = state.userReviewsMap
-                          ? state.userReviewsMap[itemRevKey]
-                          : null;
-                        var rateActionHtml = '';
-                        if (isOrderDelivered && ord.orderId && itemCleanGid) {
-                          if (existingRev) {
-                            rateActionHtml =
-                              '<div style="margin-top:6px;">' +
-                              '<span class="cust-rated-chip">' +
-                              icon('check', 12) +
-                              '<span>تم التقييم (★ ' +
-                              Number(existingRev.rating || 5) +
-                              ')</span></span></div>';
-                          } else {
-                            rateActionHtml =
-                              '<div style="margin-top:6px;">' +
-                              '<button type="button" class="cust-rate-item-btn" data-open-review-order="' +
-                              escapeHtml(ord.orderId) +
-                              '" data-open-review-gid="' +
-                              escapeHtml(itemCleanGid) +
-                              '">' +
-                              icon('star', 12) +
-                              '<span>قيّم هذا المنتج</span></button></div>';
-                          }
-                        }
                         return (
                           '<div class="cust-item-row">' +
                           '<button type="button" data-open-fender-order-item="1" data-order-id="' +
@@ -13571,7 +13582,6 @@
                               escapeHtml(attrs) +
                               '</div>'
                             : '') +
-                          rateActionHtml +
                           '</div>' +
                           '<div class="tabular-nums" style="text-align:left;flex-shrink:0;">' +
                           '<div style="font-size:12px;font-weight:800;color:#0d0d0d;">' +
@@ -14268,9 +14278,9 @@
             ghostAttr: 'data-hero-action="cart"',
           },
           {
-            eyebrow: 'هدية رأس السنة للأصدقاء · محفظة فندر 3% + 3,000 د.ع',
-            title: 'شارك كودك في موسم الأعياد ليحصل أصدقاؤك على 3% خصم وتربح 3,000 د.ع',
-            sub: 'خصم 3% للطلبات فوق 100,000 د.ع، وتُضاف 3,000 د.ع لمحفظتك تلقائياً بعد تسليم الطلب بالكامل، مع توصيل مجاني لأول 3 طلبات.',
+            eyebrow: 'هدية الأصدقاء · محفظة فندر 3% + حتى 3,000 د.ع',
+            title: 'شارك كودك ليحصل أصدقاؤك على 3% خصم على أي طلب وتربح حتى 3,000 د.ع',
+            sub: 'خصم 3% لأي مبلغ طلب، وتُضاف 1,500 د.ع (للأقل من 100,000 د.ع) أو 3,000 د.ع (لـ 100,000 د.ع فأكثر) لمحفظتك بعد تم التسليم.',
             ctaText: 'عرض محفظتي وكودي',
             ctaAttr: 'data-hero-action="wallet"',
             ghostText: 'تصفح الأقسام',
@@ -14411,7 +14421,7 @@
               '<span class="hero-mini-icon-box" style="background:#f5c84c;color:#0f2419;">' +
               icon('wallet', 20) +
               '</span>' +
-              '<div><div class="hero-mini-title">هدية الدعوة 3% + 3,000 د.ع</div><div class="hero-mini-sub">شارك كودك في الأعياد واكسب رصيداً</div></div>' +
+              '<div><div class="hero-mini-title">هدية الدعوة 3% + حتى 3,000 د.ع</div><div class="hero-mini-sub">لأي طلب · ربح فوري لمحفظتك بعد التسليم</div></div>' +
               '</button>' +
               '</div>';
 
@@ -15697,30 +15707,7 @@
             }
           }
 
-          var deliveredMatch = findDeliveredOrderForGoods(activeGid);
           var eligibleBannerHtml = '';
-          if (deliveredMatch && !deliveredMatch.alreadyRated) {
-            eligibleBannerHtml =
-              '<div class="pm-rate-eligible-banner">' +
-              '<span style="font-weight:700;">لقد تم تسليم هذا المنتج في طلبك #' +
-              escapeHtml(deliveredMatch.orderId) +
-              '</span>' +
-              '<button type="button" class="cust-rate-item-btn" data-open-review-order="' +
-              escapeHtml(deliveredMatch.orderId) +
-              '" data-open-review-gid="' +
-              escapeHtml(deliveredMatch.goodsId) +
-              '">' +
-              icon('star', 12) +
-              '<span>قيّم المنتج الآن</span></button></div>';
-          } else if (deliveredMatch && deliveredMatch.alreadyRated) {
-            eligibleBannerHtml =
-              '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;border-radius:10px;background:#f0fdf4;border:1px solid #bbf7d0;font-size:12px;color:#166534;font-weight:700;">' +
-              '<span>شكراً لك! قمت بتقييم هذا المنتج بـ ' +
-              Number(
-                (deliveredMatch.existingReview && deliveredMatch.existingReview.rating) || 5
-              ) +
-              ' نجوم.</span></div>';
-          }
 
           var cardsHtml = '';
 
@@ -15847,7 +15834,7 @@
           } else {
             bodyHtml =
               '<div style="padding:14px;border-radius:11px;background:#fafaf7;border:1px dashed #dfdfd7;font-size:12px;color:#66665f;text-align:center;">' +
-              'لا توجد صور تقييمات لهذا المنتج بعد. يمكنك تقييمه وإضافة صورك بعد استلام طلبك.' +
+              'لا توجد صور تقييمات لهذا المنتج حالياً.' +
               '</div>';
           }
 
@@ -16049,7 +16036,7 @@
           if (!resolvedInStock) renderCatalog();
         }
 
-        var CLIENT_STOCK_CACHE_TTL_MS = 60000; // 1 minute live availability refresh
+        var CLIENT_STOCK_CACHE_TTL_MS = 15000; // 15-second live availability refresh
         var CLIENT_CATALOG_CACHE_TTL_MS = 720000; // 12 min client RAM cache for instant category switching
         var CLIENT_REVIEWS_CACHE_TTL_MS = 600000;
         var clientLiveStockCache = {};
@@ -16106,11 +16093,26 @@
             });
         }
 
+        var storefrontVisibilityBound = false;
         function startStorefrontStockSyncTimer() {
+          if (!storefrontVisibilityBound && typeof document !== 'undefined') {
+            storefrontVisibilityBound = true;
+            document.addEventListener('visibilitychange', function () {
+              if (document.visibilityState === 'visible') {
+                runStorefrontMinuteStockCheck();
+                if (state.selectedProduct && !state.selectedProduct.isCustom) {
+                  pollActiveModalLiveStock(true);
+                }
+                if (state.cartOpen) {
+                  syncCartLiveStock(true);
+                }
+              }
+            });
+          }
           if (storefrontStockSyncTimer) return;
           storefrontStockSyncTimer = setInterval(function () {
             runStorefrontMinuteStockCheck();
-          }, 60000);
+          }, 20000);
         }
 
         function getCachedClientEntry(store, key) {
@@ -16359,9 +16361,9 @@
           renderProductModal({ resetScroll: true });
           if (state.hasLiveApi && !product.isCustom) {
             loadLiveProductDetail(state.activeGoodsId);
-            // Gentle 90-second cached refresh only while modal stays open & tab is visible
+            // Live real-time stock refresh while modal stays open & tab is visible
             modalLiveStockTimer = setInterval(function () {
-              pollActiveModalLiveStock(false);
+              pollActiveModalLiveStock(true);
             }, CLIENT_STOCK_CACHE_TTL_MS);
           }
           void loadFirestoreProductReviews(state.activeGoodsId);
@@ -16387,6 +16389,25 @@
           return true;
         }
 
+        function restoreDetailBaseImage() {
+          if (!state.productDetail) return false;
+          var activeCol =
+            Array.isArray(state.productDetail.colors)
+              ? state.productDetail.colors.find(function (c) {
+                  return c && c.active;
+                })
+              : null;
+          var baseImg =
+            (activeCol && safeImgUrl(activeCol.mainImage || activeCol.swatchImage)) ||
+            (Array.isArray(state.productDetail._baseImages) && safeImgUrl(state.productDetail._baseImages[0])) ||
+            (Array.isArray(state.productDetail.images) && safeImgUrl(state.productDetail.images[0])) ||
+            '';
+          if (baseImg) {
+            return switchDetailImageToUrl(baseImg);
+          }
+          return false;
+        }
+
         function isStandardGarmentOrShoeSizeLabel(label) {
           var s = String(label || '').trim();
           if (!s) return true;
@@ -16403,6 +16424,9 @@
         }
 
         function applyLoadedProductDetail(goodsId, detailData) {
+          if (detailData && !Array.isArray(detailData._baseImages)) {
+            detailData._baseImages = (Array.isArray(detailData.images) ? detailData.images : []).slice();
+          }
           state.productDetail = detailData;
           registerCatalogItems([detailData]);
           var resolvedInStock = detailData.inStock !== false;
@@ -16433,8 +16457,13 @@
             }) ||
             sizes[0] ||
             null;
-          if (state.selectedSize && state.selectedSize.image) {
-            switchDetailImageToUrl(state.selectedSize.image);
+          var initialSpecImg =
+            state.selectedSize &&
+            safeImgUrl(state.selectedSize.image || state.selectedSize.mainImage || state.selectedSize.swatchImage);
+          if (initialSpecImg) {
+            switchDetailImageToUrl(initialSpecImg);
+          } else {
+            restoreDetailBaseImage();
           }
           var maxSt = getSelectedSizeMaxStock();
           if (maxSt > 0 && state.detailQuantity > maxSt) {
@@ -16450,6 +16479,8 @@
             state.detailError = null;
             applyLoadedProductDetail(goodsId, cachedDetail);
             renderProductModal();
+            // Always verify fresh live stock immediately in background even on cache hit
+            pollActiveModalLiveStock(true);
             if (!getCachedClientEntry(clientPhotoReviewsCache, goodsId)) {
               loadMoreProductPhotoReviews(goodsId, cachedDetail.colors);
             }
@@ -17781,7 +17812,7 @@
           document.body.style.overflow = 'hidden';
           refreshCartShareUrl();
           renderCartDrawer({ resetScroll: true });
-          syncCartLiveStock();
+          syncCartLiveStock(true);
         }
 
         function closeCartDrawer() {
@@ -18039,7 +18070,7 @@
             '<span style="font-weight:600;display:inline-flex;align-items:center;gap:6px;">' +
             icon('tag', 14) +
             '<span>كود خصم فندر أو كود إحالة (3%)</span></span>' +
-            '<span style="font-size:11px;color:#7a7a73;">كود الإحالة 3% فوق 100,000 د.ع</span>' +
+            '<span style="font-size:11px;color:#7a7a73;">كود الإحالة 3% على أي طلب</span>' +
             '</div>' +
             (state.appliedPromo
               ? (promoUnderMin
@@ -18978,9 +19009,9 @@
           if (offerKey === 'share_referral') {
             visualImg = referralImg;
             visualStatNum = '3,000 د.ع';
-            visualStatUnit = 'لكل صديق يطلب بكودك';
+            visualStatUnit = 'عائد فوري لمحفظتك عن كل صديق';
             visualKicker = 'برنامج دعوة الأصدقاء';
-            visualCaption = 'كل صديق يطلب بكودك فوق 100,000 د.ع يحصل على 3% خصم وتُضاف 3,000 د.ع لمحفظتك بعد التسليم';
+            visualCaption = 'خصم 3% لصديقك على أي مبلغ طلب — وتربح 1,500 د.ع (أقل من 100 ألف) أو 3,000 د.ع (100 ألف فأكثر) بعد تم التسليم';
           } else if (offerKey === 'free_shipping') {
             visualImg = shippingImg;
             visualStatNum = remainingFreeDel > 0 ? '0 د.ع' : '+10 قطع';
@@ -19035,7 +19066,7 @@
               '<span class="welcome-metric-lbl">خصم مباشر على جميع الملابس</span>' +
               '</div></div>' +
               '<div class="welcome-perks-card">' +
-              '<div class="welcome-perk-row"><span class="welcome-perk-icon">' + icon('wallet', 13) + '</span><span>كود دعوة خاص يمنح أصدقاءك <strong>3% خصم</strong> ويضيف <strong>3,000 د.ع</strong> رصيداً لمحفظتك بعد التسليم</span></div>' +
+              '<div class="welcome-perk-row"><span class="welcome-perk-icon">' + icon('wallet', 13) + '</span><span>كود دعوة خاص يمنح أصدقاءك <strong>3% خصم على أي طلب</strong> ويضيف <strong>1,500 إلى 3,000 د.ع</strong> لمحفظتك بعد تم التسليم</span></div>' +
               '<div class="welcome-perk-row"><span class="welcome-perk-icon">' + icon('shield', 13) + '</span><span>ضمان تعويض مباشر في محفظتك خلال أقل من 48 ساعة عند أي تلف بالشحن</span></div>' +
               '</div>' +
               '<div class="welcome-actions">' +
@@ -19053,15 +19084,15 @@
             var waMsg =
               'استخدم كود الدعوة الخاص بي (' +
               myRefCode +
-              ') في متجر فندر واحصل على خصم 3% على الطلبات فوق 100,000 د.ع مع توصيل مجاني لأول 3 طلبات!';
+              ') في متجر فندر واحصل على خصم 3% على أي طلب مع توصيل مجاني لأول 3 طلبات!';
             var waHref =
               'https://wa.me/?text=' + encodeURIComponent(waMsg + '\n' + window.location.href.split('?')[0].split('#')[0]);
             bodyHtml =
               '<div class="welcome-body">' +
               '<div>' +
               '<div class="welcome-kicker-line"><span class="welcome-kicker-bar"></span><span>ميزة حسابك الحصرية · شارك واربح</span></div>' +
-              '<h2 class="welcome-title">شارك الكود الخاص بك واربح 3,000 د.ع عن كل صديق</h2>' +
-              '<p class="welcome-sub">أرسل كودك لأصدقائك ليحصلوا على <strong>خصم 3%</strong> للطلبات فوق 100,000 د.ع، وتُضاف <strong>3,000 د.ع</strong> إلى محفظتك تلقائياً بعد تسليم الطلب بالكامل.</p>' +
+              '<h2 class="welcome-title">شارك الكود الخاص بك واربح حتى 3,000 د.ع عن كل صديق</h2>' +
+              '<p class="welcome-sub">أرسل كودك لأصدقائك ليحصلوا على <strong>خصم 3% على أي مبلغ للطلب</strong>، وتُضاف إلى محفظتك تلقائياً <strong>1,500 د.ع</strong> (إذا كان الطلب أقل من 100,000 د.ع) أو <strong>3,000 د.ع</strong> (إذا كان 100,000 د.ع فأكثر) عند تحويل الطلب إلى <strong>تم التسليم</strong>.</p>' +
               '</div>' +
               '<div class="welcome-vip-ticket">' +
               '<div class="welcome-ticket-top">' +
@@ -19162,7 +19193,7 @@
               '<div>' +
               '<div class="welcome-kicker-line"><span class="welcome-kicker-bar"></span><span>مختارات متجر فندر المتجددة · خصم 25% على الملابس</span></div>' +
               '<h2 class="welcome-title">تشكيلات جديدة بأقل الأسعار وخصم 25% على كافة الملابس</h2>' +
-              '<p class="welcome-sub">اضغط على أي منتج أدناه لاستعراضه فوراً، مع توصيل مجاني لأول 3 طلبات أو عند تجاوز 10 منتجات — وشارك كودك (' + escapeHtml(myRefCode) + ') لربح 3,000 د.ع عن كل صديق بعد التسليم.</p></div>' +
+              '<p class="welcome-sub">اضغط على أي منتج أدناه لاستعراضه فوراً، مع توصيل مجاني لأول 3 طلبات أو عند تجاوز 10 منتجات — وشارك كودك (' + escapeHtml(myRefCode) + ') لربح 1,500 إلى 3,000 د.ع عن كل صديق بعد تم التسليم.</p></div>' +
               picksHtml +
               '<div class="welcome-actions">' +
               '<button type="button" data-welcome-action="' + (state.cartItems.length > 0 ? 'cart' : 'catalog') + '" class="primary-cta" style="flex:1;height:46px;">' +
@@ -19186,47 +19217,41 @@
 
         function openReviewModal(orderId, goodsId) {
           if (!state.authUser) {
-            showToast('يرجى تسجيل الدخول أولاً لتقييم المنتجات.');
+            showToast('يرجى تسجيل الدخول أولاً لتقييم طلبك.');
             return;
           }
           var cleanOid = String(orderId || '').trim();
-          var cleanGid = sanitizeReviewGoodsId(goodsId);
+          var cleanGid = 'ORDER';
           var targetOrder = (state.orders || []).find(function (o) {
             return o && String(o.orderId) === cleanOid;
           });
           if (!targetOrder || targetOrder.status !== 'delivered') {
-            showToast('يمكنك تقييم المنتج فقط بعد تحول حالة الطلب إلى تم التسليم.');
-            return;
-          }
-          var items = Array.isArray(targetOrder.items) ? targetOrder.items : [];
-          var matchedItem = null;
-          for (var i = 0; i < items.length; i++) {
-            var it = items[i];
-            var itGid = sanitizeReviewGoodsId(
-              it.goodsId || it.productId || it.sku || ('item' + i)
-            );
-            if (itGid === cleanGid) {
-              matchedItem = it;
-              break;
-            }
-          }
-          if (!matchedItem) {
-            showToast('تعذر العثور على المنتج داخل هذا الطلب.');
+            showToast('يمكنك تقييم الطلب ككل فقط بعد تحول حالة الطلب إلى تم التسليم.');
             return;
           }
           var existingKey = makeReviewDocId(cleanOid, cleanGid);
           if (state.userReviewsMap && state.userReviewsMap[existingKey]) {
-            showToast('لقد قمت بتقييم هذا المنتج مسبقاً.');
+            showToast('لقد قمت بتقييم هذا الطلب مسبقاً.');
             return;
           }
+          var items = Array.isArray(targetOrder.items) ? targetOrder.items : [];
+          var thumbs = items
+            .map(function (it) {
+              return safeImgUrl(it && it.image);
+            })
+            .filter(Boolean)
+            .slice(0, 4);
 
           state.reviewModal = {
             open: true,
             orderId: cleanOid,
             goodsId: cleanGid,
-            productName: brandClean(matchedItem.name || 'منتج من فندر'),
-            productImage: safeImgUrl(matchedItem.image),
+            productName: 'تقييم الطلب #' + cleanOid,
+            productImage: thumbs[0] || '',
+            orderThumbs: thumbs,
+            itemCount: Number(targetOrder.totalCount || items.length || 1),
             rating: 5,
+            comment: '',
             images: [],
             uploading: false,
             submitting: false,
@@ -19309,41 +19334,64 @@
           }
           uploadThumbsHtml += '</div>';
 
+          var orderThumbsHtml = '';
+          if (Array.isArray(rm.orderThumbs) && rm.orderThumbs.length > 0) {
+            orderThumbsHtml =
+              '<div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">' +
+              rm.orderThumbs
+                .slice(0, 3)
+                .map(function (tu) {
+                  return (
+                    '<img src="' +
+                    escapeHtml(tu) +
+                    '" alt="" referrerpolicy="no-referrer" style="width:42px;height:42px;border-radius:9px;object-fit:cover;border:1px solid #e4e4dc;" />'
+                  );
+                })
+                .join('') +
+              '</div>';
+          } else {
+            orderThumbsHtml =
+              '<span class="cust-item-fallback" style="width:48px;height:48px;">' +
+              icon('bag', 18) +
+              '</span>';
+          }
+
           els.reviewModalContent.innerHTML =
             '<div class="modal-top">' +
             '<div style="display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:800;color:#0d0d0d;">' +
             icon('star', 16) +
-            '<span>تقييم المنتج بعد الاستلام</span></div>' +
+            '<span>تقييم الطلب ككل بعد الاستلام</span></div>' +
             '<button type="button" id="close-review-modal-btn" aria-label="إغلاق" class="icon-close-btn">' +
             icon('x', 18) +
             '</button></div>' +
             '<div class="modal-scroll" style="padding:18px;display:flex;flex-direction:column;gap:14px;">' +
             '<div style="display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;background:#fafaf7;border:1px solid #e7e7df;">' +
-            (rm.productImage
-              ? '<img src="' +
-                escapeHtml(rm.productImage) +
-                '" alt="" referrerpolicy="no-referrer" style="width:52px;height:52px;border-radius:10px;object-fit:cover;flex-shrink:0;border:1px solid #e4e4dc;" />'
-              : '<span class="cust-item-fallback" style="width:52px;height:52px;">' +
-                icon('bag', 18) +
-                '</span>') +
+            orderThumbsHtml +
             '<div style="min-width:0;flex:1;">' +
-            '<div style="font-size:12.5px;font-weight:700;color:#0d0d0d;line-height:1.45;">' +
-            escapeHtml(rm.productName) +
-            '</div>' +
-            '<div style="font-size:11px;color:#166534;margin-top:3px;font-weight:600;">طلب مسلّم #' +
+            '<div style="font-size:13px;font-weight:800;color:#0d0d0d;line-height:1.45;">' +
+            'تقييم الطلب كامل #' +
             escapeHtml(rm.orderId) +
-            '</div></div></div>' +
+            '</div>' +
+            '<div style="font-size:11px;color:#166534;margin-top:3px;font-weight:600;">تم التسليم · ' +
+            Number(rm.itemCount || 1) +
+            ' قطعة</div></div></div>' +
 
             '<div style="text-align:center;">' +
-            '<div style="font-size:12.5px;font-weight:700;color:#0d0d0d;margin-bottom:4px;">اختر عدد النجوم</div>' +
+            '<div style="font-size:12.5px;font-weight:700;color:#0d0d0d;margin-bottom:4px;">ما تقييمك لتجربة الطلب ككل؟</div>' +
             starButtonsHtml +
             '<div style="font-size:12px;font-weight:700;color:#b45309;margin-top:2px;">' +
             escapeHtml(starLabels[rm.rating] || '') +
             '</div></div>' +
 
+            '<div class="field-group">' +
+            '<label class="field-label" for="review-comment-input">رأيك وملاحظاتك حول الطلب والتوصيل (اختياري)</label>' +
+            '<textarea id="review-comment-input" maxlength="400" class="field-textarea" style="min-height:76px;" placeholder="شاركنا تجربتك مع جودة المنتجات والتغليف وسرعة التوصيل...">' +
+            escapeHtml(rm.comment || '') +
+            '</textarea></div>' +
+
             '<div>' +
             '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">' +
-            '<span style="font-size:12.5px;font-weight:700;color:#0d0d0d;">صور المنتج (اختياري · حتى 4 صور)</span>' +
+            '<span style="font-size:12.5px;font-weight:700;color:#0d0d0d;">صور الطلب بعد الاستلام (اختياري · حتى 4 صور)</span>' +
             '<span style="font-size:11px;color:#6f6f67;" class="tabular-nums">' +
             rm.images.length +
             ' / 4</span></div>' +
@@ -19361,7 +19409,7 @@
             '>' +
             (rm.submitting
               ? icon('loader', 16) + '<span>جاري حفظ التقييم...</span>'
-              : icon('check', 16) + '<span>إرسال التقييم</span>') +
+              : icon('check', 16) + '<span>إرسال تقييم الطلب</span>') +
             '</button>' +
             '<button type="button" id="cancel-review-modal-btn" class="secondary-cta">إلغاء</button>' +
             '</div></div>';
@@ -19376,9 +19424,9 @@
             renderReviewModal();
             return;
           }
-          var reviewId = makeReviewDocId(rm.orderId, rm.goodsId);
+          var reviewId = makeReviewDocId(rm.orderId, 'ORDER');
           if (!reviewId) {
-            rm.error = 'تعذر تحديد بيانات المنتج أو الطلب.';
+            rm.error = 'تعذر تحديد بيانات الطلب.';
             renderReviewModal();
             return;
           }
@@ -19399,12 +19447,13 @@
             })
             .filter(Boolean)
             .slice(0, 4);
+          var cleanComment = String(rm.comment || '').trim().slice(0, 400);
 
           var payload = {
             reviewId: reviewId,
             orderId: rm.orderId,
-            goodsId: rm.goodsId,
-            productName: String(rm.productName || 'منتج من فندر').trim().slice(0, 220),
+            goodsId: 'ORDER',
+            productName: String(rm.productName || ('تقييم الطلب #' + rm.orderId)).trim().slice(0, 220),
             ownerId: state.authUser.uid,
             reviewerName: safeReviewerName,
             rating: Math.max(1, Math.min(5, Math.round(Number(rm.rating) || 5))),
@@ -19413,32 +19462,20 @@
             approved: true,
             createdAt: serverTimestamp(),
           };
+          if (cleanComment) {
+            payload.comment = cleanComment;
+          }
 
           var reviewPath = 'productReviews/' + reviewId;
           try {
             await setDoc(doc(fbDb, 'productReviews', reviewId), payload);
             var localCopy = Object.assign({}, payload, { createdAt: new Date() });
             state.userReviewsMap[reviewId] = localCopy;
-            var cached = state.productReviewsCache[rm.goodsId] || {
-              loading: false,
-              items: [],
-              loadedAt: Date.now(),
-            };
-            cached.items = [localCopy].concat(
-              (cached.items || []).filter(function (x) {
-                return x && x.reviewId !== reviewId;
-              })
-            );
-            cached.loadedAt = Date.now();
-            state.productReviewsCache[rm.goodsId] = cached;
 
             closeReviewModal();
-            showToast('شكراً لك! تم حفظ تقييمك بنجاح.');
+            showToast('شكراً لك! تم حفظ تقييم الطلب بنجاح.');
             if (state.authModalOpen && state.authTab === 'orders') {
               renderAuthModal();
-            }
-            if (state.selectedProduct) {
-              renderProductModal();
             }
           } catch (err) {
             try {
@@ -19446,7 +19483,7 @@
             } catch (e) {}
             rm.submitting = false;
             rm.error =
-              'تعذر إرسال التقييم. تأكد من أن حالة الطلب هي تم التسليم وأنك لم تقيّم هذا المنتج سابقاً.';
+              'تعذر إرسال التقييم. تأكد من أن حالة الطلب هي تم التسليم وأنك لم تقيّم هذا الطلب سابقاً.';
             renderReviewModal();
           }
         }
@@ -19722,7 +19759,20 @@
               payload.depositConfirmedAt = serverTimestamp();
             }
 
-            var rewardIqd = REFERRAL_REWARD_IQD;
+            var orderNetForReward = ordData
+              ? Math.max(
+                  0,
+                  Math.round(Number(ordData.totalAfterDiscountIqd) || 0) +
+                    Math.round(Number(ordData.walletUsedIqd) || 0) -
+                    Math.round(Number(ordData.shippingFeeIqd) || 0)
+                )
+              : 0;
+            var rewardIqd =
+              ordData &&
+              (Number(ordData.referralRewardIqd) === REFERRAL_REWARD_LOW_IQD ||
+                Number(ordData.referralRewardIqd) === REFERRAL_REWARD_HIGH_IQD)
+                ? Number(ordData.referralRewardIqd)
+                : computeReferralRewardIqd(orderNetForReward);
             var shouldCreditReferral =
               isDeliveredStage &&
               ordData &&
@@ -19762,9 +19812,11 @@
                     ownerId: ordData.referralOwnerId,
                     amountIqd: rewardIqd,
                     reason:
-                      'مكافأة دعوة صديق (3,000 د.ع) للطلب #' +
+                      'مكافأة دعوة صديق (' +
+                      formatIqd(rewardIqd) +
+                      ') للطلب #' +
                       orderId +
-                      ' بعد تسليم الطلب بالكامل',
+                      ' بعد تحويل الحالة إلى تم التسليم',
                     kind: 'referral_reward',
                     orderId: orderId,
                     createdAt: serverTimestamp(),
@@ -20194,7 +20246,7 @@
             { id: 'deposit_verified', label: 'تم تأكيد العربون (بدء الشحن التلقائي)' },
             { id: 'confirmed', label: 'مؤكد (مسار تلقائي)' },
             { id: 'shipped', label: 'قيد الشحن والتوصيل' },
-            { id: 'delivered', label: 'تم التوصيل' },
+            { id: 'delivered', label: 'تم التسليم (يدوي فقط)' },
             { id: 'cancelled', label: 'ملغي' },
           ];
 
@@ -20634,7 +20686,7 @@
                   '<span>المنتجات المطلوبة (' +
                   itemsList.length +
                   ')</span>' +
-                  '<span style="font-size:11px;color:#66665f;font-weight:600;">اضغط على اسم أي منتج لفتحه مباشرة داخل تطبيق شي إن</span></div>' +
+                  '<span style="font-size:11px;color:#66665f;font-weight:600;">اضغط على صورة أو اسم أي منتج لفتحه مباشرة داخل تطبيق شي إن</span></div>' +
                   itemsList.map(function (it, idx) {
                     var thumb = safeImgUrl(it.image);
                     var itemUnit = itemUnitIqd(it);
@@ -20642,15 +20694,25 @@
                     var itemSheinWebHref = buildAdminItemSheinUrl(it);
                     return (
                       '<div class="admin-item-row">' +
+                      '<button type="button" data-open-shein-app-item="1" data-order-id="' +
+                      escapeHtml(ord.orderId) +
+                      '" data-item-idx="' +
+                      idx +
+                      '" title="فتح داخل تطبيق شي إن" style="border:0;background:transparent;padding:0;cursor:pointer;flex-shrink:0;display:flex;">' +
                       (thumb
                         ? '<img class="admin-item-thumb" src="' + escapeHtml(thumb) + '" alt="" referrerpolicy="no-referrer" />'
                         : '<span class="admin-item-thumb" style="display:flex;align-items:center;justify-content:center;color:#8c8c84;">' +
                           icon('bag', 16) +
                           '</span>') +
+                      '</button>' +
                       '<div style="min-width:0;flex:1;">' +
                       '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
                       '<a href="' +
                       escapeHtml(itemSheinAppHref) +
+                      '" data-open-shein-app-item="1" data-order-id="' +
+                      escapeHtml(ord.orderId) +
+                      '" data-item-idx="' +
+                      idx +
                       '" class="shein-prod-link" title="فتح داخل تطبيق شي إن">' +
                       '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' +
                       (idx + 1) + '. ' + escapeHtml(brandClean(it.name || 'منتج فندر')) +
@@ -20693,15 +20755,15 @@
                           : '') +
                       '">' +
                       '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">' +
-                      '<div style="font-size:12.5px;color:#0d0d0d;"><strong>تحويل جميع منتجات الطلب إلى سلة شي إن (بدون نقص)</strong>' +
+                      '<div style="font-size:12.5px;color:#0d0d0d;"><strong>فتح سلة المنتجات داخل تطبيق شي إن (جميع القطع بدون نقص)</strong>' +
                       '<div style="font-size:11px;color:#5e5e58;margin-top:2px;">' +
                       (isReady
                         ? 'تم تجهيز ' +
                           Number(cartLinkState.linkedCount || 0) +
                           ' من أصل ' +
                           Number(cartLinkState.totalItemsCount || itemsList.length) +
-                          ' منتج وجاهز للإضافة المباشرة إلى التطبيق أو الموقع.'
-                        : 'اضغط على أحد الزرين أدناه لتجميع كافة القطع وإضافتها مباشرة إلى سلة تطبيق شي إن أو موقع شي إن.') +
+                          ' منتج وجاهز للفتح المباشر داخل تطبيق شي إن أو الموقع.'
+                        : 'اضغط أدناه لتجميع جميع منتجات الطلب مع القياسات والألوان والكميات وفتحها مباشرة داخل تطبيق شي إن.') +
                       '</div></div>' +
                       (isReady
                         ? '<button type="button" class="mini-action-link" data-shein-cart-action="refresh" data-order-id="' +
@@ -20724,7 +20786,7 @@
                           escapeHtml(appTargetHref) +
                           '" class="shein-cart-export-btn" style="justify-content:center;text-decoration:none;">' +
                           icon('bag', 15) +
-                          '<span>إضافة جميع المنتجات إلى تطبيق شي إن</span></a>'
+                          '<span>فتح سلة المنتجات داخل تطبيق شي إن</span></a>'
                         : '<button type="button" class="shein-cart-export-btn" data-shein-cart-action="app" data-order-id="' +
                           escapeHtml(ord.orderId) +
                           '" style="justify-content:center;"' +
@@ -20734,7 +20796,7 @@
                           '<span>' +
                           (isLoadingCart && cartLinkState.mode === 'app'
                             ? 'جاري تجهيز سلة التطبيق...'
-                            : 'إضافة جميع المنتجات إلى تطبيق شي إن') +
+                            : 'فتح سلة المنتجات داخل تطبيق شي إن') +
                           '</span></button>') +
 
                       (isReady && webTargetHref
@@ -20742,7 +20804,7 @@
                           escapeHtml(webTargetHref) +
                           '" target="_blank" rel="noopener noreferrer" class="shein-cart-export-btn web-btn" style="justify-content:center;text-decoration:none;">' +
                           icon('externalLink', 15) +
-                          '<span>إضافة جميع المنتجات إلى موقع شي إن</span></a>'
+                          '<span>فتح سلة المنتجات في موقع شي إن</span></a>'
                         : '<button type="button" class="shein-cart-export-btn web-btn" data-shein-cart-action="web" data-order-id="' +
                           escapeHtml(ord.orderId) +
                           '" style="justify-content:center;"' +
@@ -20752,7 +20814,7 @@
                           '<span>' +
                           (isLoadingCart && cartLinkState.mode === 'web'
                             ? 'جاري تجهيز سلة الموقع...'
-                            : 'إضافة جميع المنتجات إلى موقع شي إن') +
+                            : 'فتح سلة المنتجات في موقع شي إن') +
                           '</span></button>') +
                       '</div>' +
 
@@ -20798,6 +20860,15 @@
                   '>' +
                   (isBusy ? 'جاري الحفظ...' : 'حفظ الحالة') +
                   '</button>' +
+                  (ord.status !== 'delivered' && ord.status !== 'cancelled'
+                    ? '<button type="button" data-mark-delivered-order="' +
+                      escapeHtml(ord.orderId) +
+                      '" style="height:38px;padding:0 14px;border-radius:10px;border:1px solid #166534;background:#166534;color:#ffffff;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:5px;"' +
+                      (isBusy ? ' disabled' : '') +
+                      '>' +
+                      icon('check', 13) +
+                      '<span>تحويل إلى تم التسليم</span></button>'
+                    : '') +
                   '<button type="button" class="admin-delete-order-btn" data-delete-order="' +
                   escapeHtml(ord.orderId) +
                   '" style="height:38px;padding:0 12px;border-radius:10px;border:1px solid #fecaca;background:#fef2f2;color:#b91c1c;font-size:12px;font-weight:700;cursor:pointer;">حذف</button>' +
@@ -21555,6 +21626,35 @@
           return 'sheinlink://applink/web?url=' + encodeURIComponent(webUrl);
         }
 
+        function openAdminSheinItemInApp(it) {
+          if (!it) return;
+          var appUrl = buildAdminItemSheinAppUrl(it);
+          var webUrl = buildAdminItemSheinUrl(it);
+          var isMobileDevice = /Android|iPhone|iPad|iPod/i.test(
+            (typeof navigator !== 'undefined' && navigator.userAgent) || ''
+          );
+          if (!isMobileDevice) {
+            launchSafeExternalHref(webUrl, false);
+            return;
+          }
+          var fallbackTimer = null;
+          var onVisChange = function () {
+            if (document.hidden && fallbackTimer) {
+              clearTimeout(fallbackTimer);
+              fallbackTimer = null;
+              document.removeEventListener('visibilitychange', onVisChange);
+            }
+          };
+          document.addEventListener('visibilitychange', onVisChange);
+          launchSafeExternalHref(appUrl, true);
+          fallbackTimer = setTimeout(function () {
+            document.removeEventListener('visibilitychange', onVisChange);
+            if (!document.hidden && webUrl) {
+              launchSafeExternalHref(webUrl, false);
+            }
+          }, 850);
+        }
+
         function launchSafeExternalHref(url, preferSameWindow) {
           var safe = safeSheinHref(url);
           if (!safe) return;
@@ -21676,6 +21776,7 @@
                     key: it.key || '',
                     sheinUrl: it.sheinUrl || it.url || '',
                     sku: it.sku || '',
+                    colorName: it.colorName || '',
                     size: it.size || '',
                     name: it.name || '',
                     quantity: Math.max(1, Number(it.quantity) || 1),
@@ -22112,7 +22213,7 @@
               { id: 'deposit_verified', label: 'تم تأكيد العربون (بدء الشحن التلقائي)' },
               { id: 'confirmed', label: 'مؤكد (مسار تلقائي)' },
               { id: 'shipped', label: 'قيد الشحن والتوصيل' },
-              { id: 'delivered', label: 'تم التوصيل' },
+              { id: 'delivered', label: 'تم التسليم (يدوي فقط)' },
               { id: 'cancelled', label: 'ملغي' },
             ];
 
@@ -22826,69 +22927,11 @@
                 state.detailQuantity = recMaxStock;
               }
               var recImg = safeImgUrl(recPicked.image || recPicked.mainImage || recPicked.swatchImage);
-              if (recImg) switchDetailImageToUrl(recImg);
-              state.detailJustAdded = false;
-              renderProductModal();
-              showToast('تم اختيار القياس الأنسب لك: ' + recPicked.name);
-            }
-            return;
-          }
-          if (target.closest('[data-toggle-size-guide]')) {
-            state.sizeGuideOpen = !state.sizeGuideOpen;
-            renderProductModal();
-            return;
-          }
-          var sgTabBtn = target.closest('[data-size-guide-tab]');
-          if (sgTabBtn) {
-            state.sizeGuideTab = sgTabBtn.getAttribute('data-size-guide-tab') === 'chart' ? 'chart' : 'calc';
-            renderProductModal();
-            return;
-          }
-          var sgStepBtn = target.closest('[data-size-step]');
-          if (sgStepBtn) {
-            var stepKey = sgStepBtn.getAttribute('data-size-step');
-            var delta = parseFloat(sgStepBtn.getAttribute('data-step-delta') || '0');
-            var bounds = {
-              footCm: [15, 30.5],
-              heightCm: [142, 202],
-              weightKg: [38, 135],
-              kidHeightCm: [75, 165],
-              kidAge: [1, 14],
-            };
-            if (stepKey && bounds[stepKey] && Number.isFinite(delta)) {
-              var nextVal = Math.round(((Number(state.sizeProfile[stepKey]) || 0) + delta) * 10) / 10;
-              state.sizeProfile[stepKey] = Math.max(bounds[stepKey][0], Math.min(bounds[stepKey][1], nextVal));
-              saveSizeProfile();
-              updateLiveSizeFinderInPlace();
-            }
-            return;
-          }
-          var sgPrefBtn = target.closest('[data-size-pref]');
-          if (sgPrefBtn) {
-            var prefKey = sgPrefBtn.getAttribute('data-size-pref');
-            var prefVal = sgPrefBtn.getAttribute('data-pref-val');
-            if ((prefKey === 'fitPref' || prefKey === 'footWidth') && prefVal) {
-              state.sizeProfile[prefKey] = prefVal;
-              saveSizeProfile();
-              renderProductModal();
-            }
-            return;
-          }
-          var applyRecBtn = target.closest('[data-apply-rec-size]') || target.closest('[data-chart-pick-idx]');
-          if (applyRecBtn && state.productDetail && state.productDetail.sizes) {
-            var recAttr =
-              applyRecBtn.getAttribute('data-apply-rec-size') ||
-              applyRecBtn.getAttribute('data-chart-pick-idx');
-            var recIdx = Number(recAttr);
-            var recPicked = state.productDetail.sizes[recIdx];
-            if (recPicked && recPicked.inStock !== false) {
-              state.selectedSize = recPicked;
-              var recMaxStock = getSelectedSizeMaxStock();
-              if (recMaxStock > 0 && state.detailQuantity > recMaxStock) {
-                state.detailQuantity = recMaxStock;
+              if (recImg) {
+                switchDetailImageToUrl(recImg);
+              } else {
+                restoreDetailBaseImage();
               }
-              var recImg = safeImgUrl(recPicked.image || recPicked.mainImage || recPicked.swatchImage);
-              if (recImg) switchDetailImageToUrl(recImg);
               state.detailJustAdded = false;
               renderProductModal();
               showToast('تم اختيار القياس الأنسب لك: ' + recPicked.name);
@@ -22905,7 +22948,7 @@
               if (pickedMax > 0 && state.detailQuantity > pickedMax) {
                 state.detailQuantity = pickedMax;
               }
-              // Switch product image to the chosen specification option's image
+              // Switch product image to the exact chosen variant / specification image
               var specImg = safeImgUrl(picked.image || picked.mainImage || picked.swatchImage);
               if (specImg) {
                 switchDetailImageToUrl(specImg);
@@ -22926,6 +22969,8 @@
                 ) {
                   var maxGallery = Math.min(state.productDetail.images.length, 8);
                   state.activeImageIdx = sIdx % maxGallery;
+                } else {
+                  restoreDetailBaseImage();
                 }
               }
               state.detailJustAdded = false;
@@ -23340,6 +23385,33 @@
             var cItemIdx = Number(custOrderProdTrigger.getAttribute('data-item-idx'));
             if (cOrdId && Number.isFinite(cItemIdx)) {
               openCustomerOrderItemInStore(cOrdId, cItemIdx);
+            }
+            return;
+          }
+          var adminSheinItemTrigger = target.closest('[data-open-shein-app-item]');
+          if (adminSheinItemTrigger) {
+            e.preventDefault();
+            var aOrdId = adminSheinItemTrigger.getAttribute('data-order-id') || '';
+            var aItemIdx = Number(adminSheinItemTrigger.getAttribute('data-item-idx'));
+            if (aOrdId && Number.isFinite(aItemIdx)) {
+              var aMatchedOrd = (state.adminOrders || []).find(function (o) {
+                return o.orderId === aOrdId;
+              });
+              if (aMatchedOrd && Array.isArray(aMatchedOrd.items) && aMatchedOrd.items[aItemIdx]) {
+                openAdminSheinItemInApp(aMatchedOrd.items[aItemIdx]);
+              }
+            }
+            return;
+          }
+          var markDeliveredBtn = target.closest('[data-mark-delivered-order]');
+          if (markDeliveredBtn) {
+            var mdOid = markDeliveredBtn.getAttribute('data-mark-delivered-order') || '';
+            if (mdOid) {
+              var mdOrd = (state.adminOrders || []).find(function (o) {
+                return o.orderId === mdOid;
+              });
+              var mdNotes = (mdOrd && mdOrd.adminNotes) || '';
+              void updateAdminOrder(mdOid, 'delivered', mdNotes, '');
             }
             return;
           }
@@ -23764,6 +23836,10 @@
             var cleanedDigits = sanitizeFourDigitCode(t.value);
             if (t.value !== cleanedDigits) {
               t.value = cleanedDigits;
+            }
+          } else if (t.id === 'review-comment-input') {
+            if (state.reviewModal && state.reviewModal.open) {
+              state.reviewModal.comment = String(t.value || '').slice(0, 400);
             }
           } else if (t.id === 'admin-users-search') {
             state.adminUsersSearch = t.value;

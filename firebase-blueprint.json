@@ -94,7 +94,7 @@
     },
     "ReferralCode": {
       "title": "ReferralCode",
-      "description": "Unique friend referral code issued per registered user; grants one-time 3% friend discount on orders exceeding 100,000 IQD and fixed 3,000 IQD owner reward after full delivery without exposing private owner PII or earnings",
+      "description": "Unique friend referral code issued per registered user; grants one-time 3% friend discount on any order amount and tiered owner reward (1,500 IQD if order < 100,000 IQD, 3,000 IQD if order >= 100,000 IQD) credited when Admin manually marks the order delivered",
       "type": "object",
       "properties": {
         "code": {
@@ -594,7 +594,7 @@
     },
     "WalletLog": {
       "title": "WalletLog",
-      "description": "Immutable admin-issued wallet credit, compensation, or fixed 3,000 IQD referral reward entry",
+      "description": "Immutable admin-issued wallet credit, compensation, or tiered referral reward entry (1,500 IQD or 3,000 IQD)",
       "type": "object",
       "properties": {
         "logId": { "type": "string", "minLength": 1, "maxLength": 128 },
@@ -666,7 +666,7 @@
     },
     "ProductReview": {
       "title": "ProductReview",
-      "description": "Verified post-delivery customer product rating with star count (1-5) and optional customer photos; strictly created only for orders with status delivered",
+      "description": "Verified post-delivery customer whole-order rating (goodsId: ORDER) with star count (1-5), optional comment (up to 400 chars), and optional customer photos; strictly created only for orders manually marked delivered",
       "type": "object",
       "properties": {
         "reviewId": {
@@ -705,6 +705,10 @@
         },
         "rating": {
           "type": "integer"
+        },
+        "comment": {
+          "type": "string",
+          "maxLength": 400
         },
         "images": {
           "type": "array"
@@ -785,11 +789,11 @@
     },
     "/users/{userId}/walletLogs/{logId}": {
       "schema": { "$ref": "#/entities/WalletLog" },
-      "description": "Admin-issued wallet credits, damaged/lost shipping compensations, and fixed 3,000 IQD referral rewards"
+      "description": "Admin-issued wallet credits, damaged/lost shipping compensations, and tiered referral rewards (1,500 IQD or 3,000 IQD)"
     },
     "/referrals/{code}": {
       "schema": { "$ref": "#/entities/ReferralCode" },
-      "description": "Friend referral codes (one-time 3% friend discount on orders exceeding 100,000 IQD, fixed 3,000 IQD referrer reward upon full delivery; verified-user lookup without exposing owner PII or earnings)"
+      "description": "Friend referral codes (one-time 3% friend discount on any order amount, tiered 1,500/3,000 IQD referrer reward when Admin marks order delivered; verified-user lookup without exposing owner PII or earnings)"
     },
     "/carts/{userId}": {
       "schema": { "$ref": "#/entities/UserCart" },

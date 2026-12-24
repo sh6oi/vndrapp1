@@ -272,6 +272,7 @@ function normalizeR2ImageUrl(rawUrlOrKey: { url?: string; key?: string }): {
 
 const PORT = Number(process.env.PORT) || 3000;
 const IQD_EXCHANGE_RATE = 1520;
+const PRICE_INCREASE_MULTIPLIER = 1.4375;
 const USD_PRICE_MULTIPLIER = 1.0746;
 const REQUEST_TIMEOUT_MS = 12_000;
 const MAX_REDIRECTS = 6;
@@ -1876,7 +1877,7 @@ async function startServer() {
     }
   });
 
-  const stockSyncLimiter = createRateLimiter('stockSync', 60, 60_000);
+  const stockSyncLimiter = createRateLimiter('stockSync', 150, 60_000);
 
   app.post('/api/fender/stock/sync', stockSyncLimiter, async (req: Request, res: Response) => {
     res.setHeader('Cache-Control', 'private, no-store');
@@ -1939,7 +1940,7 @@ async function startServer() {
       }
     }
 
-    const liveStockPromise = syncBatchLiveStock(ids);
+    const liveStockPromise = syncBatchLiveStock(ids, true);
 
     if (missingIds.length > 0) {
       const fetchMissing = Promise.allSettled(
@@ -2158,8 +2159,8 @@ async function startServer() {
       0
     );
     const afterPromoUsd = Math.round(saleUsd * 100) / 100;
-    const subtotalOriginalIqd = Math.round(originalUsd * IQD_EXCHANGE_RATE);
-    const totalAfterDiscountIqd = Math.round(afterPromoUsd * IQD_EXCHANGE_RATE);
+    const subtotalOriginalIqd = Math.round(originalUsd * IQD_EXCHANGE_RATE * PRICE_INCREASE_MULTIPLIER);
+    const totalAfterDiscountIqd = Math.round(afterPromoUsd * IQD_EXCHANGE_RATE * PRICE_INCREASE_MULTIPLIER);
     const totalSavingsIqd = Math.max(0, subtotalOriginalIqd - totalAfterDiscountIqd);
 
     let shareId = generateShareId();

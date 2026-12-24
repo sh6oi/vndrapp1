@@ -126,7 +126,7 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'reviewId', 'orderId', 'goodsId', 'productName', 'ownerId',
-          'reviewerName', 'rating', 'images', 'verifiedPurchase', 'approved', 'createdAt'
+          'reviewerName', 'rating', 'comment', 'images', 'verifiedPurchase', 'approved', 'createdAt'
         ])
         && data.orderId is string && data.orderId.size() >= 4 && data.orderId.size() <= 64 && isValidId(data.orderId)
         && data.goodsId is string && data.goodsId.size() >= 1 && data.goodsId.size() <= 64 && isValidId(data.goodsId)
@@ -135,6 +135,7 @@ service cloud.firestore {
         && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == request.auth.uid
         && data.reviewerName is string && data.reviewerName.size() >= 1 && data.reviewerName.size() <= 60
         && data.rating is int && data.rating >= 1 && data.rating <= 5
+        && (!('comment' in data) || (data.comment is string && data.comment.size() <= 400))
         && isValidReviewImagesList(data.images)
         && data.verifiedPurchase == true
         && data.approved == true
@@ -620,8 +621,18 @@ service cloud.firestore {
         && ('referralOwnerId' in data) && isValidId(data.referralOwnerId)
         && data.referralOwnerId != request.auth.uid
         && ('referralDiscountPercent' in data) && data.referralDiscountPercent == 3
-        && ('referralRewardIqd' in data) && data.referralRewardIqd == 3000
-        && data.subtotalOriginalIqd > 100000
+        && ('referralRewardIqd' in data)
+        && (
+          (
+            (data.totalAfterDiscountIqd + (('walletUsedIqd' in data) ? data.walletUsedIqd : 0) - (('shippingFeeIqd' in data) ? data.shippingFeeIqd : 0)) < 100000
+            && data.referralRewardIqd == 1500
+          )
+          ||
+          (
+            (data.totalAfterDiscountIqd + (('walletUsedIqd' in data) ? data.walletUsedIqd : 0) - (('shippingFeeIqd' in data) ? data.shippingFeeIqd : 0)) >= 100000
+            && data.referralRewardIqd == 3000
+          )
+        )
         && exists(/databases/$(database)/documents/referrals/$(data.referralCode))
         && get(/databases/$(database)/documents/referrals/$(data.referralCode)).data.active == true
         && get(/databases/$(database)/documents/referrals/$(data.referralCode)).data.ownerId == data.referralOwnerId
