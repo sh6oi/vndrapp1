@@ -948,7 +948,7 @@ export function applySyncedStockToItems<
 
 export async function verifyItemsLiveStockFast<
   T extends { goodsId: string; inStock?: boolean; stockCount?: number }
->(items: T[], maxBudgetMs = 2600): Promise<T[]> {
+>(items: T[], maxBudgetMs = 800, maxTargetCount = 16): Promise<T[]> {
   if (!Array.isArray(items) || items.length === 0) return [];
   const now = Date.now();
   const toCheck: string[] = [];
@@ -966,26 +966,45 @@ export async function verifyItemsLiveStockFast<
   }
 
   if (toCheck.length > 0 && !isSheinCooldownActive()) {
-    const primaryTarget = toCheck.slice(0, 24);
-    const deadline = Date.now() + Math.max(800, maxBudgetMs);
-    for (let i = 0; i < primaryTarget.length; i += 4) {
+    const primaryTarget = toCheck.slice(0, Math.max(8, maxTargetCount));
+    const deadline = Date.now() + Math.max(450, maxBudgetMs);
+    const CHUNK = 8;
+    for (let i = 0; i < primaryTarget.length; i += CHUNK) {
       if (isSheinCooldownActive()) break;
       const remainingMs = deadline - Date.now();
-      if (remainingMs < 350) break;
-      const chunk = primaryTarget.slice(i, i + 4);
-      const perReqTimeout = Math.min(2200, Math.max(600, remainingMs));
+      if (remainingMs < 200) break;
+      const chunk = primaryTarget.slice(i, i + CHUNK);
+      const perReqTimeout = Math.min(1300, Math.max(450, remainingMs));
       await Promise.race([
         Promise.allSettled(chunk.map((gid) => fetchLiveRealtimeStock(gid, perReqTimeout, false))),
         new Promise<void>((resolve) => setTimeout(resolve, remainingMs)),
       ]);
-      if (i + 4 < primaryTarget.length) {
-        await new Promise((r) => setTimeout(r, 70));
+      if (maxBudgetMs > 1000 && i + CHUNK < primaryTarget.length) {
+        await new Promise((r) => setTimeout(r, 40));
       }
     }
     registerTrackedGoodsIds(toCheck);
   }
 
   return applySyncedStockToItems(items);
+}
+
+function scheduleBackgroundStockVerification<
+  T extends { goodsId: string; inStock?: boolean; stockCount?: number }
+>(items: T[], startIndex = 0, maxItems = 32): void {
+  if (isSheinCooldownActive() || !Array.isArray(items) || items.length <= startIndex) return;
+  const slice = items.slice(startIndex, startIndex + maxItems);
+  if (slice.length === 0) return;
+  const now = Date.now();
+  const needsCheck = slice.some((it) => {
+    const entry = stockSyncMap.get(String(it.goodsId || '').trim());
+    return !entry || entry.stockCount === null || now - entry.checkedAt >= REALTIME_STOCK_CACHE_TTL_MS;
+  });
+  if (!needsCheck) return;
+  const t = setTimeout(() => {
+    void verifyItemsLiveStockFast(slice, 1800, maxItems).catch(() => {});
+  }, 35);
+  if (typeof t.unref === 'function') t.unref();
 }
 
 function registerTrackedGoodsIds(goodsIds: string[]): void {
@@ -1511,6 +1530,8 @@ async function resolveRealUaePrices(
 
   if (missing.length === 0 || isSheinCooldownActive()) return result;
 
+  const pendingCleanupBatches: { session: SheinSession; ids: string[] }[] = [];
+
   await withCartLock(async () => {
     if (isSheinCooldownActive()) return;
     // Re-check cache in case an earlier queued task already resolved some IDs
@@ -1525,7 +1546,7 @@ async function resolveRealUaePrices(
     }
     if (stillMissing.length === 0) return;
 
-    const BATCH_SIZE = 48;
+    const BATCH_SIZE = 72;
     for (let offset = 0; offset < stillMissing.length; offset += BATCH_SIZE) {
       if (isSheinCooldownActive()) break;
       const batch = stillMissing.slice(offset, offset + BATCH_SIZE);
@@ -1581,20 +1602,7 @@ async function resolveRealUaePrices(
         }
 
         if (cartIds.length > 0) {
-          try {
-            const delRes = await fetchWithTimeout(
-              'https://m.shein.com/ar/bff-api/order/mall/cart_delete?_ver=1.1.8&_lang=ar',
-              {
-                method: 'POST',
-                headers: buildApiHeaders(session, 'application/json'),
-                body: JSON.stringify({ ids: cartIds, auto_use_coupon: 1 }),
-              }
-            );
-            syncSessionCookies(session, delRes.headers);
-          } catch {
-            // Reset ephemeral cart session next time if cleanup failed
-            cartSession = null;
-          }
+          pendingCleanupBatches.push({ session, ids: cartIds });
         }
         return prices.size > 0;
       };
@@ -1609,6 +1617,30 @@ async function resolveRealUaePrices(
       }
     }
   });
+
+  // Run cart_delete after releasing prices to the caller, inside the FIFO lock so the next batch stays clean
+  if (pendingCleanupBatches.length > 0) {
+    void withCartLock(async () => {
+      for (const cleanup of pendingCleanupBatches) {
+        if (isSheinCooldownActive()) break;
+        try {
+          const delRes = await fetchWithTimeout(
+            'https://m.shein.com/ar/bff-api/order/mall/cart_delete?_ver=1.1.8&_lang=ar',
+            {
+              method: 'POST',
+              headers: buildApiHeaders(cleanup.session, 'application/json'),
+              body: JSON.stringify({ ids: cleanup.ids, auto_use_coupon: 1 }),
+            }
+          );
+          syncSessionCookies(cleanup.session, delRes.headers);
+        } catch {
+          cartSession = null;
+        }
+      }
+    }).catch(() => {
+      cartSession = null;
+    });
+  }
 
   return result;
 }
@@ -2619,10 +2651,10 @@ async function fetchAllChannelSortedPage(
         kw,
         subP,
         sortMode,
-        80,
+        60,
         true
       );
-      const picked = selectRawProductsForSort(rawProducts, sortMode, 28);
+      const picked = selectRawProductsForSort(rawProducts, sortMode, 22);
       return { deptId, raw: picked };
     })
   );
@@ -2645,13 +2677,13 @@ async function fetchAllChannelSortedPage(
       if (!gid || seen.has(gid)) continue;
       seen.add(gid);
       taggedRaw.push({ raw, deptId: bucket.deptId });
-      if (taggedRaw.length >= 78) break;
+      if (taggedRaw.length >= 64) break;
     }
-    if (taggedRaw.length >= 78) break;
+    if (taggedRaw.length >= 64) break;
   }
 
   // Endless full-catalog replenishment from broad discovery keywords + SHEIN infinite information_flow
-  if (taggedRaw.length < 36 && !isSheinCooldownActive()) {
+  if (taggedRaw.length < 30 && !isSheinCooldownActive()) {
     const flowCh = ENDLESS_FLOW_CHANNEL_IDS[(page - 1) % ENDLESS_FLOW_CHANNEL_IDS.length];
     const discKw = ENDLESS_ALL_DISCOVERY_KEYWORDS[(page - 1) % ENDLESS_ALL_DISCOVERY_KEYWORDS.length];
     const discSubPage = (Math.floor((page - 1) / ENDLESS_ALL_DISCOVERY_KEYWORDS.length) % 25) + 1;
@@ -2663,12 +2695,12 @@ async function fetchAllChannelSortedPage(
       ...(flowSup.status === 'fulfilled' ? flowSup.value : []),
       ...(kwSup.status === 'fulfilled' ? kwSup.value : []),
     ];
-    for (const raw of selectRawProductsForSort(extraRaw, sortMode, 72)) {
+    for (const raw of selectRawProductsForSort(extraRaw, sortMode, 64)) {
       const gid = String(raw.goods_id ?? '').trim();
       if (!gid || seen.has(gid)) continue;
       seen.add(gid);
       taggedRaw.push({ raw, deptId: 'all' });
-      if (taggedRaw.length >= 78) break;
+      if (taggedRaw.length >= 64) break;
     }
   }
 
@@ -2952,10 +2984,11 @@ async function computeSheinCatalogPage(params: {
       }
     }
 
-    result.items = await verifyItemsLiveStockFast(result.items, 2600);
+    result.items = await verifyItemsLiveStockFast(result.items, 650, 16);
+    scheduleBackgroundStockVerification(result.items, 16, 32);
 
     // If <4 stock filtering reduced a page too sharply, top it up cleanly from endless SHEIN flow
-    if (result.items.length < 16 && safePage < 5000 && !isSheinCooldownActive()) {
+    if (result.items.length < 10 && safePage < 5000 && !isSheinCooldownActive()) {
       try {
         const flowCh = ENDLESS_FLOW_CHANNEL_IDS[(safePage - 1) % ENDLESS_FLOW_CHANNEL_IDS.length];
         const supRaw = await fetchInformationFlowRawProducts(
@@ -2979,7 +3012,8 @@ async function computeSheinCatalogPage(params: {
           supRaw.filter((r) => !existingIds.has(String(r.goods_id ?? '').trim())).slice(0, 48),
           channelKey
         );
-        const supVerified = await verifyItemsLiveStockFast(supNormalized, 2000);
+        const supVerified = await verifyItemsLiveStockFast(supNormalized, 650, 16);
+        scheduleBackgroundStockVerification(supVerified, 16, 24);
         for (const it of supVerified) {
           if (!existingIds.has(it.goodsId)) {
             existingIds.add(it.goodsId);
@@ -3029,6 +3063,40 @@ async function computeSheinCatalogPage(params: {
   }
 }
 
+function scheduleNextCatalogPagePrefetch(params: {
+  channelKey: string;
+  subKey: string;
+  brandKey: string;
+  sortMode: CatalogSortMode;
+  nextPage: number;
+}): void {
+  const { channelKey, subKey, brandKey, sortMode, nextPage } = params;
+  if (nextPage > 100 || isSheinCooldownActive()) return;
+  const nextCacheKey = `${channelKey}::${subKey}::${brandKey.toLowerCase()}::${sortMode}::${nextPage}`;
+  const existing = pageCache.get(nextCacheKey);
+  if (existing && Date.now() < existing.freshUntil) return;
+  if (inflightPageRequests.has(nextCacheKey)) return;
+
+  const t = setTimeout(() => {
+    if (isSheinCooldownActive() || inflightPageRequests.has(nextCacheKey)) return;
+    void computeSheinCatalogPage({
+      channelKey,
+      subKey,
+      brandKey,
+      sortMode,
+      safePage: nextPage,
+      cacheKey: nextCacheKey,
+    })
+      .then((res) => {
+        if (res.items.length > 0) {
+          scheduleBackgroundStockVerification(res.items, 0, 32);
+        }
+      })
+      .catch(() => {});
+  }, 120);
+  if (typeof t.unref === 'function') t.unref();
+}
+
 export async function fetchSheinCatalogPage(params: {
   channel: string;
   sub?: string;
@@ -3055,7 +3123,7 @@ export async function fetchSheinCatalogPage(params: {
   const now = Date.now();
   const cached = pageCache.get(cacheKey);
   if (cached && now < cached.expiresAt) {
-    // Stale-while-revalidate: serve immediately from RAM and refresh silently if past fresh window
+    // Stale-while-revalidate: serve immediately from RAM in <5ms while refreshing stock & page quietly
     if (now >= cached.freshUntil && !inflightPageRequests.has(cacheKey) && !isSheinCooldownActive()) {
       void computeSheinCatalogPage({
         channelKey,
@@ -3066,10 +3134,20 @@ export async function fetchSheinCatalogPage(params: {
         cacheKey,
       }).catch(() => {});
     }
-    const verifiedCached = await verifyItemsLiveStockFast(cached.value.items, 1600);
+    scheduleBackgroundStockVerification(cached.value.items, 0, 32);
+    if (cached.value.hasMore) {
+      scheduleNextCatalogPagePrefetch({
+        channelKey,
+        subKey,
+        brandKey,
+        sortMode,
+        nextPage: safePage + 1,
+      });
+    }
+    const immediateItems = applySyncedStockToItems(cached.value.items);
     return {
       ...cached.value,
-      items: sortCatalogItems(verifiedCached, sortMode),
+      items: sortCatalogItems(immediateItems, sortMode),
       page: safePage,
       channel: channelKey,
       sort: sortMode,
@@ -3084,6 +3162,16 @@ export async function fetchSheinCatalogPage(params: {
     safePage,
     cacheKey,
   });
+
+  if (result.hasMore) {
+    scheduleNextCatalogPagePrefetch({
+      channelKey,
+      subKey,
+      brandKey,
+      sortMode,
+      nextPage: safePage + 1,
+    });
+  }
 
   return { ...result, page: safePage, channel: channelKey, sort: sortMode };
 }
@@ -4312,7 +4400,8 @@ export async function searchSheinLive(
           const liveItems = await normalizeRawCatalogItemsWithRealPrices(pickedRaw);
           if (liveItems.length > 0) {
             indexProducts(liveItems);
-            const verifiedLive = await verifyItemsLiveStockFast(liveItems, 2600);
+            const verifiedLive = await verifyItemsLiveStockFast(liveItems, 650, 16);
+            scheduleBackgroundStockVerification(verifiedLive, 16, 32);
             const sortedLive = sortCatalogItems(verifiedLive, sortMode);
             const out = {
               items: sortedLive,

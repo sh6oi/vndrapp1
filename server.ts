@@ -2455,13 +2455,21 @@ async function startServer() {
       startSilentStockSyncScheduler([]);
     }
 
-    // Silently pre-warm only the primary landing catalog and trend tabs gently (never burst all departments on boot)
-    const gentleWarmTimer = setTimeout(() => {
-      void Promise.allSettled([
-        fetchSheinTrendTabs(),
-        fetchSheinCatalogPage({ channel: 'all', sort: 'price-asc', page: 1 }),
-      ]).catch(() => {});
-    }, 2_500);
+    // Silently pre-warm primary landing + top tabs sequentially (no bursts) so opening and scrolling are instant
+    const gentleWarmTimer = setTimeout(async () => {
+      try {
+        await Promise.allSettled([
+          fetchSheinTrendTabs(),
+          fetchSheinCatalogPage({ channel: 'all', sort: 'price-asc', page: 1 }),
+        ]);
+        for (const topCh of ['electronics', 'women', 'home']) {
+          await new Promise((r) => setTimeout(r, 1_100));
+          await fetchSheinCatalogPage({ channel: topCh, sort: 'price-asc', page: 1 }).catch(() => null);
+        }
+      } catch {
+        // ignore startup warm-up error
+      }
+    }, 1_800);
     if (typeof gentleWarmTimer.unref === 'function') {
       gentleWarmTimer.unref();
     }

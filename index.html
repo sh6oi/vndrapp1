@@ -16780,6 +16780,9 @@
           els.heroShowcase.innerHTML = bentoHtml + medallionsHtml;
         }
 
+        var fastGridRenderKey = '';
+        var fastGridCardSignatures = [];
+
         function renderCatalog() {
           renderNavAndTabs();
           renderHeroShowcase();
@@ -16945,114 +16948,167 @@
             els.catalogEmpty.classList.add('hidden');
           }
 
+          function buildCatalogCardHtml(product, cardIdx) {
+            var saleIqd = itemUnitIqd(product);
+            var origIqd = itemOrigUnitIqd(product);
+            var imgSrc = safeImgUrl(product.image);
+            var hoverSrc = safeImgUrl(product.hoverImage);
+            var cleanName = brandClean(product.name);
+            var cleanCat = brandClean(product.categoryName || 'فندر');
+            var productBrand = extractProductBrand(product);
+            var isSoldOut = product.inStock === false;
+            var isClothing = isClothingItem(product);
+            var isAboveFold = cardIdx < 8;
+
+            var cardSavingsIqd =
+              origIqd && origIqd > saleIqd ? Math.round(origIqd - saleIqd) : 0;
+            var cardDiscountPct = getEffectiveDiscountPercent(product);
+            var hasDiscount = !isSoldOut && cardDiscountPct > 0;
+
+            return (
+              '<article class="product-card' +
+              (isSoldOut ? ' is-sold-out' : '') +
+              '">' +
+              '<button type="button" class="product-card-btn" data-goods-id="' +
+              escapeHtml(product.goodsId) +
+              '">' +
+              '<div class="product-media">' +
+              (imgSrc
+                ? '<img class="product-img" src="' +
+                  escapeHtml(imgSrc) +
+                  '" alt="' +
+                  escapeHtml(cleanName) +
+                  '" loading="' +
+                  (isAboveFold ? 'eager' : 'lazy') +
+                  '"' +
+                  (isAboveFold ? ' fetchpriority="high"' : '') +
+                  ' decoding="async" referrerpolicy="no-referrer" />' +
+                  (hoverSrc
+                    ? '<img class="product-hover-img" src="' +
+                      escapeHtml(hoverSrc) +
+                      '" alt="" aria-hidden="true" loading="lazy" decoding="async" referrerpolicy="no-referrer" />'
+                    : '')
+                : '<div style="position:absolute;top:0;left:0;right:0;bottom:0;width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:#9a9a92;">' +
+                  icon('bag', 28) +
+                  '</div>') +
+              (isSoldOut
+                ? '<span class="sold-out-ribbon">نفذت الكمية</span>'
+                : (hasDiscount
+                    ? '<span class="product-discount-tag' +
+                      (cardDiscountPct >= 40 ? ' is-hot' : '') +
+                      ' tabular-nums">' +
+                      icon('tag', 11) +
+                      '<span>' +
+                      (CLOTHING_DISCOUNT_PERCENT > 0 && isClothing && cardDiscountPct === CLOTHING_DISCOUNT_PERCENT
+                        ? 'خصم ملابس ' + CLOTHING_DISCOUNT_PERCENT + '%'
+                        : 'خصم ' + cardDiscountPct + '%') +
+                      '</span></span>'
+                    : '') +
+                  '<span aria-hidden="true" class="product-quick-plus">' +
+                  icon('plus', 15) +
+                  '</span>') +
+              '</div>' +
+              '<div class="product-body">' +
+              '<div>' +
+              '<div class="product-cat-line">' +
+              (productBrand
+                ? '<span class="product-brand-badge" dir="ltr">' +
+                  escapeHtml(productBrand) +
+                  '</span>'
+                : '<span class="product-cat-name">' +
+                  escapeHtml(cleanCat) +
+                  '</span>') +
+              (product.rating > 0
+                ? '<span class="product-rating tabular-nums">' +
+                  icon('star', 11) +
+                  '<span style="font-weight:700;color:#0d0d0d;">' +
+                  Number(product.rating).toFixed(1) +
+                  '</span></span>'
+                : '') +
+              '</div>' +
+              '<h3 class="product-title">' +
+              escapeHtml(cleanName) +
+              '</h3>' +
+              '</div>' +
+              '<div class="product-price-block">' +
+              '<div class="product-price-row">' +
+              '<span class="product-sale-iqd' +
+              (hasDiscount ? ' is-discounted' : '') +
+              ' tabular-nums">' +
+              escapeHtml(formatIqd(saleIqd)) +
+              '</span>' +
+              (origIqd && origIqd > saleIqd
+                ? '<span class="product-orig-iqd tabular-nums">' +
+                  escapeHtml(formatIqd(origIqd)) +
+                  '</span>'
+                : '') +
+              ((state.sortMode || 'price-asc') === 'price-asc' && cardIdx === 0 && !isSoldOut && saleIqd > 0
+                ? '<span class="product-lowest-price-badge">أقل سعر</span>'
+                : '') +
+              '</div>' +
+              (hasDiscount && cardSavingsIqd >= 250
+                ? '<div class="product-savings-line tabular-nums">وفّر ' +
+                  escapeHtml(formatIqd(cardSavingsIqd)) +
+                  '</div>'
+                : '') +
+              '</div></div></button></article>'
+            );
+          }
+
           if (!isLoading && displayed.length > 0) {
-            var gridHtml = '';
-            displayed.forEach(function (product, cardIdx) {
-              var saleIqd = itemUnitIqd(product);
-              var origIqd = itemOrigUnitIqd(product);
-              var imgSrc = safeImgUrl(product.image);
-              var hoverSrc = safeImgUrl(product.hoverImage);
-              var cleanName = brandClean(product.name);
-              var cleanCat = brandClean(product.categoryName || 'فندر');
-              var productBrand = extractProductBrand(product);
-              var isSoldOut = product.inStock === false;
-              var isClothing = isClothingItem(product);
-              var isAboveFold = cardIdx < 8;
+            var currentViewKey =
+              state.activeChannel +
+              '|' +
+              (state.activeSubcategory || '') +
+              '|' +
+              (state.activeBrand || '') +
+              '|' +
+              (state.sortMode || 'price-asc') +
+              '|' +
+              (state.activeSearchQuery || '') +
+              '|' +
+              (state.visualSearch ? state.visualSearch.summary || 'vs' : '');
 
-              var cardSavingsIqd =
-                origIqd && origIqd > saleIqd ? Math.round(origIqd - saleIqd) : 0;
-              var cardDiscountPct = getEffectiveDiscountPercent(product);
-              var hasDiscount = !isSoldOut && cardDiscountPct > 0;
-
-              gridHtml +=
-                '<article class="product-card' +
-                (isSoldOut ? ' is-sold-out' : '') +
-                '">' +
-                '<button type="button" class="product-card-btn" data-goods-id="' +
-                escapeHtml(product.goodsId) +
-                '">' +
-                '<div class="product-media">' +
-                (imgSrc
-                  ? '<img class="product-img" src="' +
-                    escapeHtml(imgSrc) +
-                    '" alt="' +
-                    escapeHtml(cleanName) +
-                    '" loading="' +
-                    (isAboveFold ? 'eager' : 'lazy') +
-                    '"' +
-                    (isAboveFold ? ' fetchpriority="high"' : '') +
-                    ' decoding="async" referrerpolicy="no-referrer" />' +
-                    (hoverSrc
-                      ? '<img class="product-hover-img" src="' +
-                        escapeHtml(hoverSrc) +
-                        '" alt="" aria-hidden="true" loading="lazy" decoding="async" referrerpolicy="no-referrer" />'
-                      : '')
-                  : '<div style="position:absolute;top:0;left:0;right:0;bottom:0;width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:#9a9a92;">' +
-                    icon('bag', 28) +
-                    '</div>') +
-                (isSoldOut
-                  ? '<span class="sold-out-ribbon">نفذت الكمية</span>'
-                  : (hasDiscount
-                      ? '<span class="product-discount-tag' +
-                        (cardDiscountPct >= 40 ? ' is-hot' : '') +
-                        ' tabular-nums">' +
-                        icon('tag', 11) +
-                        '<span>' +
-                        (CLOTHING_DISCOUNT_PERCENT > 0 && isClothing && cardDiscountPct === CLOTHING_DISCOUNT_PERCENT
-                          ? 'خصم ملابس ' + CLOTHING_DISCOUNT_PERCENT + '%'
-                          : 'خصم ' + cardDiscountPct + '%') +
-                        '</span></span>'
-                      : '') +
-                    '<span aria-hidden="true" class="product-quick-plus">' +
-                    icon('plus', 15) +
-                    '</span>') +
-                '</div>' +
-                '<div class="product-body">' +
-                '<div>' +
-                '<div class="product-cat-line">' +
-                (productBrand
-                  ? '<span class="product-brand-badge" dir="ltr">' +
-                    escapeHtml(productBrand) +
-                    '</span>'
-                  : '<span class="product-cat-name">' +
-                    escapeHtml(cleanCat) +
-                    '</span>') +
-                (product.rating > 0
-                  ? '<span class="product-rating tabular-nums">' +
-                    icon('star', 11) +
-                    '<span style="font-weight:700;color:#0d0d0d;">' +
-                    Number(product.rating).toFixed(1) +
-                    '</span></span>'
-                  : '') +
-                '</div>' +
-                '<h3 class="product-title">' +
-                escapeHtml(cleanName) +
-                '</h3>' +
-                '</div>' +
-                '<div class="product-price-block">' +
-                '<div class="product-price-row">' +
-                '<span class="product-sale-iqd' +
-                (hasDiscount ? ' is-discounted' : '') +
-                ' tabular-nums">' +
-                escapeHtml(formatIqd(saleIqd)) +
-                '</span>' +
-                (origIqd && origIqd > saleIqd
-                  ? '<span class="product-orig-iqd tabular-nums">' +
-                    escapeHtml(formatIqd(origIqd)) +
-                    '</span>'
-                  : '') +
-                ((state.sortMode || 'price-asc') === 'price-asc' && cardIdx === 0 && !isSoldOut && saleIqd > 0
-                  ? '<span class="product-lowest-price-badge">أقل سعر</span>'
-                  : '') +
-                '</div>' +
-                (hasDiscount && cardSavingsIqd >= 250
-                  ? '<div class="product-savings-line tabular-nums">وفّر ' +
-                    escapeHtml(formatIqd(cardSavingsIqd)) +
-                    '</div>'
-                  : '') +
-                '</div></div></button></article>';
+            var nextSigs = displayed.map(function (product) {
+              return (
+                String(product.goodsId || '') +
+                '|' +
+                itemUnitIqd(product) +
+                '|' +
+                (product.inStock === false ? '0' : '1')
+              );
             });
-            els.productGrid.innerHTML = gridHtml;
+
+            var canAppendOnly =
+              fastGridRenderKey === currentViewKey &&
+              fastGridCardSignatures.length > 0 &&
+              nextSigs.length > fastGridCardSignatures.length &&
+              els.productGrid.children.length === fastGridCardSignatures.length;
+
+            if (canAppendOnly) {
+              for (var si = 0; si < fastGridCardSignatures.length; si++) {
+                if (nextSigs[si] !== fastGridCardSignatures[si]) {
+                  canAppendOnly = false;
+                  break;
+                }
+              }
+            }
+
+            if (canAppendOnly) {
+              var appendHtml = '';
+              for (var ai = fastGridCardSignatures.length; ai < displayed.length; ai++) {
+                appendHtml += buildCatalogCardHtml(displayed[ai], ai);
+              }
+              els.productGrid.insertAdjacentHTML('beforeend', appendHtml);
+            } else {
+              var gridHtml = '';
+              displayed.forEach(function (product, cardIdx) {
+                gridHtml += buildCatalogCardHtml(product, cardIdx);
+              });
+              els.productGrid.innerHTML = gridHtml;
+            }
+            fastGridRenderKey = currentViewKey;
+            fastGridCardSignatures = nextSigs;
             els.productGrid.classList.remove('hidden');
 
             var canLoadMore = Boolean(state.hasMore);
@@ -17085,12 +17141,76 @@
               els.loadMoreWrap.classList.add('hidden');
             }
           } else {
+            fastGridRenderKey = '';
+            fastGridCardSignatures = [];
             els.productGrid.classList.add('hidden');
             els.loadMoreWrap.classList.add('hidden');
           }
         }
 
         var inflightClientPrefetches = {};
+        var warmedThumbnailUrls = {};
+        var FAST_CATALOG_SNAPSHOT_KEY = 'vndr_fast_catalog_v1';
+
+        function warmCatalogThumbnails(items) {
+          if (!Array.isArray(items) || items.length === 0) return;
+          var limit = Math.min(items.length, 10);
+          for (var i = 0; i < limit; i++) {
+            var src = safeImgUrl(items[i] && items[i].image);
+            if (!src || warmedThumbnailUrls[src]) continue;
+            warmedThumbnailUrls[src] = true;
+            var img = new Image();
+            img.decoding = 'async';
+            img.referrerPolicy = 'no-referrer';
+            img.src = src;
+          }
+        }
+
+        function saveFastLandingSnapshot(items) {
+          try {
+            if (!Array.isArray(items) || items.length === 0) return;
+            var compact = items.slice(0, 24).map(function (it) {
+              return {
+                goodsId: it.goodsId,
+                sku: it.sku,
+                name: it.name,
+                categoryName: it.categoryName,
+                subBrand: it.subBrand || '',
+                image: it.image,
+                hoverImage: it.hoverImage || null,
+                priceUsd: it.priceUsd,
+                originalPriceUsd: it.originalPriceUsd || null,
+                discountPercent: it.discountPercent || 0,
+                rating: it.rating || 0,
+                reviewCount: it.reviewCount || 0,
+                channelHint: it.channelHint || 'all',
+                inStock: true,
+              };
+            });
+            window.localStorage.setItem(
+              FAST_CATALOG_SNAPSHOT_KEY,
+              JSON.stringify({ ts: Date.now(), items: compact })
+            );
+          } catch (e) {}
+        }
+
+        function readFastLandingSnapshot() {
+          try {
+            var raw = window.localStorage.getItem(FAST_CATALOG_SNAPSHOT_KEY);
+            if (!raw) return null;
+            var parsed = JSON.parse(raw);
+            if (
+              parsed &&
+              typeof parsed.ts === 'number' &&
+              Date.now() - parsed.ts < 30 * 60 * 1000 &&
+              Array.isArray(parsed.items) &&
+              parsed.items.length > 0
+            ) {
+              return parsed.items;
+            }
+          } catch (e) {}
+          return null;
+        }
 
         function buildCatalogApiUrl(channel, targetPage, sortMode, subId, brandId) {
           return (
@@ -17105,16 +17225,19 @@
           );
         }
 
-        function prefetchChannelPage(channel, subId, brandId) {
-          if (!state.hasLiveApi || !channel) return;
-          var normalizedCh = channel === 'shoes_bags' ? 'shoes' : channel;
-          var apiUrl = buildCatalogApiUrl(
-            normalizedCh,
-            1,
-            state.sortMode || 'price-asc',
-            subId || '',
-            brandId || ''
+        function buildSearchApiUrl(queryText, targetPage, sortMode) {
+          return (
+            './api/vndr/search?q=' +
+            encodeURIComponent(queryText) +
+            '&page=' +
+            encodeURIComponent(targetPage || 1) +
+            '&sort=' +
+            encodeURIComponent(sortMode || 'price-asc')
           );
+        }
+
+        function prefetchApiJsonPage(apiUrl, warmImages) {
+          if (!state.hasLiveApi || !apiUrl) return;
           if (getCachedClientEntry(clientCatalogPageCache, apiUrl)) return;
           if (inflightClientPrefetches[apiUrl]) return;
 
@@ -17128,11 +17251,18 @@
                 setCachedClientEntry(
                   clientCatalogPageCache,
                   apiUrl,
-                  { items: data.items, hasMore: Boolean(data.hasMore) },
+                  {
+                    items: data.items,
+                    hasMore: Boolean(data.hasMore),
+                    suggestions: Array.isArray(data.suggestions) ? data.suggestions : [],
+                  },
                   CLIENT_CATALOG_CACHE_TTL_MS,
-                  96
+                  120
                 );
                 registerCatalogItems(data.items);
+                if (warmImages) {
+                  warmCatalogThumbnails(data.items);
+                }
               }
             })
             .catch(function () {})
@@ -17142,21 +17272,35 @@
           inflightClientPrefetches[apiUrl] = p;
         }
 
+        function prefetchChannelPage(channel, subId, brandId, targetPage, sortMode) {
+          if (!state.hasLiveApi || !channel) return;
+          var normalizedCh = channel === 'shoes_bags' ? 'shoes' : channel;
+          var pNum = Number(targetPage) || 1;
+          var apiUrl = buildCatalogApiUrl(
+            normalizedCh,
+            pNum,
+            sortMode || state.sortMode || 'price-asc',
+            subId || '',
+            brandId || ''
+          );
+          prefetchApiJsonPage(apiUrl, pNum > 1);
+        }
+
         function scheduleIdleCategoryPrefetch() {
           var priorityChannels = ['electronics', 'women', 'home', 'beauty', 'toys', 'men'];
           var idx = 0;
           function nextStep() {
             if (idx >= priorityChannels.length) return;
             var ch = priorityChannels[idx++];
-            prefetchChannelPage(ch, '', '');
-            setTimeout(nextStep, 550);
+            prefetchChannelPage(ch, '', '', 1, state.sortMode || 'price-asc');
+            setTimeout(nextStep, 450);
           }
           if (typeof window.requestIdleCallback === 'function') {
             window.requestIdleCallback(function () {
-              setTimeout(nextStep, 600);
+              setTimeout(nextStep, 400);
             });
           } else {
-            setTimeout(nextStep, 1200);
+            setTimeout(nextStep, 900);
           }
         }
 
@@ -17226,6 +17370,11 @@
             state.loadingMore = false;
             state.catalogError = null;
             renderCatalog();
+            if (state.hasMore && targetPage < 5000) {
+              setTimeout(function () {
+                prefetchChannelPage(channel, effectiveSub, effectiveBrand, targetPage + 1, effectiveSort);
+              }, 80);
+            }
             return;
           }
 
@@ -17233,12 +17382,18 @@
           if (replace) {
             state.catalogError = null;
             if (targetPage === 1) {
-              var instantMatches = getStaticFilteredItems(
-                channel,
-                '',
-                effectiveSub,
-                effectiveBrand
-              );
+              var snapshotItems =
+                channel === 'all' && !effectiveSub && !effectiveBrand && effectiveSort === 'price-asc'
+                  ? readFastLandingSnapshot()
+                  : null;
+              var instantMatches = snapshotItems
+                ? snapshotItems
+                : getStaticFilteredItems(
+                    channel,
+                    '',
+                    effectiveSub,
+                    effectiveBrand
+                  );
               if (instantMatches.length > 0) {
                 state.products = instantMatches.slice(0, 36);
                 state.page = 1;
@@ -17280,8 +17435,17 @@
                   apiUrl,
                   { items: incoming, hasMore: Boolean(result.data.hasMore) },
                   CLIENT_CATALOG_CACHE_TTL_MS,
-                  96
+                  120
                 );
+                if (
+                  channel === 'all' &&
+                  !effectiveSub &&
+                  !effectiveBrand &&
+                  targetPage === 1 &&
+                  effectiveSort === 'price-asc'
+                ) {
+                  saveFastLandingSnapshot(incoming);
+                }
               }
               registerCatalogItems(incoming);
               var addedLiveCount = 0;
@@ -17306,6 +17470,13 @@
               state.page = targetPage;
               state.hasMore = Boolean(result.data.hasMore);
               setTimeout(runStorefrontMinuteStockCheck, 250);
+              if (state.hasMore && targetPage < 5000) {
+                setTimeout(function () {
+                  if (reqId === state.reqId) {
+                    prefetchChannelPage(channel, effectiveSub, effectiveBrand, targetPage + 1, effectiveSort);
+                  }
+                }, 90);
+              }
               if (!replace && addedLiveCount === 0 && state.hasMore && skipDepth < 4) {
                 fetchChannelPage(channel, targetPage + 1, false, effectiveSub, effectiveBrand, skipDepth + 1);
                 return;
@@ -17696,15 +17867,28 @@
             return;
           }
 
+          var searchUrl = buildSearchApiUrl(clean, 1, state.sortMode || 'price-asc');
+          var cachedSearchP1 = getCachedClientEntry(clientCatalogPageCache, searchUrl);
+          if (cachedSearchP1 && Array.isArray(cachedSearchP1.items)) {
+            state.products = cachedSearchP1.items.slice();
+            registerCatalogItems(state.products);
+            state.page = 1;
+            state.hasMore = Boolean(cachedSearchP1.hasMore);
+            state.searchSuggestions = Array.isArray(cachedSearchP1.suggestions) ? cachedSearchP1.suggestions : [];
+            state.searchLoading = false;
+            renderCatalog();
+            if (state.hasMore) {
+              setTimeout(function () {
+                prefetchApiJsonPage(buildSearchApiUrl(clean, 2, state.sortMode || 'price-asc'), true);
+              }, 90);
+            }
+            return;
+          }
+
           state.searchLoading = true;
           renderCatalog();
 
-          fetch(
-            './api/vndr/search?q=' +
-              encodeURIComponent(clean) +
-              '&page=1&sort=' +
-              encodeURIComponent(state.sortMode || 'price-asc')
-          )
+          fetch(searchUrl)
             .then(function (res) {
               return res.json().then(function (data) {
                 return { ok: res.ok, data: data };
@@ -17726,7 +17910,27 @@
               state.searchSuggestions = Array.isArray(result.data.suggestions)
                 ? result.data.suggestions
                 : [];
+              if (state.products.length > 0) {
+                setCachedClientEntry(
+                  clientCatalogPageCache,
+                  searchUrl,
+                  {
+                    items: state.products,
+                    hasMore: state.hasMore,
+                    suggestions: state.searchSuggestions,
+                  },
+                  CLIENT_CATALOG_CACHE_TTL_MS,
+                  120
+                );
+              }
               setTimeout(runStorefrontMinuteStockCheck, 250);
+              if (state.hasMore) {
+                setTimeout(function () {
+                  if (reqId === state.reqId) {
+                    prefetchApiJsonPage(buildSearchApiUrl(clean, 2, state.sortMode || 'price-asc'), true);
+                  }
+                }, 90);
+              }
             })
             .catch(function () {
               if (reqId !== state.reqId) return;
@@ -17749,17 +17953,44 @@
           var skipDepth = Number(autoSkipDepth) || 0;
           var reqId = state.reqId;
           var nextPage = (Number(state.page) || 1) + 1;
+          var searchUrl = buildSearchApiUrl(state.activeSearchQuery, nextPage, state.sortMode || 'price-asc');
+          var cachedSearchPage = getCachedClientEntry(clientCatalogPageCache, searchUrl);
+          if (cachedSearchPage && Array.isArray(cachedSearchPage.items)) {
+            registerCatalogItems(cachedSearchPage.items);
+            var seenC = {};
+            state.products.forEach(function (it) {
+              seenC[String(it.goodsId)] = true;
+            });
+            var addedC = 0;
+            cachedSearchPage.items.forEach(function (it) {
+              if (it && it.goodsId && !seenC[String(it.goodsId)]) {
+                seenC[String(it.goodsId)] = true;
+                state.products.push(it);
+                addedC++;
+              }
+            });
+            state.page = nextPage;
+            state.hasMore = Boolean(cachedSearchPage.hasMore) && nextPage < 200;
+            state.loadingMore = false;
+            if (state.hasMore) {
+              setTimeout(function () {
+                if (reqId === state.reqId) {
+                  prefetchApiJsonPage(buildSearchApiUrl(state.activeSearchQuery, nextPage + 1, state.sortMode || 'price-asc'), true);
+                }
+              }, 80);
+            }
+            if (addedC === 0 && state.hasMore && skipDepth < 3) {
+              loadMoreSearchResults(skipDepth + 1);
+              return;
+            }
+            renderCatalog();
+            return;
+          }
+
           state.loadingMore = true;
           renderCatalog();
 
-          fetch(
-            './api/vndr/search?q=' +
-              encodeURIComponent(state.activeSearchQuery) +
-              '&page=' +
-              encodeURIComponent(nextPage) +
-              '&sort=' +
-              encodeURIComponent(state.sortMode || 'price-asc')
-          )
+          fetch(searchUrl)
             .then(function (res) {
               return res.json().then(function (data) {
                 return { ok: res.ok, data: data };
@@ -17771,6 +18002,15 @@
                 throw new Error('SEARCH_LOAD_MORE_FAILED');
               }
               var incoming = Array.isArray(result.data.items) ? result.data.items : [];
+              if (incoming.length > 0) {
+                setCachedClientEntry(
+                  clientCatalogPageCache,
+                  searchUrl,
+                  { items: incoming, hasMore: Boolean(result.data.hasMore), suggestions: [] },
+                  CLIENT_CATALOG_CACHE_TTL_MS,
+                  120
+                );
+              }
               registerCatalogItems(incoming);
               var seen = {};
               state.products.forEach(function (it) {
@@ -17788,6 +18028,13 @@
               state.hasMore = Boolean(result.data.hasMore) && nextPage < 200;
               state.loadingMore = false;
               setTimeout(runStorefrontMinuteStockCheck, 250);
+              if (state.hasMore) {
+                setTimeout(function () {
+                  if (reqId === state.reqId) {
+                    prefetchApiJsonPage(buildSearchApiUrl(state.activeSearchQuery, nextPage + 1, state.sortMode || 'price-asc'), true);
+                  }
+                }, 90);
+              }
               if (added === 0 && state.hasMore && skipDepth < 3) {
                 loadMoreSearchResults(skipDepth + 1);
                 return;
@@ -25770,7 +26017,7 @@
                 }
               });
             },
-            { rootMargin: '900px 0px' }
+            { rootMargin: '1800px 0px' }
           );
           scrollObserver.observe(els.infiniteSentinel);
         }
