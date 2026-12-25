@@ -7823,7 +7823,7 @@
             <span>
               <span class="holiday-greeting-accent">أعياد الكرسمس ورأس السنة 2027</span>
               <span aria-hidden="true"> · </span>
-              توصيل مجاني لأول 3 طلبات وخصم 25% على كافة الملابس
+              توصيل مجاني لأول 3 طلبات وبأسعار المنتجات الأصلية
             </span>
           </div>
           <button type="button" id="holiday-ribbon-close" class="holiday-greeting-close" aria-label="إغلاق شريط التهنئة">
@@ -8278,7 +8278,7 @@
         }
 
         var IQD_EXCHANGE_RATE = 1520;
-        var PRICE_INCREASE_MULTIPLIER = 2.113125;
+        var PRICE_INCREASE_MULTIPLIER = 1;
         var FIRST_ORDER_DISCOUNT_PERCENT = 0;
         var FREE_DELIVERY_FIRST_ORDERS_LIMIT = 3;
         var FREE_DELIVERY_MIN_ITEMS_EXCEED = 10;
@@ -8504,8 +8504,9 @@
         var DEFAULT_SUPER_QI_NUMBER = '7533677139';
         var R2_DEFAULT_WORKER_URL = 'https://asiaex-image-api.goosiq10.workers.dev';
         var MIN_ORDER_ITEMS = 5;
-        var CLOTHING_DISCOUNT_PERCENT = 25;
-        var CLOTHING_DISCOUNT_MULTIPLIER = 0.75;
+        var MIN_PRODUCT_STOCK = 4;
+        var CLOTHING_DISCOUNT_PERCENT = 0;
+        var CLOTHING_DISCOUNT_MULTIPLIER = 1;
         var CLOTHING_CHANNELS = {
           women: true,
           men: true,
@@ -9155,7 +9156,7 @@
             return Math.round(Number(it.unitIqd));
           }
           var base = rawItemUnitIqd(it);
-          if (base > 0 && isClothingItem(it)) {
+          if (CLOTHING_DISCOUNT_PERCENT > 0 && base > 0 && isClothingItem(it)) {
             return Math.max(250, Math.round(base * CLOTHING_DISCOUNT_MULTIPLIER));
           }
           return base;
@@ -9173,9 +9174,10 @@
           );
           if (highestUsd > 0 && it.priceIqdDirect == null && it.priceIqd == null) {
             var rawHigh = toIqd(highestUsd);
-            var effHigh = isClothingItem(it)
-              ? Math.max(250, Math.round(rawHigh * CLOTHING_DISCOUNT_MULTIPLIER))
-              : rawHigh;
+            var effHigh =
+              CLOTHING_DISCOUNT_PERCENT > 0 && isClothingItem(it)
+                ? Math.max(250, Math.round(rawHigh * CLOTHING_DISCOUNT_MULTIPLIER))
+                : rawHigh;
             return Math.max(baseUnit, effHigh);
           }
           return baseUnit;
@@ -9184,7 +9186,7 @@
         function itemOrigUnitIqd(it) {
           if (!it) return null;
           var baseOrig = rawItemOrigUnitIqd(it);
-          if (isClothingItem(it)) {
+          if (CLOTHING_DISCOUNT_PERCENT > 0 && isClothingItem(it)) {
             var baseSale = rawItemUnitIqd(it);
             var effectiveOrig = Math.max(baseOrig || 0, baseSale || 0);
             return effectiveOrig > 0 ? effectiveOrig : null;
@@ -9199,7 +9201,9 @@
           if (orig && orig > sale && sale > 0) {
             return Math.max(1, Math.round(((orig - sale) / orig) * 100));
           }
-          if (isClothingItem(it)) return CLOTHING_DISCOUNT_PERCENT;
+          if (CLOTHING_DISCOUNT_PERCENT > 0 && isClothingItem(it)) {
+            return CLOTHING_DISCOUNT_PERCENT;
+          }
           return Number(it.discountPercent) || 0;
         }
 
@@ -10415,6 +10419,8 @@
           adminOrdersError: null,
           adminOrdersFilter: 'all',
           adminOrdersSearch: '',
+          adminProfitsSearch: '',
+          adminProfitsExpandedCode: null,
           adminOrderCodesMap: {},
           adminExpandedOrderId: null,
           adminConfirmDepositOrderId: null,
@@ -11859,36 +11865,8 @@
             )
           );
 
-          // 5B. Live Customer Submitted Product Reviews (tracks which delivered order items are already rated)
-          var myReviewsQuery = query(
-            collection(fbDb, 'productReviews'),
-            where('ownerId', '==', uid),
-            limit(60)
-          );
-          accountRealtimeUnsubs.push(
-            onSnapshot(
-              myReviewsQuery,
-              function (snap) {
-                if (!state.authUser || state.authUser.uid !== uid) return;
-                var map = {};
-                snap.forEach(function (d) {
-                  var row = d.data();
-                  if (row) {
-                    var rId = String(row.reviewId || d.id || '');
-                    if (rId) map[rId] = row;
-                  }
-                });
-                state.userReviewsMap = map;
-                if (state.authModalOpen && state.authTab === 'orders') {
-                  renderAuthModal();
-                }
-                if (state.selectedProduct) {
-                  renderProductModal();
-                }
-              },
-              function () {}
-            )
-          );
+          // Post-delivery customer order reviews disabled (no live productReviews listener needed)
+          state.userReviewsMap = {};
 
           // 6. Live Wallet Credit & Compensation Logs
           var walletLogsPath = 'users/' + uid + '/walletLogs';
@@ -12438,8 +12416,12 @@
                       var srvP = vpData.prices[cGid];
                       if (srvP) {
                         var matchedSizeLive = findMatchingLiveSize(srvP.sizes, cItem.size, cItem.sku);
+                        var totalStockBelowMin =
+                          typeof srvP.stockCount === 'number' &&
+                          srvP.stockCount < MIN_PRODUCT_STOCK;
                         var itemOutOfStock =
                           srvP.inStock === false ||
+                          totalStockBelowMin ||
                           (matchedSizeLive && (!matchedSizeLive.inStock || matchedSizeLive.stock <= 0));
                         if (itemOutOfStock) {
                           cItem.liveOutOfStock = true;
@@ -12450,7 +12432,9 @@
                             brandClean(cItem.name) +
                             '"' +
                             (cItem.size ? ' (القياس: ' + cItem.size + ')' : '') +
-                            ' نفذت كميته حالياً ولا يمكن إتمام طلبه. يرجى إزالته من السلة للمتابعة.';
+                            (totalStockBelowMin
+                              ? ' غير متوفر حالياً بالمخزون الكافي (أقل من 4 قطع) ولا يمكن إتمام طلبه. يرجى إزالته من السلة للمتابعة.'
+                              : ' نفذت كميته حالياً ولا يمكن إتمام طلبه. يرجى إزالته من السلة للمتابعة.');
                           renderCartDrawer();
                           return;
                         }
@@ -14588,6 +14572,63 @@
               throw new Error('لا تملك صلاحية تعديل هذا الطلب.');
             }
             if (ordData.status === 'delivered') {
+              // Recovery path: if Step 1 previously succeeded but Step 2 cashback batch dropped on network error, finish crediting now
+              var prevCbAmt = Math.max(0, Math.round(Number(ordData.cashbackAmountIqd) || 0));
+              var prevCbLogId = 'CB_' + orderId;
+              if (ordData.cashbackCredited && prevCbAmt > 0 && ordData.cashbackExpiresAt) {
+                try {
+                  var existingCbLog = await getDoc(doc(fbDb, 'users', uid, 'walletLogs', prevCbLogId));
+                  if (!existingCbLog.exists()) {
+                    var recUserSnap = await getDoc(userRef);
+                    var recUserData = recUserSnap.exists() ? recUserSnap.data() || {} : (state.userAccountDoc || {});
+                    var recNowMs = Date.now();
+                    var recExpMs =
+                      typeof ordData.cashbackExpiresAt.toMillis === 'function'
+                        ? ordData.cashbackExpiresAt.toMillis()
+                        : recNowMs + CASHBACK_EXPIRY_MS;
+                    if (recExpMs > recNowMs) {
+                      var recGrant = {
+                        id: prevCbLogId,
+                        orderId: orderId,
+                        amountIqd: prevCbAmt,
+                        remainingIqd: prevCbAmt,
+                        grantedAtMs: recNowMs,
+                        expiresAtMs: recExpMs,
+                      };
+                      var recNextCb = buildUpdatedCashbackGrantListWithNew(recUserData, recGrant, recNowMs);
+                      var recBatch = writeBatch(fbDb);
+                      recBatch.update(userRef, {
+                        cashbackBalanceIqd: recNextCb.balanceIqd,
+                        cashbackGrants: recNextCb.grants,
+                        cashbackMaxExpiresAt:
+                          recNextCb.maxExpiresAtMs > 0 ? Timestamp.fromMillis(recNextCb.maxExpiresAtMs) : null,
+                        lastCashbackOrderId: orderId,
+                        updatedAt: serverTimestamp(),
+                      });
+                      recBatch.set(doc(fbDb, 'users', uid, 'walletLogs', prevCbLogId), {
+                        logId: prevCbLogId,
+                        ownerId: uid,
+                        amountIqd: prevCbAmt,
+                        reason:
+                          'كاش باك 2% للطلب #' +
+                          orderId +
+                          ' بعد تأكيد الاستلام (صالح لمدة 14 يوم)',
+                        kind: 'cashback',
+                        orderId: orderId,
+                        expiresAt: ordData.cashbackExpiresAt,
+                        createdAt: serverTimestamp(),
+                      });
+                      await recBatch.commit();
+                      await syncUserAccountDoc(state.authUser);
+                      await loadUserWalletLogs(state.authUser);
+                      await loadCustomerOrders();
+                      updateAccountTriggersUI();
+                      showToast('تم إكمال إضافة كاش باك ' + formatIqd(prevCbAmt) + ' إلى محفظتك بنجاح!');
+                      return;
+                    }
+                  }
+                } catch (recCbErr) {}
+              }
               await loadCustomerOrders();
               showToast('تم تأكيد استلام هذا الطلب مسبقاً.');
               return;
@@ -15789,46 +15830,10 @@
                     '</button></div></form>';
                 }
 
-                var isOrderDelivered = ord.status === 'delivered';
-                var orderReviewKey = makeReviewDocId(ord.orderId, 'ORDER');
-                var existingOrderRev = state.userReviewsMap
-                  ? state.userReviewsMap[orderReviewKey]
-                  : null;
-                var wholeOrderRateHtml = '';
-                if (isOrderDelivered && ord.orderId) {
-                  if (existingOrderRev) {
-                    wholeOrderRateHtml =
-                      '<div class="delivered-rate-banner" style="background:#f0fdf4;border-color:#bbf7d0;color:#166534;flex-direction:column;align-items:flex-start;gap:4px;">' +
-                      '<span style="display:inline-flex;align-items:center;gap:6px;font-weight:700;">' +
-                      icon('check', 14) +
-                      '<span>شكراً لك! تم تقييم هذا الطلب بالكامل (★ ' +
-                      Number(existingOrderRev.rating || 5) +
-                      ' من 5)</span></span>' +
-                      (existingOrderRev.comment
-                        ? '<span style="font-size:11.5px;color:#14532d;font-weight:500;">«' +
-                          escapeHtml(existingOrderRev.comment) +
-                          '»</span>'
-                        : '') +
-                      '</div>';
-                  } else {
-                    wholeOrderRateHtml =
-                      '<div class="delivered-rate-banner" style="justify-content:space-between;flex-wrap:wrap;gap:8px;">' +
-                      '<span style="display:inline-flex;align-items:center;gap:6px;font-weight:700;">' +
-                      icon('star', 14) +
-                      '<span>تم تسليم طلبك! شاركنا رأيك بتقييم الطلب ككل</span></span>' +
-                      '<button type="button" class="cust-rate-item-btn" data-open-review-order="' +
-                      escapeHtml(ord.orderId) +
-                      '" data-open-review-gid="ORDER">' +
-                      icon('star', 12) +
-                      '<span>قيّم الطلب ككل</span></button>' +
-                      '</div>';
-                  }
-                }
                 var itemsSectionHtml = '';
                 if (ordItems.length > 0) {
                   itemsSectionHtml =
                     '<div class="cust-items-block">' +
-                    wholeOrderRateHtml +
                     '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">' +
                     '<span style="font-size:12px;font-weight:800;color:#0d0d0d;display:inline-flex;align-items:center;gap:6px;">' +
                     icon('bag', 14) +
@@ -16123,10 +16128,19 @@
         }
 
         function sortProductsList(list, sortMode) {
-          // Strictly omit any sold-out product so out-of-stock items are removed from the storefront
+          // Strictly omit any sold-out product or item with fewer than MIN_PRODUCT_STOCK (4) pieces
           var copy = Array.isArray(list)
             ? list.filter(function (it) {
-                return Boolean(it && it.inStock !== false);
+                if (!it || it.inStock === false) return false;
+                if (
+                  !it.isCustom &&
+                  typeof it.stockCount === 'number' &&
+                  Number.isFinite(it.stockCount) &&
+                  it.stockCount < MIN_PRODUCT_STOCK
+                ) {
+                  return false;
+                }
+                return true;
               })
             : [];
           if (sortMode === 'price-asc') {
@@ -16569,15 +16583,15 @@
           {
             eyebrow: 'موسم أعياد الكرسمس ورأس السنة 2027 · توصيل مجاني لأول 3 طلبات',
             title: 'هدايا وعروض الكرسمس ورأس السنة بأقل الأسعار في العراق',
-            sub: 'خصم 25% على كافة قطع الملابس · التوصيل مجاني لأول 3 طلبات وبعدها 5,000 د.ع فقط لجميع محافظات العراق (ومجاني دائماً فوق 10 منتجات) · العربون 10% فقط.',
+            sub: 'بالأسعار الأصلية المباشرة · التوصيل مجاني لأول 3 طلبات وبعدها 5,000 د.ع فقط لجميع محافظات العراق (ومجاني دائماً فوق 10 منتجات) · العربون 10% فقط.',
             ctaText: 'تسوق عروض الأعياد',
             ctaAttr: 'data-hero-action="catalog"',
             ghostText: 'تحديد محافظتي وعنواني',
             ghostAttr: 'data-hero-action="address"',
           },
           {
-            eyebrow: 'إطلالات الشتاء ورأس السنة · خصم 25% على الملابس',
-            title: 'تشكيلات شتوية وهدايا رأس السنة بخصم مباشر 25% على جميع الملابس',
+            eyebrow: 'إطلالات الشتاء ورأس السنة · بالأسعار الأصلية المباشرة',
+            title: 'تشكيلات شتوية وهدايا رأس السنة بالأسعار الأصلية وأحدث الموديلات',
             sub: 'استعرض آلاف المنتجات المرتبة من الأقل سعراً مع تثبيت الطلب بعربون 10% فقط والباقي عند الاستلام (أقل طلب 5 منتجات).',
             ctaText: 'تصفح أزياء النساء',
             ctaAttr: 'data-channel="women"',
@@ -16722,7 +16736,7 @@
               '</button>' +
               '<button type="button" class="hero-mini-card" data-channel="women">' +
               (imgWomen ? '<img src="' + escapeHtml(imgWomen) + '" alt="" class="hero-mini-thumb" referrerpolicy="no-referrer" />' : '') +
-              '<div><div class="hero-mini-title">خصم 25% على الملابس</div><div class="hero-mini-sub">إطلالات الشتاء والأعياد بتخفيض مباشر</div></div>' +
+              '<div><div class="hero-mini-title">أزياء بالأسعار الأصلية</div><div class="hero-mini-sub">أحدث إطلالات الشتاء والأعياد بلا زيادة</div></div>' +
               '</button>' +
               '<button type="button" class="hero-mini-card is-dark" data-hero-action="wallet">' +
               '<span class="hero-mini-icon-box" style="background:#f5c84c;color:#0f2419;">' +
@@ -16800,10 +16814,12 @@
             '<span>جميع المنتجات بالدينار العراقي</span>' +
             '<span aria-hidden="true">·</span>' +
             '<span style="color:#166534;font-weight:600;">توصيل مجاني لأول 3 طلبات أو فوق 10 منتجات</span>';
-          if (!state.activeSearchQuery && isClothingChannelView()) {
+          if (CLOTHING_DISCOUNT_PERCENT > 0 && !state.activeSearchQuery && isClothingChannelView()) {
             metaHtml +=
               '<span aria-hidden="true">·</span>' +
-              '<span style="color:#b91c1c;font-weight:700;">خصم 25% على جميع الملابس</span>';
+              '<span style="color:#b91c1c;font-weight:700;">خصم ' +
+              CLOTHING_DISCOUNT_PERCENT +
+              '% على جميع الملابس</span>';
           }
           if (displayed.length > 0) {
             metaHtml +=
@@ -16982,8 +16998,8 @@
                         ' tabular-nums">' +
                         icon('tag', 11) +
                         '<span>' +
-                        (isClothing && cardDiscountPct === 25
-                          ? 'خصم ملابس 25%'
+                        (CLOTHING_DISCOUNT_PERCENT > 0 && isClothing && cardDiscountPct === CLOTHING_DISCOUNT_PERCENT
+                          ? 'خصم ملابس ' + CLOTHING_DISCOUNT_PERCENT + '%'
                           : 'خصم ' + cardDiscountPct + '%') +
                         '</span></span>'
                       : '') +
@@ -17039,9 +17055,7 @@
             els.productGrid.innerHTML = gridHtml;
             els.productGrid.classList.remove('hidden');
 
-            var canLoadMore = state.visualSearch
-              ? state.hasMore
-              : !state.activeSearchQuery && state.hasMore;
+            var canLoadMore = Boolean(state.hasMore);
             if (canLoadMore) {
               els.loadMoreBtn.disabled = state.loadingMore;
               els.loadMoreBtn.innerHTML =
@@ -17051,9 +17065,13 @@
                   ? state.loadingMore
                     ? 'جاري تحميل المزيد من المنتجات المشابهة...'
                     : 'عرض المزيد من المنتجات المشابهة'
-                  : state.loadingMore
-                    ? 'جاري تحميل المزيد من منتجات فندر...'
-                    : 'تحميل المزيد من منتجات فندر') +
+                  : state.activeSearchQuery
+                    ? state.loadingMore
+                      ? 'جاري تحميل المزيد من نتائج البحث...'
+                      : 'تحميل المزيد من نتائج البحث'
+                    : state.loadingMore
+                      ? 'جاري تحميل المزيد من منتجات فندر...'
+                      : 'تحميل المزيد من منتجات فندر') +
                 '</span>';
               els.loadMoreMeta.textContent = state.visualSearch
                 ? displayed.length.toLocaleString('en-US') + ' منتج مشابه معروض بدون تكرار'
@@ -17142,8 +17160,9 @@
           }
         }
 
-        function fetchChannelPage(channel, targetPage, replace, subId, brandId) {
-          var reqId = ++state.reqId;
+        function fetchChannelPage(channel, targetPage, replace, subId, brandId, autoSkipDepth) {
+          var skipDepth = Number(autoSkipDepth) || 0;
+          var reqId = replace || skipDepth === 0 ? ++state.reqId : state.reqId;
           var effectiveSub = subId !== undefined ? subId : state.activeSubcategory;
           var effectiveBrand = brandId !== undefined ? brandId : state.activeBrand;
           var effectiveSort = state.sortMode || 'price-asc';
@@ -17179,8 +17198,10 @@
           if (cachedCatalogPage && Array.isArray(cachedCatalogPage.items)) {
             var cachedIncoming = cachedCatalogPage.items;
             registerCatalogItems(cachedIncoming);
+            var addedFromCache = 0;
             if (replace) {
               state.products = cachedIncoming.slice();
+              addedFromCache = cachedIncoming.length;
             } else {
               var seenCached = {};
               state.products.forEach(function (it) {
@@ -17190,11 +17211,16 @@
                 if (!seenCached[it.goodsId]) {
                   seenCached[it.goodsId] = true;
                   state.products.push(it);
+                  addedFromCache++;
                 }
               });
             }
             state.page = targetPage;
-            state.hasMore = Boolean(cachedCatalogPage.hasMore) && cachedIncoming.length > 0;
+            state.hasMore = Boolean(cachedCatalogPage.hasMore);
+            if (!replace && addedFromCache === 0 && state.hasMore && skipDepth < 4) {
+              fetchChannelPage(channel, targetPage + 1, false, effectiveSub, effectiveBrand, skipDepth + 1);
+              return;
+            }
             state.loadingInitial = false;
             state.refreshingChannel = false;
             state.loadingMore = false;
@@ -17258,8 +17284,12 @@
                 );
               }
               registerCatalogItems(incoming);
+              var addedLiveCount = 0;
               if (replace) {
-                state.products = incoming;
+                if (incoming.length > 0 || !showedInstantPreview) {
+                  state.products = incoming;
+                }
+                addedLiveCount = state.products.length;
               } else {
                 var seen = {};
                 state.products.forEach(function (it) {
@@ -17269,11 +17299,17 @@
                   if (!seen[it.goodsId]) {
                     seen[it.goodsId] = true;
                     state.products.push(it);
+                    addedLiveCount++;
                   }
                 });
               }
               state.page = targetPage;
-              state.hasMore = Boolean(result.data.hasMore) && incoming.length > 0;
+              state.hasMore = Boolean(result.data.hasMore);
+              setTimeout(runStorefrontMinuteStockCheck, 250);
+              if (!replace && addedLiveCount === 0 && state.hasMore && skipDepth < 4) {
+                fetchChannelPage(channel, targetPage + 1, false, effectiveSub, effectiveBrand, skipDepth + 1);
+                return;
+              }
             })
             .catch(function (err) {
               if (reqId !== state.reqId) return;
@@ -17616,7 +17652,7 @@
               }
               state.visualSearch.page = nextPage;
               state.page = nextPage;
-              state.hasMore = anyMore && added.length > 0 && nextPage < 10;
+              state.hasMore = anyMore && nextPage < 50;
               state.loadingMore = false;
               renderCatalog();
             })
@@ -17647,7 +17683,9 @@
           state.activeSearchQuery = clean;
           state.searchInput = clean;
           els.searchInput.value = clean;
+          state.page = 1;
           state.hasMore = false;
+          state.loadingMore = false;
           state.catalogError = null;
 
           if (!state.hasLiveApi) {
@@ -17664,7 +17702,7 @@
           fetch(
             './api/vndr/search?q=' +
               encodeURIComponent(clean) +
-              '&sort=' +
+              '&page=1&sort=' +
               encodeURIComponent(state.sortMode || 'price-asc')
           )
             .then(function (res) {
@@ -17683,20 +17721,84 @@
                 ? result.data.items
                 : [];
               registerCatalogItems(state.products);
+              state.page = 1;
+              state.hasMore = Boolean(result.data.hasMore);
               state.searchSuggestions = Array.isArray(result.data.suggestions)
                 ? result.data.suggestions
                 : [];
+              setTimeout(runStorefrontMinuteStockCheck, 250);
             })
             .catch(function () {
               if (reqId !== state.reqId) return;
               state.products = getStaticFilteredItems('all', clean, '', '');
               state.searchSuggestions = [];
+              state.hasMore = false;
             })
             .finally(function () {
               if (reqId === state.reqId) {
                 state.searchLoading = false;
                 renderCatalog();
               }
+            });
+        }
+
+        function loadMoreSearchResults(autoSkipDepth) {
+          if (!state.activeSearchQuery || state.visualSearch || state.loadingMore || !state.hasMore) {
+            return;
+          }
+          var skipDepth = Number(autoSkipDepth) || 0;
+          var reqId = state.reqId;
+          var nextPage = (Number(state.page) || 1) + 1;
+          state.loadingMore = true;
+          renderCatalog();
+
+          fetch(
+            './api/vndr/search?q=' +
+              encodeURIComponent(state.activeSearchQuery) +
+              '&page=' +
+              encodeURIComponent(nextPage) +
+              '&sort=' +
+              encodeURIComponent(state.sortMode || 'price-asc')
+          )
+            .then(function (res) {
+              return res.json().then(function (data) {
+                return { ok: res.ok, data: data };
+              });
+            })
+            .then(function (result) {
+              if (reqId !== state.reqId) return;
+              if (!result.ok) {
+                throw new Error('SEARCH_LOAD_MORE_FAILED');
+              }
+              var incoming = Array.isArray(result.data.items) ? result.data.items : [];
+              registerCatalogItems(incoming);
+              var seen = {};
+              state.products.forEach(function (it) {
+                seen[String(it.goodsId)] = true;
+              });
+              var added = 0;
+              incoming.forEach(function (it) {
+                if (it && it.goodsId && !seen[String(it.goodsId)]) {
+                  seen[String(it.goodsId)] = true;
+                  state.products.push(it);
+                  added++;
+                }
+              });
+              state.page = nextPage;
+              state.hasMore = Boolean(result.data.hasMore) && nextPage < 200;
+              state.loadingMore = false;
+              setTimeout(runStorefrontMinuteStockCheck, 250);
+              if (added === 0 && state.hasMore && skipDepth < 3) {
+                loadMoreSearchResults(skipDepth + 1);
+                return;
+              }
+              renderCatalog();
+            })
+            .catch(function () {
+              if (reqId !== state.reqId) return;
+              state.loadingMore = false;
+              state.hasMore = false;
+              renderCatalog();
             });
         }
 
@@ -18307,14 +18409,26 @@
 
         function applyLiveStockUpdateToModal(liveEntry) {
           if (!liveEntry || !state.selectedProduct || state.activeGoodsId !== liveEntry.goodsId) return;
-          var resolvedInStock = liveEntry.inStock !== false;
+          var liveCountNum =
+            typeof liveEntry.stockCount === 'number' && Number.isFinite(liveEntry.stockCount)
+              ? liveEntry.stockCount
+              : null;
+          var resolvedInStock =
+            liveEntry.inStock !== false &&
+            (liveCountNum === null || liveCountNum >= MIN_PRODUCT_STOCK);
           state.selectedProduct.inStock = resolvedInStock;
+          if (liveCountNum !== null) {
+            state.selectedProduct.stockCount = liveCountNum;
+          }
           if (!resolvedInStock) {
             removeSoldOutGoodsFromStore([liveEntry.goodsId]);
           } else {
             for (var pi = 0; pi < state.products.length; pi++) {
               if (state.products[pi] && state.products[pi].goodsId === liveEntry.goodsId) {
                 state.products[pi].inStock = true;
+                if (liveCountNum !== null) {
+                  state.products[pi].stockCount = liveCountNum;
+                }
               }
             }
           }
@@ -18356,8 +18470,8 @@
           if (!resolvedInStock) renderCatalog();
         }
 
-        var CLIENT_STOCK_CACHE_TTL_MS = 15000; // 15-second live availability refresh
-        var CLIENT_CATALOG_CACHE_TTL_MS = 720000; // 12 min client RAM cache for instant category switching
+        var CLIENT_STOCK_CACHE_TTL_MS = 5000; // 5-second live availability refresh
+        var CLIENT_CATALOG_CACHE_TTL_MS = 120000; // 2 min client RAM cache (verified live every 5s)
         var CLIENT_REVIEWS_CACHE_TTL_MS = 600000;
         var clientLiveStockCache = {};
         var clientDetailCache = {};
@@ -18365,23 +18479,31 @@
         var clientPhotoReviewsCache = {};
         var storefrontStockSyncTimer = null;
         var storefrontStockSyncInflight = false;
+        var storefrontStockSyncCursor = 0;
 
         function runStorefrontMinuteStockCheck() {
           if (!state.hasLiveApi || storefrontStockSyncInflight) return;
           if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-          var ids = [];
+          var allIds = [];
           var seen = {};
           var prods = Array.isArray(state.products) ? state.products : [];
-          for (var i = 0; i < prods.length && ids.length < 24; i++) {
+          for (var i = 0; i < prods.length; i++) {
             var p = prods[i];
             if (!p || p.isCustom) continue;
             var gid = String(p.goodsId || '').trim();
             if (/^\d{4,20}$/.test(gid) && !seen[gid]) {
               seen[gid] = true;
-              ids.push(gid);
+              allIds.push(gid);
             }
           }
-          if (ids.length === 0) return;
+          if (allIds.length === 0) return;
+          var batchSize = 24;
+          var startIdx = storefrontStockSyncCursor % allIds.length;
+          var ids = [];
+          for (var b = 0; b < Math.min(batchSize, allIds.length); b++) {
+            ids.push(allIds[(startIdx + b) % allIds.length]);
+          }
+          storefrontStockSyncCursor = (startIdx + ids.length) % allIds.length;
           storefrontStockSyncInflight = true;
           fetch('./api/vndr/stock/sync', {
             method: 'POST',
@@ -18398,9 +18520,22 @@
               Object.keys(data.stock).forEach(function (gid) {
                 var entry = data.stock[gid];
                 if (!entry) return;
-                setCachedClientEntry(clientLiveStockCache, gid, entry, CLIENT_STOCK_CACHE_TTL_MS, 140);
-                if (entry.inStock === false) {
+                setCachedClientEntry(clientLiveStockCache, gid, entry, CLIENT_STOCK_CACHE_TTL_MS, 200);
+                var countNum =
+                  typeof entry.stockCount === 'number' && Number.isFinite(entry.stockCount)
+                    ? entry.stockCount
+                    : null;
+                if (
+                  entry.inStock === false ||
+                  (countNum !== null && countNum < MIN_PRODUCT_STOCK)
+                ) {
                   soldIds.push(gid);
+                } else if (countNum !== null) {
+                  for (var pi = 0; pi < state.products.length; pi++) {
+                    if (state.products[pi] && state.products[pi].goodsId === gid) {
+                      state.products[pi].stockCount = countNum;
+                    }
+                  }
                 }
               });
               if (soldIds.length > 0 && removeSoldOutGoodsFromStore(soldIds)) {
@@ -18430,9 +18565,10 @@
             });
           }
           if (storefrontStockSyncTimer) return;
+          setTimeout(runStorefrontMinuteStockCheck, 600);
           storefrontStockSyncTimer = setInterval(function () {
             runStorefrontMinuteStockCheck();
-          }, 20000);
+          }, 5000);
         }
 
         function getCachedClientEntry(store, key) {
@@ -18498,6 +18634,7 @@
             var matchedSz = findMatchingLiveSize(live.sizes, item.size, item.sku);
             var isOut =
               live.inStock === false ||
+              (typeof live.stockCount === 'number' && live.stockCount < MIN_PRODUCT_STOCK) ||
               (matchedSz && (!matchedSz.inStock || matchedSz.stock <= 0));
             var liveQty = isOut
               ? 0
@@ -18749,9 +18886,17 @@
           }
           state.productDetail = detailData;
           registerCatalogItems([detailData]);
-          var resolvedInStock = detailData.inStock !== false;
+          var detailStockNum =
+            typeof detailData.stockCount === 'number' && Number.isFinite(detailData.stockCount)
+              ? detailData.stockCount
+              : null;
+          var resolvedInStock =
+            detailData.inStock !== false &&
+            (detailStockNum === null || detailStockNum >= MIN_PRODUCT_STOCK);
+          detailData.inStock = resolvedInStock;
           if (state.selectedProduct) {
             state.selectedProduct.inStock = resolvedInStock;
+            if (detailStockNum !== null) state.selectedProduct.stockCount = detailStockNum;
           }
           if (!resolvedInStock) {
             removeSoldOutGoodsFromStore([goodsId]);
@@ -18760,6 +18905,7 @@
             for (var pi = 0; pi < state.products.length; pi++) {
               if (state.products[pi].goodsId === goodsId) {
                 state.products[pi].inStock = true;
+                if (detailStockNum !== null) state.products[pi].stockCount = detailStockNum;
                 if (detailData.maxPriceUsd && detailData.maxPriceUsd > 0) {
                   state.products[pi].maxPriceUsd = detailData.maxPriceUsd;
                   state.products[pi].sortPriceUsd = detailData.maxPriceUsd;
@@ -19585,14 +19731,16 @@
               : state.selectedSize && state.selectedSize.priceUsd > 0
                 ? toIqd(state.selectedSize.priceUsd)
                 : rawItemUnitIqd(itemForPricing);
-          var unitIqd = itemIsClothing
-            ? Math.max(250, Math.round(rawSizeUnitIqd * CLOTHING_DISCOUNT_MULTIPLIER))
-            : rawSizeUnitIqd;
+          var unitIqd =
+            CLOTHING_DISCOUNT_PERCENT > 0 && itemIsClothing
+              ? Math.max(250, Math.round(rawSizeUnitIqd * CLOTHING_DISCOUNT_MULTIPLIER))
+              : rawSizeUnitIqd;
           var lineIqd = unitIqd * qty;
           var baseOrigUnitIqd = rawItemOrigUnitIqd(itemForPricing);
-          var origUnitIqd = itemIsClothing
-            ? Math.max(baseOrigUnitIqd || 0, rawSizeUnitIqd || 0)
-            : baseOrigUnitIqd;
+          var origUnitIqd =
+            CLOTHING_DISCOUNT_PERCENT > 0 && itemIsClothing
+              ? Math.max(baseOrigUnitIqd || 0, rawSizeUnitIqd || 0)
+              : baseOrigUnitIqd;
           var origLineIqd =
             origUnitIqd && origUnitIqd > unitIqd ? origUnitIqd * qty : null;
           var savingsIqd =
@@ -19600,7 +19748,7 @@
           var discountPercent =
             origUnitIqd && origUnitIqd > unitIqd
               ? Math.max(1, Math.round(((origUnitIqd - unitIqd) / origUnitIqd) * 100))
-              : itemIsClothing
+              : CLOTHING_DISCOUNT_PERCENT > 0 && itemIsClothing
                 ? CLOTHING_DISCOUNT_PERCENT
                 : detail && detail.discountPercent != null
                   ? detail.discountPercent
@@ -19722,9 +19870,10 @@
                   sz.priceIqdDirect > 0
                     ? applyPriceIncreaseIqd(sz.priceIqdDirect)
                     : toIqd(sz.priceUsd);
-                var effSzIqd = itemIsClothing
-                  ? Math.max(250, Math.round(rawSzIqd * CLOTHING_DISCOUNT_MULTIPLIER))
-                  : rawSzIqd;
+                var effSzIqd =
+                  CLOTHING_DISCOUNT_PERCENT > 0 && itemIsClothing
+                    ? Math.max(250, Math.round(rawSzIqd * CLOTHING_DISCOUNT_MULTIPLIER))
+                    : rawSzIqd;
                 if (effSzIqd > 0) {
                   szPriceTag =
                     '<span class="size-chip-price tabular-nums">· ' +
@@ -21604,7 +21753,7 @@
           var visualStatNum = '3 طلبات';
           var visualStatUnit = 'توصيل مجاني لباب بيتك';
           var visualKicker = 'متجر فندر · العراق';
-          var visualCaption = 'سجّل الآن واستمتع بتوصيل مجاني لأول 3 طلبات وخصم 25% على جميع الملابس';
+          var visualCaption = 'سجّل الآن واستمتع بتوصيل مجاني لأول 3 طلبات وبأسعار المنتجات الأصلية';
 
           if (offerKey === 'share_referral') {
             visualImg = referralImg;
@@ -21792,8 +21941,8 @@
             bodyHtml =
               '<div class="welcome-body">' +
               '<div>' +
-              '<div class="welcome-kicker-line"><span class="welcome-kicker-bar"></span><span>مختارات متجر فندر المتجددة · خصم 25% على الملابس</span></div>' +
-              '<h2 class="welcome-title">تشكيلات جديدة بأقل الأسعار وخصم 25% على كافة الملابس</h2>' +
+              '<div class="welcome-kicker-line"><span class="welcome-kicker-bar"></span><span>مختارات متجر فندر المتجددة · بالأسعار الأصلية</span></div>' +
+              '<h2 class="welcome-title">تشكيلات جديدة بالأسعار الأصلية وأقل التكاليف</h2>' +
               '<p class="welcome-sub">اضغط على أي منتج أدناه لاستعراضه فوراً، مع توصيل مجاني لأول 3 طلبات أو عند تجاوز 10 منتجات — وشارك كودك (' + escapeHtml(myRefCode) + ') لربح 1,500 إلى 3,000 د.ع عن كل صديق بعد تم التسليم.</p></div>' +
               picksHtml +
               '<div class="welcome-actions">' +
@@ -22229,10 +22378,10 @@
           if (!fbDb || !isAdminUser()) return;
           state.adminOrdersLoading = true;
           state.adminOrdersError = null;
-          if (state.adminModalOpen && state.adminTab === 'orders') renderAdminModal();
+          if (state.adminModalOpen && (state.adminTab === 'orders' || state.adminTab === 'profits')) renderAdminModal();
           try {
-            var ordersQ = query(collection(fbDb, 'orders'), limit(100));
-            var metaQ = query(collection(fbDb, 'adminOrderMeta'), limit(200));
+            var ordersQ = query(collection(fbDb, 'orders'), limit(500));
+            var metaQ = query(collection(fbDb, 'adminOrderMeta'), limit(500));
             var results = await Promise.all([
               getDocs(ordersQ),
               getDocs(metaQ).catch(function () {
@@ -22272,7 +22421,7 @@
             } catch (e) {}
           } finally {
             state.adminOrdersLoading = false;
-            if (state.adminModalOpen && state.adminTab === 'orders') renderAdminModal();
+            if (state.adminModalOpen && (state.adminTab === 'orders' || state.adminTab === 'profits')) renderAdminModal();
           }
         }
 
@@ -22455,6 +22604,7 @@
               }
             }
 
+            var refundedWalletOnCancelIqd = 0;
             if (isCancellingOrder) {
               try {
                 var custSnap = await getDoc(doc(fbDb, 'users', ordData.ownerId));
@@ -22464,6 +22614,40 @@
                   var hasCancelUserPatch = false;
                   if (typeof cData.ordersCount === 'number' && cData.ordersCount > 0) {
                     cancelUserPatch.ordersCount = Math.max(0, Math.round(cData.ordersCount) - 1);
+                    hasCancelUserPatch = true;
+                  }
+                  // Refund wallet/cashback amount paid by customer on this cancelled order (idempotent via REFUND_{orderId})
+                  var walletUsedToRefund = Math.max(0, Math.round(Number(ordData.walletUsedIqd) || 0));
+                  if (walletUsedToRefund > 0) {
+                    var refundLogId = 'REFUND_' + orderId;
+                    var existingRefundLog = await getDoc(
+                      doc(fbDb, 'users', ordData.ownerId, 'walletLogs', refundLogId)
+                    );
+                    if (!existingRefundLog.exists()) {
+                      var curCustWallet = Math.max(0, Math.round(Number(cData.walletBalanceIqd) || 0));
+                      cancelUserPatch.walletBalanceIqd = Math.min(50000000, curCustWallet + walletUsedToRefund);
+                      hasCancelUserPatch = true;
+                      refundedWalletOnCancelIqd = walletUsedToRefund;
+                      batch.set(
+                        doc(fbDb, 'users', ordData.ownerId, 'walletLogs', refundLogId),
+                        {
+                          logId: refundLogId,
+                          ownerId: ordData.ownerId,
+                          amountIqd: walletUsedToRefund,
+                          reason: 'استرجاع رصيد المحفظة المستخدم في الطلب الملغي #' + orderId,
+                          kind: 'compensation',
+                          orderId: orderId,
+                          createdAt: serverTimestamp(),
+                        }
+                      );
+                      usedBatch = true;
+                    }
+                  }
+                  // Release one-time referral right if this cancelled order consumed it and wasn't credited
+                  if (ordData.referralCode && cData.lastReferralOrderId === orderId && !ordData.referralCredited) {
+                    cancelUserPatch.referralCodeUsed = false;
+                    cancelUserPatch.usedReferralCode = '';
+                    cancelUserPatch.lastReferralOrderId = '';
                     hasCancelUserPatch = true;
                   }
                   if (ordData.cashbackCredited) {
@@ -22521,13 +22705,13 @@
             state.adminDepositCodeError = null;
 
             await loadAdminOrders();
-            if (creditedOwner) {
+            if (creditedOwner || refundedWalletOnCancelIqd > 0) {
               void loadAdminUsers();
             }
             if (
               state.authUser &&
-              creditedOwner &&
-              ordData.referralOwnerId === state.authUser.uid
+              ((creditedOwner && ordData.referralOwnerId === state.authUser.uid) ||
+                (refundedWalletOnCancelIqd > 0 && ordData.ownerId === state.authUser.uid))
             ) {
               await syncUserAccountDoc(state.authUser);
               await loadUserWalletLogs(state.authUser);
@@ -22537,11 +22721,17 @@
                 ? 'تمت إضافة مكافأة الدعوة (' +
                     formatIqd(rewardIqd) +
                     ') لمحفظة صاحب الكود'
-                : newStatus === 'shipped'
-                  ? 'تم تحويل الطلب #' + orderId + ' إلى التوصيل المباشر وتفعيل زر «تم التسليم» عند الزبون'
-                  : isConfirmedStage
-                    ? 'تم تأكيد الطلب #' + orderId + ' وحفظ رمز التمييز (' + resolvedCode + ')'
-                    : 'تم تحديث حالة الطلب #' + orderId
+                : refundedWalletOnCancelIqd > 0
+                  ? 'تم إلغاء الطلب #' +
+                    orderId +
+                    ' وإرجاع ' +
+                    formatIqd(refundedWalletOnCancelIqd) +
+                    ' إلى محفظة الزبون'
+                  : newStatus === 'shipped'
+                    ? 'تم تحويل الطلب #' + orderId + ' إلى التوصيل المباشر وتفعيل زر «تم التسليم» عند الزبون'
+                    : isConfirmedStage
+                      ? 'تم تأكيد الطلب #' + orderId + ' وحفظ رمز التمييز (' + resolvedCode + ')'
+                      : 'تم تحديث حالة الطلب #' + orderId
             );
           } catch (error) {
             state.adminOrdersError = mapFirestoreErrorToArabic(error);
@@ -23657,6 +23847,296 @@
           hydrateReceiptThumbnails(box);
         }
 
+        var DHI_QAR_DELIVERY_DEDUCTION_IQD = 3000;
+        var OTHER_GOV_DELIVERY_DEDUCTION_IQD = 5000;
+
+        function computeAdminOrderDeliveryDeductionIqd(ord) {
+          var gov = String((ord && ord.governorate) || '').trim();
+          if (gov === 'ذي قار' || gov === 'ذى قار' || gov.indexOf('ذي قار') !== -1) {
+            return DHI_QAR_DELIVERY_DEDUCTION_IQD;
+          }
+          return OTHER_GOV_DELIVERY_DEDUCTION_IQD;
+        }
+
+        function buildAdminProfitGroups() {
+          var orderList = Array.isArray(state.adminOrders) ? state.adminOrders : [];
+          var codeMap = state.adminOrderCodesMap || {};
+          var groupsByCode = {};
+          var uncodedActiveCount = 0;
+
+          for (var i = 0; i < orderList.length; i++) {
+            var ord = orderList[i];
+            if (!ord || !ord.orderId) continue;
+            var code = codeMap[ord.orderId] ? sanitizeFourDigitCode(codeMap[ord.orderId]) : '';
+            if (!/^[0-9]{4}$/.test(code)) {
+              if (ord.status !== 'cancelled') uncodedActiveCount++;
+              continue;
+            }
+            if (!groupsByCode[code]) {
+              groupsByCode[code] = {
+                code: code,
+                orders: [],
+                cancelledCount: 0,
+                dhiQarCount: 0,
+                otherGovCount: 0,
+                grossCustomerPayableIqd: 0,
+                totalDeliveryDeductionIqd: 0,
+                netProfitIqd: 0,
+                latestMs: 0,
+              };
+            }
+            var grp = groupsByCode[code];
+            var tsMs = toOrderMillis(ord.createdAt);
+            if (tsMs > grp.latestMs) grp.latestMs = tsMs;
+            if (ord.status === 'cancelled') {
+              grp.cancelledCount++;
+              continue;
+            }
+            var payableIqd = Math.max(0, Math.round(Number(ord.totalAfterDiscountIqd) || 0));
+            var deliveryDeductionIqd = computeAdminOrderDeliveryDeductionIqd(ord);
+            var isDhiQar = deliveryDeductionIqd === DHI_QAR_DELIVERY_DEDUCTION_IQD;
+            var orderNetIqd = payableIqd - deliveryDeductionIqd;
+
+            if (isDhiQar) grp.dhiQarCount++;
+            else grp.otherGovCount++;
+
+            grp.grossCustomerPayableIqd += payableIqd;
+            grp.totalDeliveryDeductionIqd += deliveryDeductionIqd;
+            grp.netProfitIqd += orderNetIqd;
+            grp.orders.push({
+              orderId: ord.orderId,
+              customerName: ord.customerName || 'زبون فندر',
+              governorate: ord.governorate || 'غير محددة',
+              district: ord.district || '',
+              status: ord.status || 'pending',
+              payableIqd: payableIqd,
+              deliveryDeductionIqd: deliveryDeductionIqd,
+              isDhiQar: isDhiQar,
+              netProfitIqd: orderNetIqd,
+              totalCount: Number(ord.totalCount || (Array.isArray(ord.items) ? ord.items.length : 0)) || 0,
+              createdAt: ord.createdAt,
+            });
+          }
+
+          var groups = Object.keys(groupsByCode)
+            .map(function (c) {
+              return groupsByCode[c];
+            })
+            .filter(function (g) {
+              return g.orders.length > 0;
+            });
+
+          groups.sort(function (a, b) {
+            if (b.latestMs !== a.latestMs) return b.latestMs - a.latestMs;
+            return a.code < b.code ? -1 : a.code > b.code ? 1 : 0;
+          });
+
+          return {
+            groups: groups,
+            uncodedActiveCount: uncodedActiveCount,
+          };
+        }
+
+        function renderAdminProfitsResultsHtml() {
+          if (state.adminOrdersError) {
+            return '<div class="alert-error">' + escapeHtml(state.adminOrdersError) + '</div>';
+          }
+          if (state.adminOrdersLoading) {
+            return '<div class="cart-card" style="padding:28px;text-align:center;">' + icon('loader', 18) + '</div>';
+          }
+
+          var built = buildAdminProfitGroups();
+          var allGroups = built.groups;
+          var searchDigits = normalizeAdminDigits(state.adminProfitsSearch || '').replace(/[^0-9]/g, '');
+          var filteredGroups = allGroups.filter(function (g) {
+            if (!searchDigits) return true;
+            return g.code.indexOf(searchDigits) !== -1;
+          });
+
+          var grandOrders = 0;
+          var grandGross = 0;
+          var grandDeliveryDed = 0;
+          var grandNetProfit = 0;
+          for (var i = 0; i < filteredGroups.length; i++) {
+            grandOrders += filteredGroups[i].orders.length;
+            grandGross += filteredGroups[i].grossCustomerPayableIqd;
+            grandDeliveryDed += filteredGroups[i].totalDeliveryDeductionIqd;
+            grandNetProfit += filteredGroups[i].netProfitIqd;
+          }
+
+          var out =
+            '<div class="stat-grid" style="margin-bottom:4px;">' +
+            '<div class="stat-card"><div style="font-size:11.5px;color:#66665f;">عدد الرموز الظاهرة</div><div style="font-size:18px;font-weight:800;margin-top:4px;" class="tabular-nums">' +
+            filteredGroups.length +
+            ' <span style="font-size:11.5px;font-weight:600;color:#66665f;">(' +
+            grandOrders +
+            ' طلب)</span></div></div>' +
+            '<div class="stat-card"><div style="font-size:11.5px;color:#66665f;">إجمالي مبالغ الزبائن</div><div style="font-size:16px;font-weight:800;margin-top:5px;color:#0d0d0d;" class="tabular-nums">' +
+            escapeHtml(formatIqd(grandGross)) +
+            '</div></div>' +
+            '<div class="stat-card"><div style="font-size:11.5px;color:#92400e;">خصم شركة التوصيل</div><div style="font-size:16px;font-weight:800;margin-top:5px;color:#b45309;" class="tabular-nums">-' +
+            escapeHtml(formatIqd(grandDeliveryDed)) +
+            '</div></div>' +
+            '<div class="stat-card" style="background:#f0fdf4;border-color:#bbf7d0;"><div style="font-size:11.5px;color:#166534;font-weight:700;">صافي الأرباح الكلي</div><div style="font-size:17px;font-weight:900;margin-top:5px;color:#166534;" class="tabular-nums">' +
+            escapeHtml(formatIqd(grandNetProfit)) +
+            '</div></div></div>';
+
+          out +=
+            '<div class="alert-info" style="font-size:12px;">' +
+            'قاعدة الاحتساب: يتم جمع المبلغ الكلي الذي يدفعه الزبون لجميع الطلبات الفعّالة التي تحمل نفس الرمز، ثم يُخصم <strong>5,000 د.ع</strong> عن كل طلب (أجور شركة التوصيل)، باستثناء طلبات محافظة <strong>ذي قار</strong> حيث يُخصم <strong>3,000 د.ع</strong> فقط.' +
+            (built.uncodedActiveCount > 0
+              ? ' <span style="color:#854d0e;font-weight:700;">(يوجد ' +
+                built.uncodedActiveCount +
+                ' طلب فعّال بدون رمز تمييز من 4 أرقام حالياً)</span>'
+              : '') +
+            '</div>';
+
+          if (filteredGroups.length === 0) {
+            out +=
+              '<div class="cart-card" style="padding:28px;text-align:center;color:#66665f;font-size:13px;">' +
+              (searchDigits
+                ? 'لا توجد طلبات فعّالة تحمل الرمز «' + escapeHtml(searchDigits) + '» حالياً.'
+                : 'لا توجد طلبات تحتوي على رمز تمييز إداري (4 أرقام) بعد. عند تأكيد العربون وإدخال الرمز للطلبات ستظهر أرباح كل رمز هنا تلقائياً.') +
+              '</div>';
+            return out;
+          }
+
+          out += '<div style="display:flex;flex-direction:column;gap:12px;">';
+          filteredGroups.forEach(function (grp) {
+            var isExpanded = state.adminProfitsExpandedCode === grp.code;
+            var govBreakdownParts = [];
+            if (grp.otherGovCount > 0) {
+              govBreakdownParts.push(grp.otherGovCount + ' طلب محافظات × 5,000 د.ع');
+            }
+            if (grp.dhiQarCount > 0) {
+              govBreakdownParts.push(grp.dhiQarCount + ' طلب ذي قار × 3,000 د.ع');
+            }
+            var detailsRowsHtml = '';
+            if (isExpanded) {
+              detailsRowsHtml =
+                '<div style="border-top:1px solid #ecece5;padding:12px 14px;background:#fafaf7;display:flex;flex-direction:column;gap:8px;">' +
+                '<div style="font-size:12px;font-weight:800;color:#0d0d0d;">تفاصيل الطلبات المرتبطة بالرمز <span class="font-latin" dir="ltr">' +
+                escapeHtml(grp.code) +
+                '</span> (' +
+                grp.orders.length +
+                ' طلب)</div>' +
+                grp.orders
+                  .map(function (it) {
+                    var trk = getOrderTrackingProgress(it);
+                    return (
+                      '<div style="background:#ffffff;border:1px solid #e6e6e0;border-radius:10px;padding:10px 12px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">' +
+                      '<div style="min-width:0;flex:1;">' +
+                      '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;">' +
+                      '<span class="font-latin" dir="ltr" style="font-size:13px;font-weight:800;color:#0d0d0d;">#' +
+                      escapeHtml(it.orderId) +
+                      '</span>' +
+                      '<strong style="font-size:13px;color:#0d0d0d;">' +
+                      escapeHtml(it.customerName) +
+                      '</strong>' +
+                      '<span class="order-status-badge ' +
+                      trk.badgeCls +
+                      '" style="font-size:10.5px;">' +
+                      escapeHtml(trk.badgeLabel) +
+                      '</span></div>' +
+                      '<div style="font-size:11.5px;color:#5e5e58;margin-top:4px;display:flex;flex-wrap:wrap;align-items:center;gap:6px;">' +
+                      '<span style="font-weight:700;color:' +
+                      (it.isDhiQar ? '#1d4ed8' : '#3d3d37') +
+                      ';">' +
+                      escapeHtml(it.governorate) +
+                      (it.district ? ' — ' + escapeHtml(it.district) : '') +
+                      '</span>' +
+                      '<span aria-hidden="true">·</span>' +
+                      '<span>' +
+                      it.totalCount +
+                      ' قطعة</span>' +
+                      '<span aria-hidden="true">·</span>' +
+                      '<span>' +
+                      escapeHtml(formatOrderDate(it.createdAt, false)) +
+                      '</span></div></div>' +
+                      '<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;font-size:12px;" class="tabular-nums">' +
+                      '<div style="text-align:left;"><div style="font-size:10px;color:#66665f;">يدفعه الزبون</div><div style="font-weight:800;color:#0d0d0d;">' +
+                      escapeHtml(formatIqd(it.payableIqd)) +
+                      '</div></div>' +
+                      '<div style="text-align:left;"><div style="font-size:10px;color:#92400e;">خصم التوصيل</div><div style="font-weight:800;color:#b45309;">-' +
+                      escapeHtml(formatIqd(it.deliveryDeductionIqd)) +
+                      '</div></div>' +
+                      '<div style="text-align:left;"><div style="font-size:10px;color:#166534;">صافي الطلب</div><div style="font-weight:900;color:#166534;">' +
+                      escapeHtml(formatIqd(it.netProfitIqd)) +
+                      '</div></div>' +
+                      '</div></div>'
+                    );
+                  })
+                  .join('') +
+                '</div>';
+            }
+
+            out +=
+              '<article class="admin-order-card' +
+              (isExpanded ? ' is-expanded' : '') +
+              '">' +
+              '<button type="button" class="admin-order-summary-btn" data-toggle-profit-code="' +
+              escapeHtml(grp.code) +
+              '" aria-expanded="' +
+              (isExpanded ? 'true' : 'false') +
+              '">' +
+              '<div class="admin-order-summary-top">' +
+              '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">' +
+              '<span class="admin-code-chip font-latin tabular-nums" dir="ltr" style="font-size:14px;padding:4px 10px;">' +
+              icon('tag', 12) +
+              '<span>الرمز ' +
+              escapeHtml(grp.code) +
+              '</span></span>' +
+              '<span style="font-size:13px;font-weight:800;color:#0d0d0d;" class="tabular-nums">' +
+              grp.orders.length +
+              (grp.orders.length === 1 ? ' طلب' : grp.orders.length === 2 ? ' طلبان' : grp.orders.length <= 10 ? ' طلبات' : ' طلباً') +
+              '</span>' +
+              (grp.cancelledCount > 0
+                ? '<span style="font-size:11px;color:#991b1b;font-weight:600;">(مستبعد ' +
+                  grp.cancelledCount +
+                  ' ملغي)</span>'
+                : '') +
+              '</div>' +
+              '<span class="admin-expand-cue">' +
+              '<span>' +
+              (isExpanded ? 'إخفاء الطلبات' : 'عرض الطلبات (' + grp.orders.length + ')') +
+              '</span>' +
+              icon(isExpanded ? 'chevronUp' : 'chevronDown', 14) +
+              '</span></div>' +
+              '<div style="font-size:11.5px;color:#5e5e58;text-align:right;" class="tabular-nums">' +
+              escapeHtml(govBreakdownParts.join(' · ')) +
+              '</div>' +
+              '<div class="admin-order-kpi-strip tabular-nums" style="grid-template-columns:repeat(3,minmax(0,1fr));">' +
+              '<div class="admin-order-kpi-cell">' +
+              '<span class="admin-order-kpi-lbl">المجموع الكلي للزبائن</span>' +
+              '<span class="admin-order-kpi-val">' +
+              escapeHtml(formatIqd(grp.grossCustomerPayableIqd)) +
+              '</span></div>' +
+              '<div class="admin-order-kpi-cell">' +
+              '<span class="admin-order-kpi-lbl">خصم شركة التوصيل</span>' +
+              '<span class="admin-order-kpi-val" style="color:#b45309;">-' +
+              escapeHtml(formatIqd(grp.totalDeliveryDeductionIqd)) +
+              '</span></div>' +
+              '<div class="admin-order-kpi-cell" style="background:#f0fdf4;border-color:#bbf7d0;">' +
+              '<span class="admin-order-kpi-lbl" style="color:#166534;font-weight:700;">صافي أرباح الرمز ' +
+              escapeHtml(grp.code) +
+              '</span>' +
+              '<span class="admin-order-kpi-val" style="color:#166534;font-size:14.5px;font-weight:900;">' +
+              escapeHtml(formatIqd(grp.netProfitIqd)) +
+              '</span></div>' +
+              '</div></button>' +
+              detailsRowsHtml +
+              '</article>';
+          });
+          out += '</div>';
+          return out;
+        }
+
+        function updateAdminProfitsResultsInPlace() {
+          var box = document.getElementById('admin-profits-results');
+          if (!box) return;
+          box.innerHTML = renderAdminProfitsResultsHtml();
+        }
+
         function renderAdminUsersResultsHtml() {
           var orderPhoneByUid = {};
           (state.adminOrders || []).forEach(function (o) {
@@ -24589,6 +25069,7 @@
             notes: String(ord.notes || ''),
             subtotalOriginalIqd: Math.max(0, Math.round(Number(ord.subtotalOriginalIqd || ord.totalAfterDiscountIqd || 0))),
             shippingFeeIqd: Math.max(0, Math.round(Number(ord.shippingFeeIqd || 0))),
+            walletUsedIqd: Math.max(0, Math.round(Number(ord.walletUsedIqd || 0))),
             totalAfterDiscountIqd: Math.max(0, Math.round(Number(ord.totalAfterDiscountIqd || 0))),
             depositAmountIqd: Math.max(0, Math.round(Number(ord.depositAmountIqd || 0))),
             totalCount: Math.max(
@@ -24629,10 +25110,11 @@
             sub += q * p;
           });
           var ship = Math.max(0, Math.round(Number(d.shippingFeeIqd) || 0));
+          var walletUsed = Math.max(0, Math.round(Number(d.walletUsedIqd) || 0));
           d.totalCount = count;
           d.subtotalOriginalIqd = sub;
-          d.totalAfterDiscountIqd = sub + ship;
-          d.depositAmountIqd = Math.round((d.totalAfterDiscountIqd * 0.1) / 250) * 250;
+          d.totalAfterDiscountIqd = Math.max(0, sub + ship - walletUsed);
+          d.depositAmountIqd = computeDepositIqd(d.totalAfterDiscountIqd);
           if (!silentRender) renderAdminModal();
         }
 
@@ -24905,6 +25387,9 @@
             orderList.length +
             ')</button>' +
             '<button type="button" class="admin-tab-btn' +
+            (state.adminTab === 'profits' ? ' active' : '') +
+            '" data-admin-tab="profits">الأرباح</button>' +
+            '<button type="button" class="admin-tab-btn' +
             (state.adminTab === 'wallets' ? ' active' : '') +
             '" data-admin-tab="wallets">المحافظ والتعويضات (' +
             (state.adminUsers || []).length +
@@ -24958,6 +25443,23 @@
               '<span>تحديث</span></button></div>' +
               '<div id="admin-orders-results" style="display:flex;flex-direction:column;gap:12px;">' +
               renderAdminOrdersResultsHtml() +
+              '</div>';
+          } else if (state.adminTab === 'profits') {
+            tabBody +=
+              '<div class="admin-orders-toolbar">' +
+              '<div class="admin-orders-search-wrap">' +
+              '<span class="admin-orders-search-icon" aria-hidden="true">' +
+              icon('search', 15) +
+              '</span>' +
+              '<input id="admin-profits-search" type="text" inputmode="numeric" maxlength="4" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" class="admin-orders-search-input font-latin tabular-nums" value="' +
+              escapeHtml(state.adminProfitsSearch || '') +
+              '" placeholder="ابحث برمز التمييز المكون من 4 أرقام (مثال: 0055)..." />' +
+              '</div>' +
+              '<button type="button" id="admin-refresh-profits-btn" class="secondary-cta" style="height:42px;">' +
+              icon('refresh', 14) +
+              '<span>تحديث الأرباح</span></button></div>' +
+              '<div id="admin-profits-results" style="display:flex;flex-direction:column;gap:12px;">' +
+              renderAdminProfitsResultsHtml() +
               '</div>';
           } else if (state.adminTab === 'products') {
             var ep = state.adminEditingProduct;
@@ -25254,7 +25756,9 @@
                 ) {
                   if (state.visualSearch) {
                     loadMoreVisualSearchResults();
-                  } else if (!state.activeSearchQuery) {
+                  } else if (state.activeSearchQuery) {
+                    loadMoreSearchResults();
+                  } else {
                     fetchChannelPage(
                       state.activeChannel,
                       state.page + 1,
@@ -25266,7 +25770,7 @@
                 }
               });
             },
-            { rootMargin: '260px 0px' }
+            { rootMargin: '900px 0px' }
           );
           scrollObserver.observe(els.infiniteSentinel);
         }
@@ -25845,39 +26349,11 @@
             openLightbox(lbTrigger.getAttribute('data-lightbox-url'));
             return;
           }
-          // Post-Delivery Product Review Modal events
-          var openRevBtn = target.closest('[data-open-review-order]');
-          if (openRevBtn) {
-            var rOrdId = openRevBtn.getAttribute('data-open-review-order') || '';
-            var rGid = openRevBtn.getAttribute('data-open-review-gid') || '';
-            openReviewModal(rOrdId, rGid);
-            return;
-          }
           if (
             target.closest('#close-review-modal-btn') ||
             target.closest('#cancel-review-modal-btn')
           ) {
             closeReviewModal();
-            return;
-          }
-          var revStarBtn = target.closest('[data-review-star]');
-          if (revStarBtn && state.reviewModal.open) {
-            var pickedStars = Number(revStarBtn.getAttribute('data-review-star')) || 5;
-            state.reviewModal.rating = Math.max(1, Math.min(5, pickedStars));
-            renderReviewModal();
-            return;
-          }
-          var rmPhotoBtn = target.closest('[data-remove-review-photo]');
-          if (rmPhotoBtn && state.reviewModal.open) {
-            var rmIdx = Number(rmPhotoBtn.getAttribute('data-remove-review-photo'));
-            if (Number.isFinite(rmIdx) && rmIdx >= 0) {
-              state.reviewModal.images.splice(rmIdx, 1);
-              renderReviewModal();
-            }
-            return;
-          }
-          if (target.closest('#submit-review-btn')) {
-            void submitProductReview();
             return;
           }
 
@@ -26080,15 +26556,22 @@
             var nextAdminTab = adminTabBtn.getAttribute('data-admin-tab') || 'orders';
             state.adminTab = nextAdminTab;
             renderAdminModal();
-            if (nextAdminTab === 'orders') void loadAdminOrders();
+            if (nextAdminTab === 'orders' || nextAdminTab === 'profits') void loadAdminOrders();
             else if (nextAdminTab === 'wallets') void loadAdminUsers();
             else if (nextAdminTab === 'products') void loadAdminProducts();
             else if (nextAdminTab === 'coupons') void loadAdminCoupons();
             else if (nextAdminTab === 'settings') void loadStoreSettings();
             return;
           }
-          if (target.closest('#admin-refresh-orders-btn')) {
+          if (target.closest('#admin-refresh-orders-btn') || target.closest('#admin-refresh-profits-btn')) {
             void loadAdminOrders();
+            return;
+          }
+          var toggleProfitBtn = target.closest('[data-toggle-profit-code]');
+          if (toggleProfitBtn) {
+            var pCode = toggleProfitBtn.getAttribute('data-toggle-profit-code') || '';
+            state.adminProfitsExpandedCode = state.adminProfitsExpandedCode === pCode ? null : pCode;
+            updateAdminProfitsResultsInPlace();
             return;
           }
           if (target.closest('#admin-refresh-users-btn')) {
@@ -26663,6 +27146,11 @@
           } else if (t.id === 'admin-orders-search') {
             state.adminOrdersSearch = t.value;
             updateAdminOrdersResultsInPlace();
+          } else if (t.id === 'admin-profits-search') {
+            var cleanProfitQ = sanitizeFourDigitCode(t.value);
+            if (t.value !== cleanProfitQ) t.value = cleanProfitQ;
+            state.adminProfitsSearch = cleanProfitQ;
+            updateAdminProfitsResultsInPlace();
           } else if (t.classList && t.classList.contains('admin-code-input')) {
             var cleanedDigits = sanitizeFourDigitCode(t.value);
             if (t.value !== cleanedDigits) {
@@ -27146,6 +27634,8 @@
           if (!state.loadingMore && state.hasMore) {
             if (state.visualSearch) {
               loadMoreVisualSearchResults();
+            } else if (state.activeSearchQuery) {
+              loadMoreSearchResults();
             } else {
               fetchChannelPage(
                 state.activeChannel,

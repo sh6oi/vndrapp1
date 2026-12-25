@@ -20,10 +20,10 @@ import {
   fetchSheinProductPhotoReviews,
   fetchSheinTrendTabs,
   getIndexedCatalogItemPrice,
-  prewarmCoreChannels,
   searchSheinLive,
   startSilentStockSyncScheduler,
   syncBatchLiveStock,
+  verifyItemsLiveStockFast,
 } from './server/sheinCatalog.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -272,8 +272,8 @@ function normalizeR2ImageUrl(rawUrlOrKey: { url?: string; key?: string }): {
 
 const PORT = Number(process.env.PORT) || 3000;
 const IQD_EXCHANGE_RATE = 1520;
-const PRICE_INCREASE_MULTIPLIER = 2.113125;
-const USD_PRICE_MULTIPLIER = 1.0746;
+const PRICE_INCREASE_MULTIPLIER = 1;
+const USD_PRICE_MULTIPLIER = 1;
 const REQUEST_TIMEOUT_MS = 12_000;
 const MAX_REDIRECTS = 6;
 const MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
@@ -1214,7 +1214,7 @@ async function startServer() {
 
   app.use(express.json({ limit: '64kb' }));
 
-  const generalApiLimiter = createRateLimiter('api', 120, 60_000);
+  const generalApiLimiter = createRateLimiter('api', 300, 60_000);
   const sensitiveApiLimiter = createRateLimiter('sensitive', 25, 60_000);
 
   app.use('/api', generalApiLimiter, (req: Request, res: Response, next) => {
@@ -1303,7 +1303,7 @@ async function startServer() {
     try {
       const data = await fetchSheinCatalogPage({ channel, sub, brand, sort, page });
       data.items = applySyncedStockToItems(data.items);
-      res.setHeader('Cache-Control', 'public, max-age=180, stale-while-revalidate=600');
+      res.setHeader('Cache-Control', 'public, max-age=10, stale-while-revalidate=20');
       res.json(data);
     } catch {
       res.status(502).json({
@@ -1365,7 +1365,7 @@ async function startServer() {
     const pageRaw = Number(req.query.page || 1);
     const page =
       Number.isFinite(pageRaw) && pageRaw >= 1
-        ? Math.min(20, Math.floor(pageRaw))
+        ? Math.min(200, Math.floor(pageRaw))
         : 1;
     if (!q) {
       res.json({ items: [], suggestions: [], hasMore: false });
@@ -1374,7 +1374,7 @@ async function startServer() {
 
     try {
       const result = await searchSheinLive(q, sort, page);
-      res.setHeader('Cache-Control', 'public, max-age=120, stale-while-revalidate=300');
+      res.setHeader('Cache-Control', 'public, max-age=10, stale-while-revalidate=20');
       res.json(result);
     } catch {
       res.status(502).json({
@@ -1971,7 +1971,7 @@ async function startServer() {
         .map((entry) => entry.item)
         .slice(0, 120);
 
-      const syncedItems = applySyncedStockToItems(rankedItems);
+      const syncedItems = await verifyItemsLiveStockFast(rankedItems, 2200);
 
       const alternativeQueries = Array.from(
         new Set([primaryQueryAr, broadQueryAr, ...Array.from(suggestionSet)].filter(Boolean))
@@ -2015,7 +2015,7 @@ async function startServer() {
     }
   });
 
-  const stockSyncLimiter = createRateLimiter('stockSync', 150, 60_000);
+  const stockSyncLimiter = createRateLimiter('stockSync', 240, 60_000);
 
   app.post('/api/vndr/stock/sync', stockSyncLimiter, async (req: Request, res: Response) => {
     res.setHeader('Cache-Control', 'private, no-store');
@@ -2455,26 +2455,15 @@ async function startServer() {
       startSilentStockSyncScheduler([]);
     }
 
-    // Silently pre-warm the default landing catalog, trend tabs, and all core departments so opening any category hits RAM cache immediately
-    void (async () => {
-      try {
-        await Promise.allSettled([
-          fetchSheinTrendTabs(),
-          fetchSheinCatalogPage({ channel: 'all', sort: 'price-asc', page: 1 }),
-        ]);
-        await fetchSheinCatalogPage({ channel: 'all', sort: 'price-asc', page: 2 }).catch(() => {});
-        await prewarmCoreChannels();
-      } catch {
-        // Ignore silent pre-warm errors
-      }
-    })();
-
-    // Keep core category pages warm in RAM every 25 minutes
-    const prewarmTimer = setInterval(() => {
-      void prewarmCoreChannels().catch(() => {});
-    }, 25 * 60 * 1000);
-    if (typeof prewarmTimer.unref === 'function') {
-      prewarmTimer.unref();
+    // Silently pre-warm only the primary landing catalog and trend tabs gently (never burst all departments on boot)
+    const gentleWarmTimer = setTimeout(() => {
+      void Promise.allSettled([
+        fetchSheinTrendTabs(),
+        fetchSheinCatalogPage({ channel: 'all', sort: 'price-asc', page: 1 }),
+      ]).catch(() => {});
+    }, 2_500);
+    if (typeof gentleWarmTimer.unref === 'function') {
+      gentleWarmTimer.unref();
     }
   });
 }
