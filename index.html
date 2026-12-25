@@ -6753,6 +6753,355 @@
         gap: 8px;
       }
 
+      /* ============================================================
+         ADMIN PROFITS TAB — EXECUTIVE SINGLE-ELEVATION DESIGN
+         ============================================================ */
+      .admin-profits-kpis {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+      }
+
+      @media (min-width: 768px) {
+        .admin-profits-kpis {
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+        }
+      }
+
+      .admin-profits-kpi {
+        background: #ffffff;
+        border: 1px solid #e4e4dc;
+        border-radius: 14px;
+        padding: 13px 15px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+
+      .admin-profits-kpi.is-net {
+        background: #f0fdf4;
+        border-color: #bbf7d0;
+      }
+
+      .admin-profits-kpi-lbl {
+        font-size: 11.5px;
+        font-weight: 600;
+        color: #66665e;
+      }
+
+      .admin-profits-kpi.is-net .admin-profits-kpi-lbl {
+        color: #166534;
+      }
+
+      .admin-profits-kpi-val {
+        font-size: 17px;
+        font-weight: 900;
+        color: #0d0d0d;
+        line-height: 1.25;
+      }
+
+      .admin-profits-kpi.is-net .admin-profits-kpi-val {
+        color: #166534;
+        font-size: 18px;
+      }
+
+      .admin-profits-kpi-sub {
+        font-size: 11px;
+        color: #707068;
+        font-weight: 500;
+        line-height: 1.4;
+      }
+
+      .admin-profits-formula {
+        background: #fafaf6;
+        border: 1px solid #e4e4dc;
+        border-radius: 12px;
+        padding: 10px 14px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px 14px;
+        font-size: 12px;
+        color: #4f4f48;
+      }
+
+      .admin-profits-list {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .admin-profit-card {
+        background: #ffffff;
+        border: 1px solid #e2e2d8;
+        border-radius: 15px;
+        overflow: hidden;
+        contain: layout style;
+      }
+
+      .admin-profit-card.is-expanded {
+        border-color: #0d0d0d;
+      }
+
+      .admin-profit-head-btn {
+        width: 100%;
+        border: 0;
+        background: transparent;
+        padding: 15px 17px;
+        text-align: right;
+        cursor: pointer;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        transition: background-color 0.14s ease;
+      }
+
+      .admin-profit-head-btn:hover {
+        background: #fafaf6;
+      }
+
+      .admin-profit-card.is-expanded .admin-profit-head-btn {
+        background: #f6f6f0;
+        border-bottom: 1px solid #e4e4dc;
+      }
+
+      .admin-profit-head-top {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px 12px;
+      }
+
+      .admin-profit-title-group {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 10px;
+        min-width: 0;
+      }
+
+      .admin-profit-code {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 28px;
+        padding: 0 11px;
+        border-radius: 8px;
+        background: #0d0d0d;
+        color: #facc15;
+        font-size: 13.5px;
+        font-weight: 800;
+        letter-spacing: 0.06em;
+        white-space: nowrap;
+      }
+
+      .admin-profit-meta-line {
+        font-size: 12px;
+        color: #5e5e58;
+        font-weight: 500;
+      }
+
+      .admin-profit-chevron {
+        display: inline-flex;
+        transition: transform 0.16s ease;
+      }
+
+      .admin-profit-card.is-expanded .admin-profit-chevron {
+        transform: rotate(180deg);
+      }
+
+      .admin-profit-metrics {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+        padding-top: 11px;
+        border-top: 1px solid #eeeee6;
+      }
+
+      @media (max-width: 540px) {
+        .admin-profit-metrics {
+          grid-template-columns: 1fr;
+          gap: 6px;
+        }
+        .admin-profit-metric-cell {
+          flex-direction: row !important;
+          align-items: center !important;
+          justify-content: space-between !important;
+          padding: 7px 10px !important;
+        }
+      }
+
+      .admin-profit-metric-cell {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        padding: 8px 11px;
+        border-radius: 10px;
+        background: #fafaf7;
+        border: 1px solid #ecece4;
+      }
+
+      .admin-profit-metric-cell.is-net {
+        background: #f0fdf4;
+        border-color: #bbf7d0;
+      }
+
+      .admin-profit-metric-lbl {
+        font-size: 10.5px;
+        color: #6b6b62;
+        font-weight: 600;
+      }
+
+      .admin-profit-metric-cell.is-net .admin-profit-metric-lbl {
+        color: #166534;
+        font-weight: 700;
+      }
+
+      .admin-profit-metric-val {
+        font-size: 14px;
+        font-weight: 800;
+        color: #0d0d0d;
+      }
+
+      .admin-profit-metric-cell.is-net .admin-profit-metric-val {
+        color: #166534;
+        font-size: 15px;
+        font-weight: 900;
+      }
+
+      .admin-profit-orders-wrap {
+        background: #fafaf7;
+        padding: 12px 15px 15px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .admin-profit-orders-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px 12px;
+        font-size: 12px;
+        color: #4f4f48;
+      }
+
+      .admin-profit-table-card {
+        background: #ffffff;
+        border: 1px solid #e4e4dc;
+        border-radius: 12px;
+        overflow: hidden;
+      }
+
+      .admin-profit-table-cols {
+        display: none;
+      }
+
+      @media (min-width: 700px) {
+        .admin-profit-table-cols {
+          display: grid;
+          grid-template-columns: minmax(0, 1.8fr) minmax(92px, 0.85fr) minmax(92px, 0.85fr) minmax(96px, 0.9fr);
+          gap: 10px;
+          padding: 8px 14px;
+          background: #f5f5ef;
+          border-bottom: 1px solid #e8e8e0;
+          font-size: 11px;
+          font-weight: 700;
+          color: #66665e;
+        }
+      }
+
+      .admin-profit-order-row {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 8px;
+        padding: 11px 14px;
+        border-bottom: 1px solid #f0f0e8;
+        align-items: center;
+      }
+
+      .admin-profit-order-row:last-of-type {
+        border-bottom: 0;
+      }
+
+      @media (min-width: 700px) {
+        .admin-profit-order-row {
+          grid-template-columns: minmax(0, 1.8fr) minmax(92px, 0.85fr) minmax(92px, 0.85fr) minmax(96px, 0.9fr);
+          gap: 10px;
+        }
+      }
+
+      .admin-profit-row-nums {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+        padding-top: 6px;
+        border-top: 1px dashed #ecece4;
+      }
+
+      @media (min-width: 700px) {
+        .admin-profit-row-nums {
+          display: contents;
+        }
+      }
+
+      .admin-profit-num-label {
+        display: block;
+        font-size: 10px;
+        color: #707068;
+        margin-bottom: 1px;
+      }
+
+      @media (min-width: 700px) {
+        .admin-profit-num-label {
+          display: none;
+        }
+      }
+
+      .admin-profit-orders-foot {
+        display: none;
+      }
+
+      @media (min-width: 700px) {
+        .admin-profit-orders-foot {
+          display: grid;
+          grid-template-columns: minmax(0, 1.8fr) minmax(92px, 0.85fr) minmax(92px, 0.85fr) minmax(96px, 0.9fr);
+          gap: 10px;
+          padding: 9px 14px;
+          background: #f5f5ef;
+          border-top: 1px solid #e4e4dc;
+          font-size: 12.5px;
+          font-weight: 800;
+          color: #0d0d0d;
+          align-items: center;
+        }
+      }
+
+      .admin-profits-search-clear {
+        position: absolute;
+        left: 8px;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 26px;
+        height: 26px;
+        border-radius: 7px;
+        border: 0;
+        background: #eeeee6;
+        color: #4f4f48;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+      }
+
+      .admin-profits-search-clear:hover {
+        background: #e2e2d8;
+        color: #0d0d0d;
+      }
+
       .shein-dual-actions-row {
         display: grid;
         grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -10648,10 +10997,13 @@
           adminTab: 'orders',
           adminOrders: [],
           adminOrdersLoading: false,
+          adminOrdersLoadedAt: 0,
+          adminOrdersInFlight: null,
           adminOrdersError: null,
           adminOrdersFilter: 'all',
           adminOrdersSearch: '',
           adminProfitsSearch: '',
+          adminProfitsSort: 'latest',
           adminProfitsExpandedCode: null,
           adminOrderCodesMap: {},
           adminExpandedOrderId: null,
@@ -22111,7 +22463,11 @@
           els.adminModal.classList.remove('hidden');
           document.body.style.overflow = 'hidden';
           renderAdminModal();
-          void loadAdminOrders();
+          var hasCachedOrders =
+            state.adminOrdersLoadedAt > 0 &&
+            Array.isArray(state.adminOrders) &&
+            state.adminOrders.length > 0;
+          void loadAdminOrders({ silent: hasCachedOrders });
           void loadAdminUsers();
           void loadAdminProducts();
           void loadAdminCoupons();
@@ -22141,55 +22497,106 @@
           return normalizeAdminDigits(raw).replace(/[^0-9]/g, '').slice(0, 4);
         }
 
-        async function loadAdminOrders() {
-          if (!fbDb || !isAdminUser()) return;
-          state.adminOrdersLoading = true;
-          state.adminOrdersError = null;
-          if (state.adminModalOpen && (state.adminTab === 'orders' || state.adminTab === 'profits')) renderAdminModal();
-          try {
-            var ordersQ = query(collection(fbDb, 'orders'), limit(500));
-            var metaQ = query(collection(fbDb, 'adminOrderMeta'), limit(500));
-            var results = await Promise.all([
-              getDocs(ordersQ),
-              getDocs(metaQ).catch(function () {
-                return null;
-              }),
-            ]);
-            var snap = results[0];
-            var metaSnap = results[1];
-
-            var list = [];
-            snap.forEach(function (d) {
-              list.push(d.data());
-            });
-            list.sort(function (a, b) {
-              var ta = a.createdAt && typeof a.createdAt.toMillis === 'function' ? a.createdAt.toMillis() : 0;
-              var tb = b.createdAt && typeof b.createdAt.toMillis === 'function' ? b.createdAt.toMillis() : 0;
-              return tb - ta;
-            });
-            state.adminOrders = list;
-
-            var codeMap = {};
-            if (metaSnap) {
-              metaSnap.forEach(function (d) {
-                var md = d.data() || {};
-                var oid = String(md.orderId || d.id || '');
-                var code = sanitizeFourDigitCode(md.trackingCode || '');
-                if (oid && /^[0-9]{4}$/.test(code)) {
-                  codeMap[oid] = code;
-                }
-              });
+        function refreshActiveOrdersOrProfitsUi() {
+          if (!state.adminModalOpen) return;
+          if (state.adminTab === 'profits') {
+            var pBox = document.getElementById('admin-profits-results');
+            if (pBox) {
+              updateAdminProfitsResultsInPlace();
+              return;
             }
-            state.adminOrderCodesMap = codeMap;
-          } catch (error) {
-            state.adminOrdersError = mapFirestoreErrorToArabic(error);
-            try {
-              handleFirestoreError(error, OperationType.LIST, 'orders');
-            } catch (e) {}
-          } finally {
-            state.adminOrdersLoading = false;
-            if (state.adminModalOpen && (state.adminTab === 'orders' || state.adminTab === 'profits')) renderAdminModal();
+          } else if (state.adminTab === 'orders') {
+            var oBox = document.getElementById('admin-orders-results');
+            if (oBox) {
+              updateAdminOrdersResultsInPlace();
+              return;
+            }
           }
+          renderAdminModal();
+        }
+
+        async function loadAdminOrders(opts) {
+          if (!fbDb || !isAdminUser()) return;
+          var options = opts || {};
+          if (state.adminOrdersInFlight) {
+            return state.adminOrdersInFlight;
+          }
+          var silent = Boolean(
+            options.silent &&
+              !options.force &&
+              Array.isArray(state.adminOrders) &&
+              state.adminOrders.length > 0
+          );
+          if (!silent) {
+            state.adminOrdersLoading = true;
+            state.adminOrdersError = null;
+            refreshActiveOrdersOrProfitsUi();
+          } else {
+            state.adminOrdersError = null;
+          }
+          var reqPromise = (async function () {
+            try {
+              var ordersQ = query(collection(fbDb, 'orders'), limit(500));
+              var metaQ = query(collection(fbDb, 'adminOrderMeta'), limit(500));
+              var results = await Promise.all([
+                getDocs(ordersQ),
+                getDocs(metaQ).catch(function () {
+                  return null;
+                }),
+              ]);
+              var snap = results[0];
+              var metaSnap = results[1];
+
+              var list = [];
+              snap.forEach(function (d) {
+                list.push(d.data());
+              });
+              list.sort(function (a, b) {
+                var ta = a.createdAt && typeof a.createdAt.toMillis === 'function' ? a.createdAt.toMillis() : 0;
+                var tb = b.createdAt && typeof b.createdAt.toMillis === 'function' ? b.createdAt.toMillis() : 0;
+                return tb - ta;
+              });
+              state.adminOrders = list;
+
+              var codeMap = {};
+              if (metaSnap) {
+                metaSnap.forEach(function (d) {
+                  var md = d.data() || {};
+                  var oid = String(md.orderId || d.id || '');
+                  var code = sanitizeFourDigitCode(md.trackingCode || '');
+                  if (oid && /^[0-9]{4}$/.test(code)) {
+                    codeMap[oid] = code;
+                  }
+                });
+              }
+              state.adminOrderCodesMap = codeMap;
+              state.adminOrdersLoadedAt = Date.now();
+              adminProfitGroupsCache = null;
+            } catch (error) {
+              state.adminOrdersError = mapFirestoreErrorToArabic(error);
+              try {
+                handleFirestoreError(error, OperationType.LIST, 'orders');
+              } catch (e) {}
+            } finally {
+              state.adminOrdersLoading = false;
+              state.adminOrdersInFlight = null;
+              if (state.adminModalOpen && (state.adminTab === 'orders' || state.adminTab === 'profits')) {
+                updateAdminStatsBarInPlace();
+                refreshActiveOrdersOrProfitsUi();
+              }
+            }
+          })();
+          state.adminOrdersInFlight = reqPromise;
+          return reqPromise;
+        }
+
+        function loadAdminOrdersIfStaleForTab() {
+          if (!fbDb || !isAdminUser()) return;
+          if (state.adminOrdersInFlight) return state.adminOrdersInFlight;
+          var ageMs = state.adminOrdersLoadedAt > 0 ? Date.now() - state.adminOrdersLoadedAt : Infinity;
+          if (ageMs < 90000) return;
+          var hasData = Array.isArray(state.adminOrders) && state.adminOrders.length > 0;
+          return loadAdminOrders({ silent: hasData });
         }
 
         async function saveAdminOrderTrackingCode(orderId, rawCode) {
@@ -23486,6 +23893,8 @@
 
         var DHI_QAR_DELIVERY_DEDUCTION_IQD = 3000;
         var OTHER_GOV_DELIVERY_DEDUCTION_IQD = 5000;
+        var adminProfitGroupsCache = null;
+        var adminProfitsRafId = 0;
 
         function computeAdminOrderDeliveryDeductionIqd(ord) {
           var gov = String((ord && ord.governorate) || '').trim();
@@ -23495,16 +23904,50 @@
           return OTHER_GOV_DELIVERY_DEDUCTION_IQD;
         }
 
+        function formatProfitOrdersCountLabel(n) {
+          var count = Number(n) || 0;
+          if (count === 1) return 'طلب واحد';
+          if (count === 2) return 'طلبان';
+          if (count >= 3 && count <= 10) return count + ' طلبات';
+          return count + ' طلباً';
+        }
+
         function buildAdminProfitGroups() {
           var orderList = Array.isArray(state.adminOrders) ? state.adminOrders : [];
           var codeMap = state.adminOrderCodesMap || {};
+          var codeMapKeyCount = Object.keys(codeMap).length;
+          var sortKey = state.adminProfitsSort || 'latest';
+
+          if (
+            adminProfitGroupsCache &&
+            adminProfitGroupsCache.ordersRef === orderList &&
+            adminProfitGroupsCache.ordersLen === orderList.length &&
+            adminProfitGroupsCache.codesMapRef === codeMap &&
+            adminProfitGroupsCache.codeMapKeyCount === codeMapKeyCount
+          ) {
+            if (adminProfitGroupsCache.sortedByKey[sortKey]) {
+              return adminProfitGroupsCache.sortedByKey[sortKey];
+            }
+            var cloned = adminProfitGroupsCache.baseGroups.slice();
+            sortProfitGroupsArray(cloned, sortKey);
+            var cachedRes = {
+              groups: cloned,
+              groupByCode: adminProfitGroupsCache.groupByCode,
+              uncodedActiveCount: adminProfitGroupsCache.uncodedActiveCount,
+              totalNetProfitAllGroups: adminProfitGroupsCache.totalNetProfitAllGroups,
+            };
+            adminProfitGroupsCache.sortedByKey[sortKey] = cachedRes;
+            return cachedRes;
+          }
+
           var groupsByCode = {};
           var uncodedActiveCount = 0;
 
           for (var i = 0; i < orderList.length; i++) {
             var ord = orderList[i];
             if (!ord || !ord.orderId) continue;
-            var code = codeMap[ord.orderId] ? sanitizeFourDigitCode(codeMap[ord.orderId]) : '';
+            var rawCode = codeMap[ord.orderId];
+            var code = rawCode ? sanitizeFourDigitCode(rawCode) : '';
             if (!/^[0-9]{4}$/.test(code)) {
               if (ord.status !== 'cancelled') uncodedActiveCount++;
               continue;
@@ -23520,11 +23963,15 @@
                 totalDeliveryDeductionIqd: 0,
                 netProfitIqd: 0,
                 latestMs: 0,
+                latestCreatedAt: null,
               };
             }
             var grp = groupsByCode[code];
             var tsMs = toOrderMillis(ord.createdAt);
-            if (tsMs > grp.latestMs) grp.latestMs = tsMs;
+            if (tsMs > grp.latestMs) {
+              grp.latestMs = tsMs;
+              grp.latestCreatedAt = ord.createdAt;
+            }
             if (ord.status === 'cancelled') {
               grp.cancelledCount++;
               continue;
@@ -23555,22 +24002,236 @@
             });
           }
 
-          var groups = Object.keys(groupsByCode)
-            .map(function (c) {
-              return groupsByCode[c];
-            })
-            .filter(function (g) {
-              return g.orders.length > 0;
-            });
+          var baseGroups = [];
+          var groupByCode = {};
+          var totalNetProfitAllGroups = 0;
+          var keys = Object.keys(groupsByCode);
+          for (var k = 0; k < keys.length; k++) {
+            var g = groupsByCode[keys[k]];
+            if (g.orders.length > 0) {
+              baseGroups.push(g);
+              groupByCode[g.code] = g;
+              totalNetProfitAllGroups += g.netProfitIqd;
+            }
+          }
 
-          groups.sort(function (a, b) {
+          var sortedGroups = baseGroups.slice();
+          sortProfitGroupsArray(sortedGroups, sortKey);
+
+          var resultObj = {
+            groups: sortedGroups,
+            groupByCode: groupByCode,
+            uncodedActiveCount: uncodedActiveCount,
+            totalNetProfitAllGroups: totalNetProfitAllGroups,
+          };
+
+          adminProfitGroupsCache = {
+            ordersRef: orderList,
+            ordersLen: orderList.length,
+            codesMapRef: codeMap,
+            codeMapKeyCount: codeMapKeyCount,
+            baseGroups: baseGroups,
+            groupByCode: groupByCode,
+            uncodedActiveCount: uncodedActiveCount,
+            totalNetProfitAllGroups: totalNetProfitAllGroups,
+            sortedByKey: {},
+          };
+          adminProfitGroupsCache.sortedByKey[sortKey] = resultObj;
+          return resultObj;
+        }
+
+        function sortProfitGroupsArray(arr, sortKey) {
+          arr.sort(function (a, b) {
+            if (sortKey === 'net_desc') {
+              if (b.netProfitIqd !== a.netProfitIqd) return b.netProfitIqd - a.netProfitIqd;
+              return b.latestMs - a.latestMs;
+            }
+            if (sortKey === 'orders_desc') {
+              if (b.orders.length !== a.orders.length) return b.orders.length - a.orders.length;
+              return b.netProfitIqd - a.netProfitIqd;
+            }
+            if (sortKey === 'code_asc') {
+              return a.code < b.code ? -1 : a.code > b.code ? 1 : 0;
+            }
             if (b.latestMs !== a.latestMs) return b.latestMs - a.latestMs;
             return a.code < b.code ? -1 : a.code > b.code ? 1 : 0;
           });
+        }
 
+        function renderAdminProfitCardHtml(grp, isExpanded, totalNetProfitAllGroups) {
+          var govBreakdownParts = [];
+          if (grp.otherGovCount > 0) {
+            govBreakdownParts.push(grp.otherGovCount + ' محافظات × 5,000');
+          }
+          if (grp.dhiQarCount > 0) {
+            govBreakdownParts.push(grp.dhiQarCount + ' ذي قار × 3,000');
+          }
+          var sharePct =
+            totalNetProfitAllGroups > 0 && grp.netProfitIqd > 0
+              ? Math.round((grp.netProfitIqd / totalNetProfitAllGroups) * 100)
+              : 0;
+          var avgNetIqd =
+            grp.orders.length > 0 ? Math.round(grp.netProfitIqd / grp.orders.length) : 0;
+          var latestDateStr = grp.latestCreatedAt
+            ? formatOrderDate(grp.latestCreatedAt, false)
+            : '';
+
+          var detailsRowsHtml = '';
+          if (isExpanded) {
+            var rowsHtml = '';
+            for (var r = 0; r < grp.orders.length; r++) {
+              var it = grp.orders[r];
+              var trk = getOrderTrackingProgress(it);
+              rowsHtml +=
+                '<div class="admin-profit-order-row">' +
+                '<div style="min-width:0;">' +
+                '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;">' +
+                '<span class="font-latin tabular-nums" dir="ltr" style="font-size:12.5px;font-weight:800;color:#0d0d0d;">#' +
+                escapeHtml(it.orderId) +
+                '</span>' +
+                '<strong style="font-size:13px;color:#0d0d0d;">' +
+                escapeHtml(it.customerName) +
+                '</strong>' +
+                '<span class="order-status-badge ' +
+                trk.badgeCls +
+                '" style="font-size:10px;">' +
+                escapeHtml(trk.badgeLabel) +
+                '</span></div>' +
+                '<div style="font-size:11.5px;color:#5e5e58;margin-top:3px;display:flex;flex-wrap:wrap;align-items:center;gap:5px;">' +
+                '<span style="font-weight:700;color:' +
+                (it.isDhiQar ? '#1d4ed8' : '#3d3d37') +
+                ';">' +
+                escapeHtml(it.governorate) +
+                (it.district ? ' — ' + escapeHtml(it.district) : '') +
+                '</span>' +
+                '<span aria-hidden="true">·</span>' +
+                '<span class="tabular-nums">' +
+                it.totalCount +
+                ' قطعة</span>' +
+                '<span aria-hidden="true">·</span>' +
+                '<span class="tabular-nums">' +
+                escapeHtml(formatOrderDate(it.createdAt, false)) +
+                '</span></div></div>' +
+                '<div class="admin-profit-row-nums tabular-nums">' +
+                '<div><span class="admin-profit-num-label">يدفع الزبون</span><span style="font-size:12.5px;font-weight:700;color:#0d0d0d;">' +
+                escapeHtml(formatIqd(it.payableIqd)) +
+                '</span></div>' +
+                '<div><span class="admin-profit-num-label">خصم التوصيل</span><span style="font-size:12.5px;font-weight:700;color:#b45309;">-' +
+                escapeHtml(formatIqd(it.deliveryDeductionIqd)) +
+                '</span></div>' +
+                '<div><span class="admin-profit-num-label">صافي الطلب</span><span style="font-size:13px;font-weight:900;color:#166534;">' +
+                escapeHtml(formatIqd(it.netProfitIqd)) +
+                '</span></div>' +
+                '</div></div>';
+            }
+
+            detailsRowsHtml =
+              '<div class="admin-profit-orders-wrap">' +
+              '<div class="admin-profit-orders-head tabular-nums">' +
+              '<span><strong>تفاصيل طلبات الرمز <span class="font-latin" dir="ltr">' +
+              escapeHtml(grp.code) +
+              '</span></strong> · ' +
+              formatProfitOrdersCountLabel(grp.orders.length) +
+              '</span>' +
+              '<span>متوسط صافي الطلب: <strong style="color:#166534;">' +
+              escapeHtml(formatIqd(avgNetIqd)) +
+              '</strong></span></div>' +
+              '<div class="admin-profit-table-card">' +
+              '<div class="admin-profit-table-cols">' +
+              '<span>الطلب والمحافظة</span>' +
+              '<span>مبلغ الزبون</span>' +
+              '<span>التوصيل</span>' +
+              '<span>صافي الربح</span>' +
+              '</div>' +
+              rowsHtml +
+              '<div class="admin-profit-orders-foot tabular-nums">' +
+              '<span>الإجمالي (' +
+              formatProfitOrdersCountLabel(grp.orders.length) +
+              ')</span>' +
+              '<span>' +
+              escapeHtml(formatIqd(grp.grossCustomerPayableIqd)) +
+              '</span>' +
+              '<span style="color:#b45309;">-' +
+              escapeHtml(formatIqd(grp.totalDeliveryDeductionIqd)) +
+              '</span>' +
+              '<span style="color:#166534;font-weight:900;">' +
+              escapeHtml(formatIqd(grp.netProfitIqd)) +
+              '</span>' +
+              '</div></div></div>';
+          }
+
+          var metaPieces = [formatProfitOrdersCountLabel(grp.orders.length)];
+          if (govBreakdownParts.length > 0) metaPieces.push(govBreakdownParts.join(' · '));
+          if (latestDateStr) metaPieces.push('آخر طلب ' + latestDateStr);
+          if (grp.cancelledCount > 0) metaPieces.push('مستبعد ' + grp.cancelledCount + ' ملغي');
+
+          return (
+            '<article class="admin-profit-card' +
+            (isExpanded ? ' is-expanded' : '') +
+            '" data-profit-code="' +
+            escapeHtml(grp.code) +
+            '">' +
+            '<button type="button" class="admin-profit-head-btn" data-toggle-profit-code="' +
+            escapeHtml(grp.code) +
+            '" aria-expanded="' +
+            (isExpanded ? 'true' : 'false') +
+            '">' +
+            '<div class="admin-profit-head-top">' +
+            '<div class="admin-profit-title-group">' +
+            '<span class="admin-profit-code font-latin tabular-nums" dir="ltr">' +
+            icon('tag', 12) +
+            '<span>' +
+            escapeHtml(grp.code) +
+            '</span></span>' +
+            '<span class="admin-profit-meta-line tabular-nums">' +
+            escapeHtml(metaPieces.join(' · ')) +
+            '</span>' +
+            '</div>' +
+            '<span class="admin-expand-cue">' +
+            '<span>' +
+            (isExpanded ? 'إخفاء التفاصيل' : 'عرض الطلبات (' + grp.orders.length + ')') +
+            '</span>' +
+            '<span class="admin-profit-chevron">' +
+            icon('chevronDown', 14) +
+            '</span>' +
+            '</span></div>' +
+            '<div class="admin-profit-metrics tabular-nums">' +
+            '<div class="admin-profit-metric-cell">' +
+            '<span class="admin-profit-metric-lbl">مجموع الزبائن</span>' +
+            '<span class="admin-profit-metric-val">' +
+            escapeHtml(formatIqd(grp.grossCustomerPayableIqd)) +
+            '</span></div>' +
+            '<div class="admin-profit-metric-cell">' +
+            '<span class="admin-profit-metric-lbl">خصم التوصيل</span>' +
+            '<span class="admin-profit-metric-val" style="color:#b45309;">-' +
+            escapeHtml(formatIqd(grp.totalDeliveryDeductionIqd)) +
+            '</span></div>' +
+            '<div class="admin-profit-metric-cell is-net">' +
+            '<span class="admin-profit-metric-lbl">صافي الرمز' +
+            (sharePct > 0 ? ' (' + sharePct + '%)' : '') +
+            '</span>' +
+            '<span class="admin-profit-metric-val">' +
+            escapeHtml(formatIqd(grp.netProfitIqd)) +
+            '</span></div>' +
+            '</div></button>' +
+            detailsRowsHtml +
+            '</article>'
+          );
+        }
+
+        function getFilteredProfitGroupsState() {
+          var built = buildAdminProfitGroups();
+          var allGroups = built.groups;
+          var searchDigits = normalizeAdminDigits(state.adminProfitsSearch || '').replace(/[^0-9]/g, '');
+          var filteredGroups = !searchDigits
+            ? allGroups
+            : allGroups.filter(function (g) {
+                return g.code.indexOf(searchDigits) !== -1;
+              });
           return {
-            groups: groups,
-            uncodedActiveCount: uncodedActiveCount,
+            built: built,
+            searchDigits: searchDigits,
+            filteredGroups: filteredGroups,
           };
         }
 
@@ -23578,53 +24239,82 @@
           if (state.adminOrdersError) {
             return '<div class="alert-error">' + escapeHtml(state.adminOrdersError) + '</div>';
           }
-          if (state.adminOrdersLoading) {
+          if (state.adminOrdersLoading && (!state.adminOrders || state.adminOrders.length === 0)) {
             return '<div class="cart-card" style="padding:28px;text-align:center;">' + icon('loader', 18) + '</div>';
           }
 
-          var built = buildAdminProfitGroups();
-          var allGroups = built.groups;
-          var searchDigits = normalizeAdminDigits(state.adminProfitsSearch || '').replace(/[^0-9]/g, '');
-          var filteredGroups = allGroups.filter(function (g) {
-            if (!searchDigits) return true;
-            return g.code.indexOf(searchDigits) !== -1;
-          });
+          var info = getFilteredProfitGroupsState();
+          var built = info.built;
+          var searchDigits = info.searchDigits;
+          var filteredGroups = info.filteredGroups;
 
           var grandOrders = 0;
           var grandGross = 0;
           var grandDeliveryDed = 0;
           var grandNetProfit = 0;
+          var grandOtherGov = 0;
+          var grandDhiQar = 0;
           for (var i = 0; i < filteredGroups.length; i++) {
-            grandOrders += filteredGroups[i].orders.length;
-            grandGross += filteredGroups[i].grossCustomerPayableIqd;
-            grandDeliveryDed += filteredGroups[i].totalDeliveryDeductionIqd;
-            grandNetProfit += filteredGroups[i].netProfitIqd;
+            var fg = filteredGroups[i];
+            grandOrders += fg.orders.length;
+            grandGross += fg.grossCustomerPayableIqd;
+            grandDeliveryDed += fg.totalDeliveryDeductionIqd;
+            grandNetProfit += fg.netProfitIqd;
+            grandOtherGov += fg.otherGovCount;
+            grandDhiQar += fg.dhiQarCount;
           }
+          var avgOrderNetIqd = grandOrders > 0 ? Math.round(grandNetProfit / grandOrders) : 0;
+          var netMarginPct = grandGross > 0 ? Math.round((grandNetProfit / grandGross) * 100) : 0;
+
+          var deliverySplitNote = [];
+          if (grandOtherGov > 0) deliverySplitNote.push(grandOtherGov + ' محافظات × 5,000');
+          if (grandDhiQar > 0) deliverySplitNote.push(grandDhiQar + ' ذي قار × 3,000');
 
           var out =
-            '<div class="stat-grid" style="margin-bottom:4px;">' +
-            '<div class="stat-card"><div style="font-size:11.5px;color:#66665f;">عدد الرموز الظاهرة</div><div style="font-size:18px;font-weight:800;margin-top:4px;" class="tabular-nums">' +
+            '<div class="admin-profits-kpis tabular-nums">' +
+            '<div class="admin-profits-kpi">' +
+            '<span class="admin-profits-kpi-lbl">الرموز الفعّالة</span>' +
+            '<span class="admin-profits-kpi-val">' +
             filteredGroups.length +
-            ' <span style="font-size:11.5px;font-weight:600;color:#66665f;">(' +
-            grandOrders +
-            ' طلب)</span></div></div>' +
-            '<div class="stat-card"><div style="font-size:11.5px;color:#66665f;">إجمالي مبالغ الزبائن</div><div style="font-size:16px;font-weight:800;margin-top:5px;color:#0d0d0d;" class="tabular-nums">' +
+            ' <span style="font-size:12px;font-weight:600;color:#66665f;">(' +
+            formatProfitOrdersCountLabel(grandOrders) +
+            ')</span></span>' +
+            '<span class="admin-profits-kpi-sub">' +
+            (grandOrders > 0
+              ? 'متوسط صافي الطلب ' + escapeHtml(formatIqd(avgOrderNetIqd))
+              : 'لا توجد طلبات مطابقة') +
+            '</span></div>' +
+            '<div class="admin-profits-kpi">' +
+            '<span class="admin-profits-kpi-lbl">إجمالي مبالغ الزبائن</span>' +
+            '<span class="admin-profits-kpi-val">' +
             escapeHtml(formatIqd(grandGross)) +
-            '</div></div>' +
-            '<div class="stat-card"><div style="font-size:11.5px;color:#92400e;">خصم شركة التوصيل</div><div style="font-size:16px;font-weight:800;margin-top:5px;color:#b45309;" class="tabular-nums">-' +
+            '</span>' +
+            '<span class="admin-profits-kpi-sub">قبل خصم أجور التوصيل</span>' +
+            '</div>' +
+            '<div class="admin-profits-kpi">' +
+            '<span class="admin-profits-kpi-lbl" style="color:#92400e;">خصم شركة التوصيل</span>' +
+            '<span class="admin-profits-kpi-val" style="color:#b45309;">-' +
             escapeHtml(formatIqd(grandDeliveryDed)) +
-            '</div></div>' +
-            '<div class="stat-card" style="background:#f0fdf4;border-color:#bbf7d0;"><div style="font-size:11.5px;color:#166534;font-weight:700;">صافي الأرباح الكلي</div><div style="font-size:17px;font-weight:900;margin-top:5px;color:#166534;" class="tabular-nums">' +
+            '</span>' +
+            '<span class="admin-profits-kpi-sub">' +
+            escapeHtml(deliverySplitNote.length ? deliverySplitNote.join(' · ') : '5,000 محافظات · 3,000 ذي قار') +
+            '</span></div>' +
+            '<div class="admin-profits-kpi is-net">' +
+            '<span class="admin-profits-kpi-lbl">صافي الأرباح الكلي</span>' +
+            '<span class="admin-profits-kpi-val">' +
             escapeHtml(formatIqd(grandNetProfit)) +
-            '</div></div></div>';
+            '</span>' +
+            '<span class="admin-profits-kpi-sub" style="color:#166534;">' +
+            (grandGross > 0 ? 'يمثل ' + netMarginPct + '% من إجمالي التحصيل' : 'بعد استقطاع أجور التوصيل') +
+            '</span></div></div>';
 
           out +=
-            '<div class="alert-info" style="font-size:12px;">' +
-            'قاعدة الاحتساب: يتم جمع المبلغ الكلي الذي يدفعه الزبون لجميع الطلبات الفعّالة التي تحمل نفس الرمز، ثم يُخصم <strong>5,000 د.ع</strong> عن كل طلب (أجور شركة التوصيل)، باستثناء طلبات محافظة <strong>ذي قار</strong> حيث يُخصم <strong>3,000 د.ع</strong> فقط.' +
+            '<div class="admin-profits-formula">' +
+            '<span>قاعدة الاحتساب: مجموع تحصيل الزبائن للطلبات الفعّالة لكل رمز − <strong>5,000 د.ع</strong> توصيل (و<strong>3,000 د.ع</strong> لمحافظة ذي قار).</span>' +
             (built.uncodedActiveCount > 0
-              ? ' <span style="color:#854d0e;font-weight:700;">(يوجد ' +
+              ? '<span style="color:#92400e;font-weight:700;" class="tabular-nums">تنبيه: ' +
                 built.uncodedActiveCount +
-                ' طلب فعّال بدون رمز تمييز من 4 أرقام حالياً)</span>'
+                ' طلب فعّال بدون رمز تمييز من 4 أرقام</span>'
               : '') +
             '</div>';
 
@@ -23638,140 +24328,104 @@
             return out;
           }
 
-          out += '<div style="display:flex;flex-direction:column;gap:12px;">';
-          filteredGroups.forEach(function (grp) {
-            var isExpanded = state.adminProfitsExpandedCode === grp.code;
-            var govBreakdownParts = [];
-            if (grp.otherGovCount > 0) {
-              govBreakdownParts.push(grp.otherGovCount + ' طلب محافظات × 5,000 د.ع');
-            }
-            if (grp.dhiQarCount > 0) {
-              govBreakdownParts.push(grp.dhiQarCount + ' طلب ذي قار × 3,000 د.ع');
-            }
-            var detailsRowsHtml = '';
-            if (isExpanded) {
-              detailsRowsHtml =
-                '<div style="border-top:1px solid #ecece5;padding:12px 14px;background:#fafaf7;display:flex;flex-direction:column;gap:8px;">' +
-                '<div style="font-size:12px;font-weight:800;color:#0d0d0d;">تفاصيل الطلبات المرتبطة بالرمز <span class="font-latin" dir="ltr">' +
-                escapeHtml(grp.code) +
-                '</span> (' +
-                grp.orders.length +
-                ' طلب)</div>' +
-                grp.orders
-                  .map(function (it) {
-                    var trk = getOrderTrackingProgress(it);
-                    return (
-                      '<div style="background:#ffffff;border:1px solid #e6e6e0;border-radius:10px;padding:10px 12px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">' +
-                      '<div style="min-width:0;flex:1;">' +
-                      '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;">' +
-                      '<span class="font-latin" dir="ltr" style="font-size:13px;font-weight:800;color:#0d0d0d;">#' +
-                      escapeHtml(it.orderId) +
-                      '</span>' +
-                      '<strong style="font-size:13px;color:#0d0d0d;">' +
-                      escapeHtml(it.customerName) +
-                      '</strong>' +
-                      '<span class="order-status-badge ' +
-                      trk.badgeCls +
-                      '" style="font-size:10.5px;">' +
-                      escapeHtml(trk.badgeLabel) +
-                      '</span></div>' +
-                      '<div style="font-size:11.5px;color:#5e5e58;margin-top:4px;display:flex;flex-wrap:wrap;align-items:center;gap:6px;">' +
-                      '<span style="font-weight:700;color:' +
-                      (it.isDhiQar ? '#1d4ed8' : '#3d3d37') +
-                      ';">' +
-                      escapeHtml(it.governorate) +
-                      (it.district ? ' — ' + escapeHtml(it.district) : '') +
-                      '</span>' +
-                      '<span aria-hidden="true">·</span>' +
-                      '<span>' +
-                      it.totalCount +
-                      ' قطعة</span>' +
-                      '<span aria-hidden="true">·</span>' +
-                      '<span>' +
-                      escapeHtml(formatOrderDate(it.createdAt, false)) +
-                      '</span></div></div>' +
-                      '<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;font-size:12px;" class="tabular-nums">' +
-                      '<div style="text-align:left;"><div style="font-size:10px;color:#66665f;">يدفعه الزبون</div><div style="font-weight:800;color:#0d0d0d;">' +
-                      escapeHtml(formatIqd(it.payableIqd)) +
-                      '</div></div>' +
-                      '<div style="text-align:left;"><div style="font-size:10px;color:#92400e;">خصم التوصيل</div><div style="font-weight:800;color:#b45309;">-' +
-                      escapeHtml(formatIqd(it.deliveryDeductionIqd)) +
-                      '</div></div>' +
-                      '<div style="text-align:left;"><div style="font-size:10px;color:#166534;">صافي الطلب</div><div style="font-weight:900;color:#166534;">' +
-                      escapeHtml(formatIqd(it.netProfitIqd)) +
-                      '</div></div>' +
-                      '</div></div>'
-                    );
-                  })
-                  .join('') +
-                '</div>';
-            }
-
-            out +=
-              '<article class="admin-order-card' +
-              (isExpanded ? ' is-expanded' : '') +
-              '">' +
-              '<button type="button" class="admin-order-summary-btn" data-toggle-profit-code="' +
-              escapeHtml(grp.code) +
-              '" aria-expanded="' +
-              (isExpanded ? 'true' : 'false') +
-              '">' +
-              '<div class="admin-order-summary-top">' +
-              '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">' +
-              '<span class="admin-code-chip font-latin tabular-nums" dir="ltr" style="font-size:14px;padding:4px 10px;">' +
-              icon('tag', 12) +
-              '<span>الرمز ' +
-              escapeHtml(grp.code) +
-              '</span></span>' +
-              '<span style="font-size:13px;font-weight:800;color:#0d0d0d;" class="tabular-nums">' +
-              grp.orders.length +
-              (grp.orders.length === 1 ? ' طلب' : grp.orders.length === 2 ? ' طلبان' : grp.orders.length <= 10 ? ' طلبات' : ' طلباً') +
-              '</span>' +
-              (grp.cancelledCount > 0
-                ? '<span style="font-size:11px;color:#991b1b;font-weight:600;">(مستبعد ' +
-                  grp.cancelledCount +
-                  ' ملغي)</span>'
-                : '') +
-              '</div>' +
-              '<span class="admin-expand-cue">' +
-              '<span>' +
-              (isExpanded ? 'إخفاء الطلبات' : 'عرض الطلبات (' + grp.orders.length + ')') +
-              '</span>' +
-              icon(isExpanded ? 'chevronUp' : 'chevronDown', 14) +
-              '</span></div>' +
-              '<div style="font-size:11.5px;color:#5e5e58;text-align:right;" class="tabular-nums">' +
-              escapeHtml(govBreakdownParts.join(' · ')) +
-              '</div>' +
-              '<div class="admin-order-kpi-strip tabular-nums" style="grid-template-columns:repeat(3,minmax(0,1fr));">' +
-              '<div class="admin-order-kpi-cell">' +
-              '<span class="admin-order-kpi-lbl">المجموع الكلي للزبائن</span>' +
-              '<span class="admin-order-kpi-val">' +
-              escapeHtml(formatIqd(grp.grossCustomerPayableIqd)) +
-              '</span></div>' +
-              '<div class="admin-order-kpi-cell">' +
-              '<span class="admin-order-kpi-lbl">خصم شركة التوصيل</span>' +
-              '<span class="admin-order-kpi-val" style="color:#b45309;">-' +
-              escapeHtml(formatIqd(grp.totalDeliveryDeductionIqd)) +
-              '</span></div>' +
-              '<div class="admin-order-kpi-cell" style="background:#f0fdf4;border-color:#bbf7d0;">' +
-              '<span class="admin-order-kpi-lbl" style="color:#166534;font-weight:700;">صافي أرباح الرمز ' +
-              escapeHtml(grp.code) +
-              '</span>' +
-              '<span class="admin-order-kpi-val" style="color:#166534;font-size:14.5px;font-weight:900;">' +
-              escapeHtml(formatIqd(grp.netProfitIqd)) +
-              '</span></div>' +
-              '</div></button>' +
-              detailsRowsHtml +
-              '</article>';
-          });
-          out += '</div>';
-          return out;
+          var cardsHtml = '<div class="admin-profits-list">';
+          for (var c = 0; c < filteredGroups.length; c++) {
+            var grp = filteredGroups[c];
+            cardsHtml += renderAdminProfitCardHtml(
+              grp,
+              state.adminProfitsExpandedCode === grp.code,
+              built.totalNetProfitAllGroups
+            );
+          }
+          cardsHtml += '</div>';
+          return out + cardsHtml;
         }
 
         function updateAdminProfitsResultsInPlace() {
           var box = document.getElementById('admin-profits-results');
           if (!box) return;
           box.innerHTML = renderAdminProfitsResultsHtml();
+        }
+
+        function scheduleAdminProfitsUpdateInPlace() {
+          if (adminProfitsRafId) {
+            cancelAnimationFrame(adminProfitsRafId);
+          }
+          adminProfitsRafId = requestAnimationFrame(function () {
+            adminProfitsRafId = 0;
+            updateAdminProfitsResultsInPlace();
+          });
+        }
+
+        function toggleAdminProfitCodeInPlace(pCode) {
+          var prevCode = state.adminProfitsExpandedCode;
+          var nextCode = prevCode === pCode ? null : pCode;
+          state.adminProfitsExpandedCode = nextCode;
+
+          var box = document.getElementById('admin-profits-results');
+          if (!box) return;
+
+          var built = buildAdminProfitGroups();
+          var map = built.groupByCode || {};
+
+          if (prevCode && prevCode !== pCode && map[prevCode]) {
+            var prevEl = box.querySelector('article[data-profit-code="' + prevCode + '"]');
+            if (prevEl) {
+              prevEl.outerHTML = renderAdminProfitCardHtml(
+                map[prevCode],
+                false,
+                built.totalNetProfitAllGroups
+              );
+            }
+          }
+
+          var targetGrp = map[pCode];
+          var targetEl = box.querySelector('article[data-profit-code="' + pCode + '"]');
+          if (targetGrp && targetEl) {
+            targetEl.outerHTML = renderAdminProfitCardHtml(
+              targetGrp,
+              nextCode === pCode,
+              built.totalNetProfitAllGroups
+            );
+          } else {
+            updateAdminProfitsResultsInPlace();
+          }
+        }
+
+        function buildAdminProfitsCopySummary() {
+          var info = getFilteredProfitGroupsState();
+          var list = info.filteredGroups || [];
+          if (!list.length) return '';
+          var totalOrders = 0;
+          var totalGross = 0;
+          var totalDel = 0;
+          var totalNet = 0;
+          var lines = ['ملخص أرباح متجر فندر (VNDR)', '=============================='];
+          for (var i = 0; i < list.length; i++) {
+            var g = list[i];
+            totalOrders += g.orders.length;
+            totalGross += g.grossCustomerPayableIqd;
+            totalDel += g.totalDeliveryDeductionIqd;
+            totalNet += g.netProfitIqd;
+            lines.push(
+              'الرمز ' +
+                g.code +
+                ' (' +
+                g.orders.length +
+                ' طلب) | الزبائن: ' +
+                formatIqd(g.grossCustomerPayableIqd) +
+                ' | التوصيل: -' +
+                formatIqd(g.totalDeliveryDeductionIqd) +
+                ' | الصافي: ' +
+                formatIqd(g.netProfitIqd)
+            );
+          }
+          lines.push('==============================');
+          lines.push('الإجمالي (' + list.length + ' رمز · ' + totalOrders + ' طلب):');
+          lines.push('مجموع الزبائن: ' + formatIqd(totalGross));
+          lines.push('خصم شركة التوصيل: -' + formatIqd(totalDel));
+          lines.push('صافي الأرباح الكلي: ' + formatIqd(totalNet));
+          return lines.join('\n');
         }
 
         function renderAdminUsersResultsHtml() {
@@ -24977,37 +25631,16 @@
           }
         }
 
-        function renderAdminModal() {
-          if (!state.adminModalOpen) return;
-          if (!isAdminUser()) {
-            closeAdminModal();
-            return;
-          }
-
+        function renderAdminStatsHtml() {
           var orderList = state.adminOrders || [];
-          var pendingCount = orderList.filter(function (o) {
-            return o.status === 'pending';
-          }).length;
-          var totalRevenueIqd = orderList.reduce(function (sum, o) {
-            return o.status === 'cancelled'
-              ? sum
-              : sum + (Number(o.totalAfterDiscountIqd) || 0);
-          }, 0);
-
-          var headerHtml =
-            '<div class="modal-top dark">' +
-            '<div style="display:flex;align-items:center;gap:10px;">' +
-            '<span style="color:#facc15;display:flex;">' +
-            icon('settings', 18) +
-            '</span><div><h2 style="margin:0;font-size:15.5px;font-weight:700;">لوحة إدارة متجر فندر</h2>' +
-            '<p style="margin:2px 0 0;font-size:11px;color:#b8b8b0;" dir="ltr">' +
-            escapeHtml(ADMIN_EMAIL) +
-            '</p></div></div>' +
-            '<button type="button" id="close-admin-modal-btn" aria-label="إغلاق لوحة الإدارة" class="icon-close-btn dark">' +
-            icon('x', 16) +
-            '</button></div>';
-
-          var statsHtml =
+          var pendingCount = 0;
+          var totalRevenueIqd = 0;
+          for (var i = 0; i < orderList.length; i++) {
+            var o = orderList[i];
+            if (o.status === 'pending') pendingCount++;
+            if (o.status !== 'cancelled') totalRevenueIqd += Number(o.totalAfterDiscountIqd) || 0;
+          }
+          return (
             '<div class="stat-grid">' +
             '<div class="stat-card"><div style="font-size:11.5px;color:#66665f;">إجمالي الطلبات</div><div style="font-size:19px;font-weight:800;margin-top:4px;" class="tabular-nums">' +
             orderList.length +
@@ -25020,41 +25653,24 @@
             '</div></div>' +
             '<div class="stat-card"><div style="font-size:11.5px;color:#66665f;">مبيعات الطلبات الفعالة</div><div style="font-size:16px;font-weight:800;margin-top:6px;color:#166534;" class="tabular-nums">' +
             escapeHtml(formatIqd(totalRevenueIqd)) +
-            '</div></div></div>';
+            '</div></div></div>'
+          );
+        }
 
-          var tabsHtml =
-            '<div class="admin-tabs">' +
-            '<button type="button" class="admin-tab-btn' +
-            (state.adminTab === 'orders' ? ' active' : '') +
-            '" data-admin-tab="orders">الطلبات (' +
-            orderList.length +
-            ')</button>' +
-            '<button type="button" class="admin-tab-btn' +
-            (state.adminTab === 'profits' ? ' active' : '') +
-            '" data-admin-tab="profits">الأرباح</button>' +
-            '<button type="button" class="admin-tab-btn' +
-            (state.adminTab === 'wallets' ? ' active' : '') +
-            '" data-admin-tab="wallets">المحافظ والتعويضات (' +
-            (state.adminUsers || []).length +
-            ')</button>' +
-            '<button type="button" class="admin-tab-btn' +
-            (state.adminTab === 'products' ? ' active' : '') +
-            '" data-admin-tab="products">المنتجات (' +
-            (state.adminProducts || []).length +
-            ')</button>' +
-            '<button type="button" class="admin-tab-btn' +
-            (state.adminTab === 'coupons' ? ' active' : '') +
-            '" data-admin-tab="coupons">أكواد الخصم (' +
-            (state.adminCoupons || []).length +
-            ')</button>' +
-            '<button type="button" class="admin-tab-btn' +
-            (state.adminTab === 'settings' ? ' active' : '') +
-            '" data-admin-tab="settings">إعدادات الدعم والدفع</button>' +
-            '</div>';
+        function updateAdminStatsBarInPlace() {
+          var statsEl = document.getElementById('admin-modal-stats');
+          if (statsEl) statsEl.innerHTML = renderAdminStatsHtml();
+          var ordersTabBtn = document.querySelector('#admin-modal-tabs .admin-tab-btn[data-admin-tab="orders"]');
+          if (ordersTabBtn) {
+            ordersTabBtn.textContent = 'الطلبات (' + (state.adminOrders || []).length + ')';
+          }
+        }
 
+        function renderAdminTabBodyHtml(tabName) {
+          var orderList = state.adminOrders || [];
           var tabBody = '';
 
-          if (state.adminTab === 'orders') {
+          if (tabName === 'orders') {
             var filterVal = state.adminOrdersFilter || 'all';
             var statusOpts = [
               { id: 'pending', label: 'قيد مراجعة العربون' },
@@ -25087,24 +25703,128 @@
               '<div id="admin-orders-results" style="display:flex;flex-direction:column;gap:12px;">' +
               renderAdminOrdersResultsHtml() +
               '</div>';
-          } else if (state.adminTab === 'profits') {
+          } else if (tabName === 'profits') {
+            var sortVal = state.adminProfitsSort || 'latest';
+            var hasSearch = Boolean(state.adminProfitsSearch);
             tabBody +=
               '<div class="admin-orders-toolbar">' +
               '<div class="admin-orders-search-wrap">' +
               '<span class="admin-orders-search-icon" aria-hidden="true">' +
               icon('search', 15) +
               '</span>' +
-              '<input id="admin-profits-search" type="text" inputmode="numeric" maxlength="4" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" class="admin-orders-search-input font-latin tabular-nums" value="' +
+              '<input id="admin-profits-search" type="text" inputmode="numeric" maxlength="4" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" class="admin-orders-search-input font-latin tabular-nums" style="padding-left:36px;" value="' +
               escapeHtml(state.adminProfitsSearch || '') +
               '" placeholder="ابحث برمز التمييز المكون من 4 أرقام (مثال: 0055)..." />' +
+              '<button type="button" id="admin-profits-clear-search" aria-label="مسح البحث" class="admin-profits-search-clear"' +
+              (hasSearch ? '' : ' style="display:none;"') +
+              '>' +
+              icon('x', 13) +
+              '</button>' +
               '</div>' +
-              '<button type="button" id="admin-refresh-profits-btn" class="secondary-cta" style="height:42px;">' +
+              '<select id="admin-profits-sort" aria-label="ترتيب الأرباح" class="field-select" style="width:175px;height:42px;">' +
+              '<option value="latest"' + (sortVal === 'latest' ? ' selected' : '') + '>الأحدث نشاطاً</option>' +
+              '<option value="net_desc"' + (sortVal === 'net_desc' ? ' selected' : '') + '>الأعلى صافي ربح</option>' +
+              '<option value="orders_desc"' + (sortVal === 'orders_desc' ? ' selected' : '') + '>الأكثر طلبات</option>' +
+              '<option value="code_asc"' + (sortVal === 'code_asc' ? ' selected' : '') + '>حسب رقم الرمز</option>' +
+              '</select>' +
+              '<button type="button" id="admin-copy-profits-btn" class="secondary-cta" style="height:42px;white-space:nowrap;">' +
+              icon('copy', 14) +
+              '<span>نسخ الملخص</span></button>' +
+              '<button type="button" id="admin-refresh-profits-btn" class="secondary-cta" style="height:42px;white-space:nowrap;">' +
               icon('refresh', 14) +
               '<span>تحديث الأرباح</span></button></div>' +
               '<div id="admin-profits-results" style="display:flex;flex-direction:column;gap:12px;">' +
               renderAdminProfitsResultsHtml() +
               '</div>';
-          } else if (state.adminTab === 'products') {
+          } else {
+            return null;
+          }
+          return tabBody;
+        }
+
+        function switchAdminTabInPlace(nextTab) {
+          state.adminTab = nextTab;
+          var panel = document.getElementById('admin-tab-panel');
+          var tabsWrap = document.getElementById('admin-modal-tabs');
+          if (!panel || !tabsWrap) {
+            renderAdminModal();
+            return;
+          }
+          var btns = tabsWrap.querySelectorAll('.admin-tab-btn[data-admin-tab]');
+          for (var i = 0; i < btns.length; i++) {
+            var b = btns[i];
+            if (b.getAttribute('data-admin-tab') === nextTab) b.classList.add('active');
+            else b.classList.remove('active');
+          }
+          var fastBody = renderAdminTabBodyHtml(nextTab);
+          if (fastBody !== null) {
+            panel.innerHTML = fastBody;
+            if (nextTab === 'orders') hydrateReceiptThumbnails(panel);
+            var sc = document.getElementById('admin-modal-scroll');
+            if (sc) sc.scrollTop = 0;
+            return;
+          }
+          renderAdminModal();
+        }
+
+        function renderAdminModal() {
+          if (!state.adminModalOpen) return;
+          if (!isAdminUser()) {
+            closeAdminModal();
+            return;
+          }
+
+          var orderList = state.adminOrders || [];
+
+          var headerHtml =
+            '<div class="modal-top dark">' +
+            '<div style="display:flex;align-items:center;gap:10px;">' +
+            '<span style="color:#facc15;display:flex;">' +
+            icon('settings', 18) +
+            '</span><div><h2 style="margin:0;font-size:15.5px;font-weight:700;">لوحة إدارة متجر فندر</h2>' +
+            '<p style="margin:2px 0 0;font-size:11px;color:#b8b8b0;" dir="ltr">' +
+            escapeHtml(ADMIN_EMAIL) +
+            '</p></div></div>' +
+            '<button type="button" id="close-admin-modal-btn" aria-label="إغلاق لوحة الإدارة" class="icon-close-btn dark">' +
+            icon('x', 16) +
+            '</button></div>';
+
+          var statsHtml = '<div id="admin-modal-stats">' + renderAdminStatsHtml() + '</div>';
+
+          var tabsHtml =
+            '<div id="admin-modal-tabs" class="admin-tabs">' +
+            '<button type="button" class="admin-tab-btn' +
+            (state.adminTab === 'orders' ? ' active' : '') +
+            '" data-admin-tab="orders">الطلبات (' +
+            orderList.length +
+            ')</button>' +
+            '<button type="button" class="admin-tab-btn' +
+            (state.adminTab === 'profits' ? ' active' : '') +
+            '" data-admin-tab="profits">الأرباح</button>' +
+            '<button type="button" class="admin-tab-btn' +
+            (state.adminTab === 'wallets' ? ' active' : '') +
+            '" data-admin-tab="wallets">المحافظ والتعويضات (' +
+            (state.adminUsers || []).length +
+            ')</button>' +
+            '<button type="button" class="admin-tab-btn' +
+            (state.adminTab === 'products' ? ' active' : '') +
+            '" data-admin-tab="products">المنتجات (' +
+            (state.adminProducts || []).length +
+            ')</button>' +
+            '<button type="button" class="admin-tab-btn' +
+            (state.adminTab === 'coupons' ? ' active' : '') +
+            '" data-admin-tab="coupons">أكواد الخصم (' +
+            (state.adminCoupons || []).length +
+            ')</button>' +
+            '<button type="button" class="admin-tab-btn' +
+            (state.adminTab === 'settings' ? ' active' : '') +
+            '" data-admin-tab="settings">إعدادات الدعم والدفع</button>' +
+            '</div>';
+
+          var tabBody = renderAdminTabBodyHtml(state.adminTab);
+          if (tabBody === null) {
+            tabBody = '';
+            if (state.adminTab === 'products') {
             var ep = state.adminEditingProduct;
             var upState = state.adminProductImageUpload || {};
             var activeImgPreview = upState.url || (ep && ep.imageUrl) || '';
@@ -25335,16 +26055,21 @@
               '<button type="submit" class="primary-cta" style="width:100%;"' + (state.adminSettingsSaving ? ' disabled' : '') + '>' +
               (state.adminSettingsSaving ? icon('loader', 16) : icon('shield', 16)) +
               '<span>' + (state.adminSettingsSaving ? 'جاري حفظ الإعدادات...' : 'حفظ إعدادات المتجر والدعم') + '</span></button></form>';
+            }
           }
 
           els.adminModalContent.innerHTML =
             headerHtml +
-            '<div class="modal-scroll" style="padding:18px;display:flex;flex-direction:column;gap:14px;">' +
+            '<div id="admin-modal-scroll" class="modal-scroll" style="padding:18px;display:flex;flex-direction:column;gap:14px;">' +
             statsHtml +
             tabsHtml +
+            '<div id="admin-tab-panel" style="display:flex;flex-direction:column;gap:12px;">' +
             tabBody +
+            '</div>' +
             '</div>';
-          hydrateReceiptThumbnails(els.adminModalContent);
+          if (state.adminTab === 'orders') {
+            hydrateReceiptThumbnails(els.adminModalContent);
+          }
         }
 
         // Fast non-blocking splash screen lifecycle (450ms total for rapid site entry)
@@ -26237,9 +26962,8 @@
           var adminTabBtn = target.closest('[data-admin-tab]');
           if (adminTabBtn) {
             var nextAdminTab = adminTabBtn.getAttribute('data-admin-tab') || 'orders';
-            state.adminTab = nextAdminTab;
-            renderAdminModal();
-            if (nextAdminTab === 'orders' || nextAdminTab === 'profits') void loadAdminOrders();
+            switchAdminTabInPlace(nextAdminTab);
+            if (nextAdminTab === 'orders' || nextAdminTab === 'profits') void loadAdminOrdersIfStaleForTab();
             else if (nextAdminTab === 'wallets') void loadAdminUsers();
             else if (nextAdminTab === 'products') void loadAdminProducts();
             else if (nextAdminTab === 'coupons') void loadAdminCoupons();
@@ -26247,14 +26971,36 @@
             return;
           }
           if (target.closest('#admin-refresh-orders-btn') || target.closest('#admin-refresh-profits-btn')) {
-            void loadAdminOrders();
+            void loadAdminOrders({ force: true });
+            return;
+          }
+          if (target.closest('#admin-profits-clear-search')) {
+            state.adminProfitsSearch = '';
+            var pInput = document.getElementById('admin-profits-search');
+            if (pInput) {
+              pInput.value = '';
+              pInput.focus();
+            }
+            var pClr = document.getElementById('admin-profits-clear-search');
+            if (pClr) pClr.style.display = 'none';
+            updateAdminProfitsResultsInPlace();
+            return;
+          }
+          if (target.closest('#admin-copy-profits-btn')) {
+            var summaryText = buildAdminProfitsCopySummary();
+            if (!summaryText) {
+              showToast('لا توجد أرباح ظاهرة لنسخها حالياً');
+              return;
+            }
+            copyTextToClipboard(summaryText).then(function (ok) {
+              showToast(ok ? 'تم نسخ ملخص الأرباح بنجاح' : 'تعذر نسخ ملخص الأرباح');
+            });
             return;
           }
           var toggleProfitBtn = target.closest('[data-toggle-profit-code]');
           if (toggleProfitBtn) {
             var pCode = toggleProfitBtn.getAttribute('data-toggle-profit-code') || '';
-            state.adminProfitsExpandedCode = state.adminProfitsExpandedCode === pCode ? null : pCode;
-            updateAdminProfitsResultsInPlace();
+            if (pCode) toggleAdminProfitCodeInPlace(pCode);
             return;
           }
           if (target.closest('#admin-refresh-users-btn')) {
@@ -26849,7 +27595,9 @@
             var cleanProfitQ = sanitizeFourDigitCode(t.value);
             if (t.value !== cleanProfitQ) t.value = cleanProfitQ;
             state.adminProfitsSearch = cleanProfitQ;
-            updateAdminProfitsResultsInPlace();
+            var clrBtn = document.getElementById('admin-profits-clear-search');
+            if (clrBtn) clrBtn.style.display = cleanProfitQ ? 'inline-flex' : 'none';
+            scheduleAdminProfitsUpdateInPlace();
           } else if (t.classList && t.classList.contains('admin-code-input')) {
             var cleanedDigits = sanitizeFourDigitCode(t.value);
             if (t.value !== cleanedDigits) {
@@ -27011,6 +27759,9 @@
           if (t.id === 'admin-orders-filter-select') {
             state.adminOrdersFilter = t.value || 'all';
             updateAdminOrdersResultsInPlace();
+          } else if (t.id === 'admin-profits-sort') {
+            state.adminProfitsSort = t.value || 'latest';
+            updateAdminProfitsResultsInPlace();
           }
         });
 
