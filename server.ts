@@ -886,7 +886,7 @@ interface PwaAuthHandoffRecord {
 }
 
 const pwaAuthHandoffStore = new Map<string, PwaAuthHandoffRecord>();
-const PWA_AUTH_HANDOFF_TTL_MS = 3 * 60 * 1000; // 3 minutes
+const PWA_AUTH_HANDOFF_TTL_MS = 5 * 60 * 1000; // 5 minutes
 const MAX_PWA_AUTH_HANDOFFS = 200;
 
 function pruneExpiredPwaAuthHandoffs(): void {
@@ -1041,6 +1041,7 @@ async function startServer() {
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "font-src 'self' https://fonts.gstatic.com data:",
       "img-src 'self' data: blob: https://*.ltwebstatic.com https://*.shein.com https://asiaex-image-api.goosiq10.workers.dev https://*.googleusercontent.com https://encrypted-tbn0.gstatic.com https://cdn.aptoide.com https://www.gstatic.com",
+      "media-src 'self' blob:",
       "connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://firebase.googleapis.com https://firebaseinstallations.googleapis.com https://asiaex-image-api.goosiq10.workers.dev https://apis.google.com https://accounts.google.com https://www.gstatic.com https://gen-lang-client-0516637607.firebaseapp.com",
       "frame-src 'self' https://accounts.google.com https://apis.google.com https://gen-lang-client-0516637607.firebaseapp.com",
       "form-action 'self' https://accounts.google.com",

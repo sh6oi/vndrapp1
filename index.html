@@ -22,8 +22,9 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="application-name" content="VNDR" />
     <meta name="apple-mobile-web-app-title" content="VNDR" />
-    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="manifest" href="/manifest.webmanifest?v=2" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="icon" type="image/png" sizes="64x64" href="/favicon.png" />
     <link rel="icon" type="image/png" sizes="192x192" href="/pwa-192x192.png" />
@@ -361,6 +362,9 @@
         position: sticky;
         top: 0;
         z-index: 30;
+        padding-top: env(safe-area-inset-top, 0px);
+        padding-left: env(safe-area-inset-left, 0px);
+        padding-right: env(safe-area-inset-right, 0px);
         background:
           radial-gradient(circle at 18% 0%, rgba(245, 200, 76, 0.13), transparent 40%),
           radial-gradient(circle at 86% 0%, rgba(159, 27, 44, 0.2), transparent 36%),
@@ -2391,6 +2395,7 @@
         background: linear-gradient(180deg, #0c2116 0%, #08170f 100%);
         border-top: 2px solid rgba(245, 200, 76, 0.34);
         color: #c8d6cd;
+        padding-bottom: env(safe-area-inset-bottom, 0px);
       }
 
       .site-footer::before {
@@ -2510,6 +2515,7 @@
         left: 0;
         inset: 0;
         z-index: 45;
+        padding-top: env(safe-area-inset-top, 0px);
         background: rgba(0, 0, 0, 0.65);
         -webkit-backdrop-filter: blur(2px);
         backdrop-filter: blur(2px);
@@ -2524,6 +2530,7 @@
         .modal-backdrop {
           align-items: center;
           padding: 20px;
+          padding-top: max(20px, env(safe-area-inset-top, 0px));
         }
       }
 
@@ -2532,8 +2539,8 @@
         max-width: 1024px;
         background: #ffffff;
         border-radius: 18px 18px 0 0;
-        max-height: 93vh;
-        max-height: 93dvh;
+        max-height: calc(100vh - env(safe-area-inset-top, 0px) - 8px);
+        max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 8px);
         display: flex;
         flex-direction: column;
         overflow: hidden;
@@ -4041,6 +4048,8 @@
         max-width: 512px;
         height: 100%;
         min-height: 0;
+        padding-top: env(safe-area-inset-top, 0px);
+        padding-bottom: env(safe-area-inset-bottom, 0px);
         background: #f4f6f9;
         border-right: 1px solid rgba(15, 23, 42, 0.08);
         display: flex;
@@ -6163,7 +6172,7 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        padding: 20px;
+        padding: max(20px, env(safe-area-inset-top, 0px)) 20px max(20px, env(safe-area-inset-bottom, 0px));
       }
 
       .pwa-handoff-card {
@@ -6179,6 +6188,88 @@
         flex-direction: column;
         align-items: center;
         gap: 14px;
+      }
+
+      .install-video-box {
+        border-radius: 16px;
+        background: #0f2419;
+        border: 1px solid rgba(255, 246, 5, 0.35);
+        padding: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .install-video-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        font-size: 12.5px;
+        font-weight: 800;
+        color: #fff605;
+      }
+
+      .install-video-stage {
+        position: relative;
+        width: 100%;
+        max-width: 250px;
+        margin: 0 auto;
+        border-radius: 14px;
+        overflow: hidden;
+        background: #000000;
+        box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+        border: 1.5px solid rgba(255, 255, 255, 0.16);
+      }
+
+      .install-guide-video {
+        width: 100%;
+        max-height: 410px;
+        display: block;
+        background: #000000;
+        object-fit: contain;
+      }
+
+      .install-video-play-overlay {
+        position: absolute;
+        inset: 0;
+        border: 0;
+        background: rgba(15, 36, 25, 0.46);
+        color: #ffffff;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        cursor: pointer;
+        padding: 14px;
+        transition: background-color 0.16s ease;
+      }
+
+      .install-video-play-overlay:hover {
+        background: rgba(15, 36, 25, 0.32);
+      }
+
+      .install-video-play-circle {
+        width: 58px;
+        height: 58px;
+        border-radius: 999px;
+        background: #fff605;
+        color: #0f2419;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+      }
+
+      .install-video-play-label {
+        font-size: 12px;
+        font-weight: 800;
+        background: rgba(15, 36, 25, 0.88);
+        color: #fff605;
+        padding: 5px 12px;
+        border-radius: 999px;
+        border: 1px solid rgba(255, 246, 5, 0.35);
       }
 
       .install-app-hero {
@@ -13136,6 +13227,7 @@
           if (ready) {
             attachAuthStateListener();
             handlePendingAuthRedirect();
+            resumePendingIosPwaHandoffIfAny();
           }
 
           if (fbDb) {
@@ -13208,6 +13300,78 @@
             });
         }
 
+        var PWA_PENDING_CLAIM_STORAGE_KEY = 'vndr_pwa_pending_claim_v1';
+
+        function savePendingIosPwaClaim(sess) {
+          if (!sess || !sess.sessionId || !sess.claimSecret) return;
+          var payload = JSON.stringify({
+            sessionId: sess.sessionId,
+            claimSecret: sess.claimSecret,
+            createdAt: sess.createdAt || Date.now(),
+          });
+          try {
+            window.sessionStorage.setItem(PWA_PENDING_CLAIM_STORAGE_KEY, payload);
+          } catch (e) {}
+          try {
+            window.localStorage.setItem(PWA_PENDING_CLAIM_STORAGE_KEY, payload);
+          } catch (e) {}
+        }
+
+        function clearPendingIosPwaClaim() {
+          try {
+            window.sessionStorage.removeItem(PWA_PENDING_CLAIM_STORAGE_KEY);
+          } catch (e) {}
+          try {
+            window.localStorage.removeItem(PWA_PENDING_CLAIM_STORAGE_KEY);
+          } catch (e) {}
+        }
+
+        function readPendingIosPwaClaim() {
+          var raw = '';
+          try {
+            raw = window.sessionStorage.getItem(PWA_PENDING_CLAIM_STORAGE_KEY) || '';
+          } catch (e) {}
+          if (!raw) {
+            try {
+              raw = window.localStorage.getItem(PWA_PENDING_CLAIM_STORAGE_KEY) || '';
+            } catch (e) {}
+          }
+          if (!raw) return null;
+          try {
+            var parsed = JSON.parse(raw);
+            if (
+              parsed &&
+              sanitizePwaHandoffToken(parsed.sessionId) &&
+              sanitizePwaHandoffToken(parsed.claimSecret) &&
+              Date.now() - Number(parsed.createdAt || 0) < 300000
+            ) {
+              return {
+                sessionId: String(parsed.sessionId),
+                claimSecret: String(parsed.claimSecret),
+                createdAt: Number(parsed.createdAt || Date.now()),
+                registered: true,
+              };
+            }
+          } catch (e) {}
+          clearPendingIosPwaClaim();
+          return null;
+        }
+
+        function resumePendingIosPwaHandoffIfAny() {
+          if (!isIosStandalonePwa() || state.authUser || state.pwaHandoffWaiting) return;
+          var saved = readPendingIosPwaClaim();
+          if (!saved) return;
+          state.pwaHandoffSession = saved;
+          state.pwaHandoffWaiting = true;
+          state.pwaHandoffStatusMsg =
+            'جاري استلام تسجيل الدخول من متصفح Safari تلقائياً...';
+          if (pwaHandoffPollTimer) clearInterval(pwaHandoffPollTimer);
+          pwaHandoffPollTimer = setInterval(function () {
+            void pollIosPwaHandoffOnce();
+          }, 1500);
+          void pollIosPwaHandoffOnce();
+        }
+
         function stopIosPwaHandoffPolling() {
           if (pwaHandoffPollTimer) {
             clearInterval(pwaHandoffPollTimer);
@@ -13217,6 +13381,7 @@
           state.pwaHandoffWaiting = false;
           state.pwaHandoffSession = null;
           state.pwaHandoffStatusMsg = '';
+          clearPendingIosPwaClaim();
         }
 
         function pollIosPwaHandoffOnce() {
@@ -13224,7 +13389,7 @@
             return Promise.resolve(false);
           }
           var sess = state.pwaHandoffSession;
-          if (Date.now() - sess.createdAt > 180000) {
+          if (Date.now() - sess.createdAt > 300000) {
             stopIosPwaHandoffPolling();
             state.authBusy = false;
             state.authError = 'انتهت مهلة جلسة تسجيل الدخول. اضغط على الزر للمحاولة مجدداً.';
@@ -13295,10 +13460,10 @@
             });
         }
 
-        function startIosStandaloneSignInHandoff() {
+        function startIosStandaloneSignInHandoff(useFallbackPopupWindow) {
           stopIosPwaHandoffPolling();
           var sess = pwaHandoffPreparedSession;
-          if (!sess || Date.now() - sess.createdAt > 90000) {
+          if (!sess || Date.now() - sess.createdAt > 120000) {
             sess = {
               sessionId: generateRandomTokenUrlSafe(32),
               claimSecret: generateRandomTokenUrlSafe(32),
@@ -13321,34 +13486,54 @@
             } catch (e) {}
           }
 
+          // Persist claim ticket in localStorage/sessionStorage so even if iOS suspends
+          // and reloads the Home Screen app while switching back from Safari, login still completes automatically.
+          savePendingIosPwaClaim(sess);
+
           var bridgeUrl =
             window.location.origin +
             '/?pwa_login=' +
             encodeURIComponent(sess.sessionId);
 
-          // Open SFSafariViewController synchronously inside the user tap so iOS allows it cleanly
-          var openedWin = null;
-          try {
-            openedWin = window.open(bridgeUrl, '_blank');
-          } catch (e) {}
-
-          if (!openedWin) {
-            // Fallback anchor click if window.open returns null on some iOS builds
+          if (useFallbackPopupWindow) {
+            var openedWin = null;
             try {
-              var a = document.createElement('a');
-              a.href = bridgeUrl;
-              a.target = '_blank';
-              a.rel = 'noopener';
-              document.body.appendChild(a);
-              a.click();
-              document.body.removeChild(a);
-            } catch (e2) {}
+              openedWin = window.open(bridgeUrl, '_blank');
+            } catch (e) {}
+            if (!openedWin) {
+              try {
+                var aFb = document.createElement('a');
+                aFb.href = bridgeUrl;
+                aFb.target = '_blank';
+                aFb.rel = 'noopener';
+                document.body.appendChild(aFb);
+                aFb.click();
+                document.body.removeChild(aFb);
+              } catch (e2) {}
+            }
+          } else {
+            // Launch REAL Safari app (x-safari-https://) so all Google/Gmail accounts already
+            // signed into Safari appear immediately without re-entering email or password!
+            var safariLaunchUrl = 'x-safari-' + bridgeUrl;
+            try {
+              var aSafari = document.createElement('a');
+              aSafari.href = safariLaunchUrl;
+              aSafari.rel = 'noopener';
+              document.body.appendChild(aSafari);
+              aSafari.click();
+              document.body.removeChild(aSafari);
+            } catch (eSafari) {
+              try {
+                window.location.href = safariLaunchUrl;
+              } catch (eSafari2) {}
+            }
           }
 
           state.pwaHandoffSession = sess;
           state.pwaHandoffWaiting = true;
-          state.pwaHandoffStatusMsg =
-            'أكمل تسجيل الدخول في نافذة Google ثم اضغط «تم» (Done) في أعلى الشاشة للعودة إلى تطبيق VNDR.';
+          state.pwaHandoffStatusMsg = useFallbackPopupWindow
+            ? 'أكمل تسجيل الدخول في نافذة Google ثم اضغط «تم» (Done) للعودة إلى تطبيق VNDR.'
+            : 'سيفتح متصفح Safari لتظهر لك جميع إيميلاتك المحفوظة وتختار حسابك بضغطة واحدة، وبعدها ارجع إلى تطبيق VNDR ليتم الربط تلقائياً.';
           state.authBusy = false;
           state.authError = null;
           renderAuthModal();
@@ -13378,16 +13563,16 @@
               '<div style="width:62px;height:62px;border-radius:999px;background:#dcfce7;color:#15803d;display:flex;align-items:center;justify-content:center;">' +
               icon('check', 32) +
               '</div>' +
-              '<h2 style="margin:0;font-size:19px;font-weight:800;color:#14532d;">تم تسجيل الدخول بنجاح!</h2>' +
+              '<h2 style="margin:0;font-size:19px;font-weight:800;color:#14532d;">تم ربط حسابك بنجاح!</h2>' +
               '<p style="margin:0;font-size:13.5px;color:#27272a;line-height:1.75;font-weight:600;">' +
-              'اضغط الآن على زر <strong>«تم» (Done)</strong> في أعلى الشاشة للعودة مباشرة إلى تطبيق VNDR بحسابك المسجّل.' +
+              'ارجع الآن إلى تطبيق <strong>VNDR</strong> عبر الضغط على <strong>«◀ VNDR»</strong> في أعلى الشاشة أو من الشاشة الرئيسية، وستجد حسابك مسجّلاً مباشرة.' +
               '</p>';
           } else {
             bodyHtml =
               '<img src="/assets/aistudio/image_533be961.png" alt="VNDR" width="60" height="60" style="width:60px;height:60px;border-radius:16px;object-fit:cover;box-shadow:0 8px 20px rgba(0,0,0,0.2);" />' +
               '<h2 style="margin:0;font-size:18px;font-weight:800;color:#0f2419;">تسجيل الدخول لتطبيق VNDR</h2>' +
               '<p style="margin:0;font-size:13px;color:#555952;line-height:1.7;">' +
-              'اضغط على الزر أدناه لاختيار حساب Google الخاص بك، وبعدها سيتم ربط حسابك تلقائياً بتطبيق VNDR.' +
+              'اضغط على الزر أدناه لاختيار أحد حسابات Google المحفوظة في متصفح Safari وربطه مباشرة بتطبيق VNDR.' +
               '</p>' +
               (message
                 ? '<div role="alert" class="alert-error" style="width:100%;text-align:right;">' +
@@ -13396,7 +13581,7 @@
                 : '') +
               '<button type="button" id="pwa-bridge-google-btn" class="google-signin-btn" style="width:100%;">' +
               icon('google', 18) +
-              '<span>المتابعة بحساب Google</span></button>';
+              '<span>اختيار حساب Google من سفاري</span></button>';
           }
 
           els.pwaHandoffOverlay.innerHTML =
@@ -14699,15 +14884,16 @@
                 ? '<div style="background:#f0fdf4;border:1.5px solid #86efac;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px;font-size:12.5px;color:#14532d;line-height:1.7;">' +
                   '<div style="display:flex;align-items:center;gap:8px;font-weight:800;">' +
                   icon('loader', 16) +
-                  '<span>بانتظار إكمال تسجيل الدخول عبر Google...</span></div>' +
+                  '<span>بانتظار اختيار حسابك من متصفح Safari...</span></div>' +
                   '<div>' +
                   escapeHtml(
                     state.pwaHandoffStatusMsg ||
-                      'أكمل تسجيل الدخول في نافذة Google ثم اضغط «تم» (Done) للعودة إلى تطبيق VNDR.'
+                      'اختر أحد إيميلاتك المحفوظة في Safari ثم ارجع إلى تطبيق VNDR ليتم الربط تلقائياً.'
                   ) +
                   '</div>' +
                   '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
                   '<button type="button" id="pwa-handoff-check-now-btn" style="height:36px;padding:0 14px;border-radius:10px;border:0;background:#0f2419;color:#fff605;font-size:12px;font-weight:800;cursor:pointer;">تحقق من تسجيل الدخول الآن</button>' +
+                  '<button type="button" id="pwa-handoff-fallback-window-btn" style="height:36px;padding:0 12px;border-radius:10px;border:1px solid #86efac;background:#ffffff;color:#0f2419;font-size:12px;font-weight:700;cursor:pointer;">نافذة بديلة</button>' +
                   '<button type="button" id="pwa-handoff-cancel-btn" style="height:36px;padding:0 12px;border-radius:10px;border:1px solid #bbf7d0;background:#ffffff;color:#166534;font-size:12px;font-weight:700;cursor:pointer;">إلغاء</button>' +
                   '</div></div>'
                 : '') +
@@ -20593,7 +20779,17 @@
           renderNavAndTabs();
         }
 
+        function pauseInstallGuideVideo() {
+          try {
+            var vid = document.getElementById('ios-guide-video');
+            if (vid && typeof vid.pause === 'function') {
+              vid.pause();
+            }
+          } catch (e) {}
+        }
+
         function closeInstallAppModal() {
+          pauseInstallGuideVideo();
           state.installAppModalOpen = false;
           state.androidInstallFallbackMsg = '';
           if (els.installAppModal) els.installAppModal.classList.add('hidden');
@@ -20684,6 +20880,21 @@
                 : '');
           } else {
             bodyHtml +=
+              '<div class="install-video-box">' +
+              '<div class="install-video-header">' +
+              '<span>فيديو شرح التحميل على الأيفون (متصفح سفاري)</span>' +
+              '<span style="font-size:11px;color:#dce7e0;font-weight:600;">يعمل هنا مباشرة</span>' +
+              '</div>' +
+              '<div class="install-video-stage">' +
+              '<video id="ios-guide-video" class="install-guide-video" src="/assets/aistudio/WhatsApp_Video_2026-12-25_at_1.22.21_PM_75f48aa4.mp4#t=0.05" playsinline webkit-playsinline x5-playsinline controls preload="metadata" controlsList="nodownload"></video>' +
+              '<button type="button" id="ios-guide-video-play-btn" class="install-video-play-overlay" aria-label="تشغيل فيديو شرح التحميل على الأيفون">' +
+              '<span class="install-video-play-circle">' +
+              '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="margin-right:-2px;"><path d="M8 5v14l11-7z"/></svg>' +
+              '</span>' +
+              '<span class="install-video-play-label">اضغط لتشغيل شرح التحميل</span>' +
+              '</button>' +
+              '</div>' +
+              '</div>' +
               '<div style="font-size:13px;font-weight:800;color:#0f2419;margin-top:2px;">' +
               'طريقة التحميل على الأيفون عبر متصفح سفاري (Safari):' +
               '</div>' +
@@ -20823,7 +21034,12 @@
           ) {
             window.addEventListener('load', function () {
               navigator.serviceWorker
-                .register('/sw.js', { scope: '/' })
+                .register('/sw.js', { scope: '/', updateViaCache: 'none' })
+                .then(function (reg) {
+                  if (reg && typeof reg.update === 'function') {
+                    reg.update().catch(function () {});
+                  }
+                })
                 .catch(function () {});
             });
           }
@@ -24799,6 +25015,10 @@
             void pollIosPwaHandoffOnce();
             return;
           }
+          if (target.closest('#pwa-handoff-fallback-window-btn')) {
+            startIosStandaloneSignInHandoff(true);
+            return;
+          }
           if (target.closest('#pwa-handoff-cancel-btn')) {
             stopIosPwaHandoffPolling();
             state.authBusy = false;
@@ -25294,6 +25514,25 @@
             closeInstallAppModal();
             return;
           }
+          if (target.closest('#ios-guide-video-play-btn')) {
+            var iosPlayOverlay = document.getElementById('ios-guide-video-play-btn');
+            var iosVid = document.getElementById('ios-guide-video');
+            if (iosPlayOverlay) iosPlayOverlay.classList.add('hidden');
+            if (iosVid && typeof iosVid.play === 'function') {
+              iosVid.onended = function () {
+                if (iosPlayOverlay) iosPlayOverlay.classList.remove('hidden');
+              };
+              try {
+                var playPromise = iosVid.play();
+                if (playPromise && typeof playPromise.catch === 'function') {
+                  playPromise.catch(function () {
+                    if (iosPlayOverlay) iosPlayOverlay.classList.remove('hidden');
+                  });
+                }
+              } catch (e) {}
+            }
+            return;
+          }
           var installTabBtn = target.closest('[data-install-platform-tab]');
           if (installTabBtn) {
             var nextInstallTab =
@@ -25301,6 +25540,7 @@
                 ? 'ios'
                 : 'android';
             if (state.installAppTab !== nextInstallTab) {
+              pauseInstallGuideVideo();
               state.installAppTab = nextInstallTab;
               state.androidInstallFallbackMsg = '';
               renderInstallAppModal();

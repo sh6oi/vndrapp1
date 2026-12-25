@@ -1,6 +1,5 @@
-const CACHE_NAME = 'vndr-pwa-v1';
+const CACHE_NAME = 'vndr-pwa-v2';
 const CORE_ASSETS = [
-  '/manifest.webmanifest',
   '/apple-touch-icon.png',
   '/pwa-192x192.png',
   '/pwa-512x512.png',
@@ -52,7 +51,8 @@ self.addEventListener('fetch', (event) => {
     url.pathname.startsWith('/api/') ||
     url.pathname.startsWith('/__/auth') ||
     url.pathname.startsWith('/__/firebase') ||
-    url.pathname === '/firebase-applet-config.json'
+    url.pathname === '/firebase-applet-config.json' ||
+    url.pathname === '/manifest.webmanifest'
   ) {
     return;
   }
