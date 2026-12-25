@@ -7153,6 +7153,10 @@
         text-underline-offset: 3px;
       }
 
+      .cust-order-prod-btn svg {
+        flex-shrink: 0;
+      }
+
       .cust-order-prod-btn:hover {
         color: #1d4ed8;
         text-decoration-color: #1d4ed8;
@@ -25151,8 +25155,9 @@
         }
 
         function openCustomerOrderItemInStore(orderId, itemIdx) {
-          var ord = (state.myOrders || []).find(function (o) {
-            return String(o.orderId || '') === String(orderId || '');
+          var ordList = Array.isArray(state.orders) ? state.orders : [];
+          var ord = ordList.find(function (o) {
+            return String((o && o.orderId) || '') === String(orderId || '');
           });
           if (!ord || !Array.isArray(ord.items)) return;
           var it = ord.items[Number(itemIdx)];
@@ -25168,7 +25173,8 @@
               (state.products || []).find(function (p) {
                 return String(p.goodsId) === gid;
               }) ||
-              (catalogById && catalogById[gid]) ||
+              (state.catalogById && state.catalogById[gid]) ||
+              getCachedClientEntry(clientDetailCache, gid) ||
               ((EMBEDDED_CATALOG && EMBEDDED_CATALOG.items) || []).find(function (p) {
                 return String(p.goodsId) === gid;
               }) ||
@@ -25195,10 +25201,28 @@
               images: imgUrl ? [imgUrl] : [],
               priceUsd: priceUsdVal,
               originalPriceUsd: origUsdVal,
+              priceIqdDirect: !isNumericGid && unitIqdVal > 0 ? unitIqdVal : null,
+              compareAtPriceIqd:
+                Number(it.compareAtPriceIqd) > 0 ? Number(it.compareAtPriceIqd) : null,
               colorName: String(it.colorName || ''),
               sizes: it.size
-                ? [{ size: String(it.size), sku: String(it.sku || ''), inStock: true }]
+                ? [
+                    {
+                      id: 'ord-sz-0',
+                      name: String(it.size),
+                      skuCode: String(it.sku || ''),
+                      inStock: true,
+                      priceUsd: priceUsdVal,
+                    },
+                  ]
                 : [],
+              customDetail:
+                !isNumericGid && (it.colorName || it.size)
+                  ? {
+                      colors: it.colorName ? [String(it.colorName)] : [],
+                      sizes: it.size ? [String(it.size)] : [],
+                    }
+                  : undefined,
               isCustom: !isNumericGid,
               inStock: true,
             };
