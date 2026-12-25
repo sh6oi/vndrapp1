@@ -3489,6 +3489,29 @@
         color: #ffffff;
       }
 
+      .color-chip.is-sold-out,
+      .color-chip:disabled {
+        border-color: #e6e6e0;
+        background: #f5f5f0;
+        color: #96968e;
+        opacity: 0.6;
+        cursor: not-allowed;
+      }
+
+      .color-sold-out-tag {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 10px;
+        font-weight: 800;
+        line-height: 1;
+        padding: 3px 6px;
+        border-radius: 6px;
+        background: #fee2e2;
+        color: #b91c1c;
+        flex-shrink: 0;
+      }
+
       .color-swatch-img {
         width: 30px;
         height: 30px;
@@ -3541,6 +3564,7 @@
         border-color: #e6e6e0;
         background: #f5f5f0;
         color: #a4a49c;
+        opacity: 0.56;
         text-decoration: line-through;
         cursor: not-allowed;
       }
@@ -8225,6 +8249,7 @@
         collection,
         query,
         where,
+        orderBy,
         limit,
         getDocs,
         onSnapshot,
@@ -8277,7 +8302,66 @@
           return Object.freeze(obj);
         }
 
-        var IQD_EXCHANGE_RATE = 1520;
+        var PRICING_CONFIG = deepFreeze({
+          USD_TO_IQD: 1560,
+          ROUND_STEP_IQD: 250,
+          DEFAULT_KWD_TO_USD: 3.25,
+          SHEIN_REGION: {
+            countryCode: 'KW',
+            countryId: '117',
+            countryName: 'Kuwait',
+            language: 'ar',
+            currency: 'USD',
+          },
+          TIERS: [
+            {
+              id: 'tier_under_3',
+              minUsdInclusive: 0,
+              maxUsdExclusive: 3,
+              type: 'fixed',
+              fixedProfitIqd: 1750,
+              minProfitIqd: 1750,
+              maxProfitIqd: 1750,
+            },
+            {
+              id: 'tier_3_to_10',
+              minUsdInclusive: 3,
+              maxUsdExclusive: 10,
+              type: 'percent',
+              marginPercent: 0.25,
+              minProfitIqd: 2250,
+              maxProfitIqd: null,
+            },
+            {
+              id: 'tier_10_to_25',
+              minUsdInclusive: 10,
+              maxUsdExclusive: 25,
+              type: 'percent',
+              marginPercent: 0.23,
+              minProfitIqd: 4000,
+              maxProfitIqd: 7500,
+            },
+            {
+              id: 'tier_25_to_50',
+              minUsdInclusive: 25,
+              maxUsdExclusive: 50,
+              type: 'percent',
+              marginPercent: 0.19,
+              minProfitIqd: 7500,
+              maxProfitIqd: 11500,
+            },
+            {
+              id: 'tier_50_plus',
+              minUsdInclusive: 50,
+              maxUsdExclusive: null,
+              type: 'percent',
+              marginPercent: 0.17,
+              minProfitIqd: 11500,
+              maxProfitIqd: 16000,
+            },
+          ],
+        });
+        var IQD_EXCHANGE_RATE = PRICING_CONFIG.USD_TO_IQD;
         var PRICE_INCREASE_MULTIPLIER = 1;
         var FIRST_ORDER_DISCOUNT_PERCENT = 0;
         var FREE_DELIVERY_FIRST_ORDERS_LIMIT = 3;
@@ -9019,12 +9103,12 @@
               copy.isClothing = Boolean(auth.isClothing);
             }
             if (auth.priceIqdDirect != null && auth.priceIqdDirect > 0) {
-              copy.priceIqdDirect = auth.priceIqdDirect;
+              copy.priceIqdDirect = roundUpTo250Iqd(auth.priceIqdDirect);
             } else {
               delete copy.priceIqdDirect;
             }
             if (auth.originalPriceIqdDirect != null && auth.originalPriceIqdDirect > 0) {
-              copy.originalPriceIqdDirect = auth.originalPriceIqdDirect;
+              copy.originalPriceIqdDirect = roundUpTo250Iqd(auth.originalPriceIqdDirect);
             } else {
               delete copy.originalPriceIqdDirect;
             }
@@ -9037,8 +9121,13 @@
               );
             }
             if (copy.priceIqdDirect != null) {
-              copy.priceIqdDirect = Math.max(250, Math.round(Number(copy.priceIqdDirect) || 250));
+              copy.priceIqdDirect = Math.max(250, roundUpTo250Iqd(Number(copy.priceIqdDirect) || 250));
             }
+          }
+          if (copy.priceIqdDirect == null) {
+            delete copy.unitIqd;
+            delete copy.priceIqd;
+            delete copy.originalPriceIqd;
           }
           return copy;
         }
@@ -9109,16 +9198,93 @@
           return '';
         }
 
+        function roundUpTo250Iqd(rawAmountIqd, step) {
+          var num = Number(rawAmountIqd);
+          if (!Number.isFinite(num) || num <= 0) return 0;
+          var safeStep =
+            typeof step === 'number' && Number.isFinite(step) && step > 0
+              ? step
+              : PRICING_CONFIG.ROUND_STEP_IQD;
+          var normalized = Math.round(num * 1000) / 1000;
+          return Math.ceil(normalized / safeStep) * safeStep;
+        }
+
+        function calculateIqdBreakdown(usdPrice) {
+          var usd = Number(usdPrice);
+          if (!Number.isFinite(usd) || usd <= 0) {
+            return {
+              usdPrice: 0,
+              baseCostIqd: 0,
+              profitIqd: 0,
+              rawTotalIqd: 0,
+              finalIqd: 0,
+              tierId: 'none',
+            };
+          }
+          var baseCostIqd = usd * PRICING_CONFIG.USD_TO_IQD;
+          var tiers = PRICING_CONFIG.TIERS;
+          var tier = tiers[tiers.length - 1];
+          for (var i = 0; i < tiers.length; i++) {
+            var cand = tiers[i];
+            var aboveMin = usd >= cand.minUsdInclusive;
+            var belowMax =
+              cand.maxUsdExclusive === null || usd < cand.maxUsdExclusive;
+            if (aboveMin && belowMax) {
+              tier = cand;
+              break;
+            }
+          }
+          var profitIqd = 0;
+          if (tier.type === 'fixed') {
+            profitIqd = tier.fixedProfitIqd || 1750;
+          } else {
+            profitIqd = baseCostIqd * (tier.marginPercent || 0);
+            if (profitIqd < tier.minProfitIqd) {
+              profitIqd = tier.minProfitIqd;
+            }
+            if (tier.maxProfitIqd !== null && profitIqd > tier.maxProfitIqd) {
+              profitIqd = tier.maxProfitIqd;
+            }
+          }
+          var rawTotalIqd = baseCostIqd + profitIqd;
+          var finalIqd = roundUpTo250Iqd(rawTotalIqd, PRICING_CONFIG.ROUND_STEP_IQD);
+          return {
+            usdPrice: usd,
+            baseCostIqd: baseCostIqd,
+            profitIqd: profitIqd,
+            rawTotalIqd: rawTotalIqd,
+            finalIqd: finalIqd,
+            tierId: tier.id,
+          };
+        }
+
+        function calculateIqdPrice(usdPrice) {
+          return calculateIqdBreakdown(usdPrice).finalIqd;
+        }
+
+        function calculateOriginalIqdPrice(originalUsdPrice, salePriceIqd) {
+          if (originalUsdPrice === null || originalUsdPrice === undefined) return null;
+          var origUsd = Number(originalUsdPrice);
+          if (!Number.isFinite(origUsd) || origUsd <= 0) return null;
+          var origIqd = calculateIqdPrice(origUsd);
+          if (origIqd <= 0) return null;
+          if (typeof salePriceIqd === 'number' && salePriceIqd > 0 && origIqd <= salePriceIqd) {
+            return null;
+          }
+          return origIqd;
+        }
+
         function applyPriceIncreaseIqd(iqd) {
           return Math.round((Number(iqd) || 0) * PRICE_INCREASE_MULTIPLIER);
         }
 
         function toIqd(usdAmount, rate) {
-          return Math.round(
-            (Number(usdAmount) || 0) *
-              (rate || IQD_EXCHANGE_RATE) *
-              PRICE_INCREASE_MULTIPLIER
-          );
+          var usd = Number(usdAmount) || 0;
+          if (usd <= 0) return 0;
+          if (rate && rate !== IQD_EXCHANGE_RATE) {
+            return roundUpTo250Iqd(usd * rate * PRICE_INCREASE_MULTIPLIER);
+          }
+          return calculateIqdPrice(usd);
         }
 
         function formatIqd(iqdAmount) {
@@ -9128,24 +9294,30 @@
         function rawItemUnitIqd(it) {
           if (!it) return 0;
           if (it.priceIqdDirect != null && Number(it.priceIqdDirect) > 0) {
-            return applyPriceIncreaseIqd(it.priceIqdDirect);
+            return roundUpTo250Iqd(applyPriceIncreaseIqd(it.priceIqdDirect));
+          }
+          if (it.priceUsd != null && Number(it.priceUsd) > 0) {
+            return calculateIqdPrice(it.priceUsd);
           }
           if (it.priceIqd != null && Number(it.priceIqd) > 0) {
-            return applyPriceIncreaseIqd(it.priceIqd);
+            return roundUpTo250Iqd(applyPriceIncreaseIqd(it.priceIqd));
           }
-          return toIqd(it.priceUsd || 0);
+          return 0;
         }
 
         function rawItemOrigUnitIqd(it) {
           if (!it) return null;
+          var saleIqd = rawItemUnitIqd(it);
           if (it.originalPriceIqdDirect != null && Number(it.originalPriceIqdDirect) > 0) {
-            return applyPriceIncreaseIqd(it.originalPriceIqdDirect);
-          }
-          if (it.originalPriceIqd != null && Number(it.originalPriceIqd) > 0) {
-            return applyPriceIncreaseIqd(it.originalPriceIqd);
+            var directOrig = roundUpTo250Iqd(applyPriceIncreaseIqd(it.originalPriceIqdDirect));
+            return directOrig > saleIqd ? directOrig : null;
           }
           if (it.originalPriceUsd != null && Number(it.originalPriceUsd) > 0) {
-            return toIqd(it.originalPriceUsd);
+            return calculateOriginalIqdPrice(it.originalPriceUsd, saleIqd);
+          }
+          if (it.originalPriceIqd != null && Number(it.originalPriceIqd) > 0) {
+            var rawOrig = roundUpTo250Iqd(applyPriceIncreaseIqd(it.originalPriceIqd));
+            return rawOrig > saleIqd ? rawOrig : null;
           }
           return null;
         }
@@ -9157,7 +9329,7 @@
           }
           var base = rawItemUnitIqd(it);
           if (CLOTHING_DISCOUNT_PERCENT > 0 && base > 0 && isClothingItem(it)) {
-            return Math.max(250, Math.round(base * CLOTHING_DISCOUNT_MULTIPLIER));
+            return Math.max(250, roundUpTo250Iqd(base * CLOTHING_DISCOUNT_MULTIPLIER));
           }
           return base;
         }
@@ -9172,11 +9344,11 @@
             Number(it.maxPriceUsd) || 0,
             Number(it.priceUsd) || 0
           );
-          if (highestUsd > 0 && it.priceIqdDirect == null && it.priceIqd == null) {
-            var rawHigh = toIqd(highestUsd);
+          if (highestUsd > 0 && it.priceIqdDirect == null) {
+            var rawHigh = calculateIqdPrice(highestUsd);
             var effHigh =
               CLOTHING_DISCOUNT_PERCENT > 0 && isClothingItem(it)
-                ? Math.max(250, Math.round(rawHigh * CLOTHING_DISCOUNT_MULTIPLIER))
+                ? Math.max(250, roundUpTo250Iqd(rawHigh * CLOTHING_DISCOUNT_MULTIPLIER))
                 : rawHigh;
             return Math.max(baseUnit, effHigh);
           }
@@ -10371,7 +10543,6 @@
           orderSentNotice: false,
           lastConfirmedOrderId: '',
           placingOrder: false,
-          pendingOrderReservation: null,
           orderActionError: null,
           // Partial deposit payment state inside Cart Drawer
           checkoutPaymentPlan: 'partial',
@@ -11037,187 +11208,141 @@
           return 'FN' + clean;
         }
 
+        async function authorizedServerApi(endpoint, options) {
+          if (!state.authUser) {
+            throw new Error('يرجى تسجيل الدخول بحساب موثق أولاً.');
+          }
+          var opts = options || {};
+          var token = await state.authUser.getIdToken(Boolean(opts.forceRefreshToken));
+          var fetchOpts = {
+            method: opts.method || 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: 'Bearer ' + token,
+            },
+            cache: 'no-store',
+          };
+          if (opts.body !== undefined) {
+            fetchOpts.body = typeof opts.body === 'string' ? opts.body : JSON.stringify(opts.body);
+          }
+          var res = await fetch(endpoint, fetchOpts);
+          var data = null;
+          try {
+            data = await res.json();
+          } catch (jsonErr) {
+            data = null;
+          }
+          if (!res.ok) {
+            var errObj = new Error((data && data.error) || 'تعذر تنفيذ الطلب على الخادم حالياً.');
+            errObj.status = res.status;
+            errObj.code = (data && data.code) || '';
+            errObj.data = data;
+            throw errObj;
+          }
+          return data || {};
+        }
+
+        function hydrateUserAccountDocFromRaw(uid, existingData) {
+          var data = existingData || {};
+          var resolvedCode = data.referralCode || buildUserReferralCode(uid);
+          var walletVal =
+            typeof data.walletBalanceIqd === 'number' && Number.isFinite(data.walletBalanceIqd)
+              ? Math.max(0, Math.round(Number(data.walletBalanceIqd) || 0))
+              : 0;
+          var hasOrdersCountField =
+            typeof data.ordersCount === 'number' && Number.isFinite(data.ordersCount);
+          var ordersCountVal = hasOrdersCountField
+            ? Math.max(0, Math.round(Number(data.ordersCount) || 0))
+            : 0;
+          var cbTotals = getEffectiveUserWalletTotals(data);
+          return {
+            uid: uid,
+            displayName: String(data.displayName || 'عميل فندر'),
+            role: String(data.role || 'customer'),
+            referralCode: resolvedCode,
+            walletBalanceIqd: walletVal,
+            cashbackBalanceIqd: cbTotals.storedCashbackIqd,
+            cashbackGrants: Array.isArray(data.cashbackGrants) ? data.cashbackGrants : [],
+            cashbackMaxExpiresAt: data.cashbackMaxExpiresAt || null,
+            firstOrderUsed: data.firstOrderUsed === true,
+            referralCodeUsed: data.referralCodeUsed === true,
+            usedReferralCode: data.usedReferralCode ? String(data.usedReferralCode) : '',
+            lastReferralOrderId: data.lastReferralOrderId ? String(data.lastReferralOrderId) : '',
+            lastWalletOrderId: data.lastWalletOrderId ? String(data.lastWalletOrderId) : '',
+            lastWalletOrderDeductedIqd:
+              typeof data.lastWalletOrderDeductedIqd === 'number'
+                ? Math.max(0, Math.round(data.lastWalletOrderDeductedIqd))
+                : 0,
+            lastFirstOrderId: data.lastFirstOrderId ? String(data.lastFirstOrderId) : '',
+            ordersCount: ordersCountVal,
+            hasOrdersCountField: hasOrdersCountField,
+            accountRestrictedUntil: data.accountRestrictedUntil || null,
+            accountBanned: data.accountBanned === true,
+            accountViolationCount:
+              typeof data.accountViolationCount === 'number' && Number.isFinite(data.accountViolationCount)
+                ? Math.max(0, Math.round(data.accountViolationCount))
+                : 0,
+            accountBanReason: data.accountBanReason ? String(data.accountBanReason) : '',
+            accountBannedAt: data.accountBannedAt || null,
+          };
+        }
+
         async function syncUserAccountDoc(user, opts) {
           if (!fbDb || !user || !user.uid) return;
           var syncOpts = opts || {};
           var path = 'users/' + user.uid;
-          var userRef = doc(fbDb, 'users', user.uid);
           var safeDisplayName =
             String(user.displayName || user.email || 'عميل فندر')
               .trim()
               .slice(0, 100) || 'عميل فندر';
           var safePhoto = user.photoURL ? String(user.photoURL).slice(0, 500) : '';
-          var defaultRefCode = buildUserReferralCode(user.uid);
-          var resolvedCode = defaultRefCode;
 
           try {
-            var snap = await getDoc(userRef);
-            if (!snap.exists()) {
-              var createPayload = {
-                uid: user.uid,
+            var ensured = await authorizedServerApi('./api/referrals/ensure-code', {
+              method: 'POST',
+              body: {
                 displayName: safeDisplayName,
-                role: 'customer',
-                referralCode: defaultRefCode,
-                walletBalanceIqd: 0,
-                firstOrderUsed: false,
-                referralCodeUsed: false,
-                ordersCount: 0,
-                createdAt: serverTimestamp(),
-                updatedAt: serverTimestamp(),
-              };
-              if (safePhoto) createPayload.photoUrl = safePhoto;
-              await setDoc(userRef, createPayload);
-              state.userAccountDoc = {
-                uid: user.uid,
-                displayName: safeDisplayName,
-                role: 'customer',
-                referralCode: defaultRefCode,
-                walletBalanceIqd: 0,
-                cashbackBalanceIqd: 0,
-                cashbackGrants: [],
-                cashbackMaxExpiresAt: null,
-                firstOrderUsed: false,
-                referralCodeUsed: false,
-                usedReferralCode: '',
-                lastReferralOrderId: '',
-                ordersCount: 0,
-                hasOrdersCountField: true,
-                accountRestrictedUntil: null,
-                accountBanned: false,
-                accountViolationCount: 0,
-                accountBanReason: '',
-                accountBannedAt: null,
-              };
+                photoUrl: safePhoto,
+              },
+            });
+
+            if (ensured && ensured.user) {
+              state.userAccountDoc = hydrateUserAccountDocFromRaw(user.uid, ensured.user);
             } else {
-              var existingData = snap.data() || {};
-              resolvedCode = existingData.referralCode || defaultRefCode;
-              var hasWalletField =
-                typeof existingData.walletBalanceIqd === 'number' &&
-                Number.isFinite(existingData.walletBalanceIqd);
-              var hasFirstOrderField = typeof existingData.firstOrderUsed === 'boolean';
-              var hasOrdersCountField =
-                typeof existingData.ordersCount === 'number' &&
-                Number.isFinite(existingData.ordersCount);
-              var walletVal = hasWalletField
-                ? Math.max(0, Math.round(Number(existingData.walletBalanceIqd) || 0))
-                : 0;
-              var firstUsedVal = hasFirstOrderField ? existingData.firstOrderUsed === true : false;
-              var refUsedVal = existingData.referralCodeUsed === true;
-              var ordersCountVal = hasOrdersCountField
-                ? Math.max(0, Math.round(Number(existingData.ordersCount) || 0))
-                : 0;
-              var updatePayload = {};
-              var needsUserUpdate = false;
-              if (safeDisplayName && safeDisplayName !== existingData.displayName) {
-                updatePayload.displayName = safeDisplayName;
-                needsUserUpdate = true;
-              }
-              if (!existingData.referralCode) {
-                updatePayload.referralCode = resolvedCode;
-                needsUserUpdate = true;
-              }
-              if (!hasWalletField) {
-                updatePayload.walletBalanceIqd = 0;
-                walletVal = 0;
-                needsUserUpdate = true;
-              }
-              if (!hasFirstOrderField) {
-                updatePayload.firstOrderUsed = false;
-                firstUsedVal = false;
-                needsUserUpdate = true;
-              }
-              if (safePhoto && safePhoto !== existingData.photoUrl) {
-                updatePayload.photoUrl = safePhoto;
-                needsUserUpdate = true;
-              }
-              if (needsUserUpdate) {
-                updatePayload.updatedAt = serverTimestamp();
-                await updateDoc(userRef, updatePayload);
-              }
-              var cbTotalsSync = getEffectiveUserWalletTotals(existingData);
-              state.userAccountDoc = {
-                uid: user.uid,
-                displayName: safeDisplayName,
-                role: 'customer',
-                referralCode: resolvedCode,
-                walletBalanceIqd: walletVal,
-                cashbackBalanceIqd: cbTotalsSync.storedCashbackIqd,
-                cashbackGrants: Array.isArray(existingData.cashbackGrants) ? existingData.cashbackGrants : [],
-                cashbackMaxExpiresAt: existingData.cashbackMaxExpiresAt || null,
-                firstOrderUsed: firstUsedVal,
-                referralCodeUsed: refUsedVal,
-                usedReferralCode: existingData.usedReferralCode
-                  ? String(existingData.usedReferralCode)
-                  : '',
-                lastReferralOrderId: existingData.lastReferralOrderId
-                  ? String(existingData.lastReferralOrderId)
-                  : '',
-                lastWalletOrderId: existingData.lastWalletOrderId
-                  ? String(existingData.lastWalletOrderId)
-                  : '',
-                lastWalletOrderDeductedIqd:
-                  typeof existingData.lastWalletOrderDeductedIqd === 'number'
-                    ? Math.max(0, Math.round(existingData.lastWalletOrderDeductedIqd))
-                    : 0,
-                lastFirstOrderId: existingData.lastFirstOrderId
-                  ? String(existingData.lastFirstOrderId)
-                  : '',
-                ordersCount: ordersCountVal,
-                hasOrdersCountField: hasOrdersCountField,
-                accountRestrictedUntil: existingData.accountRestrictedUntil || null,
-                accountBanned: existingData.accountBanned === true,
-                accountViolationCount:
-                  typeof existingData.accountViolationCount === 'number' &&
-                  Number.isFinite(existingData.accountViolationCount)
-                    ? Math.max(0, Math.round(existingData.accountViolationCount))
-                    : 0,
-                accountBanReason: existingData.accountBanReason
-                  ? String(existingData.accountBanReason)
-                  : '',
-                accountBannedAt: existingData.accountBannedAt || null,
-              };
-              if (cbTotalsSync.needsPrune) {
-                if (syncOpts.awaitCashbackPrune) {
-                  await pruneExpiredCashbackIfNeeded(user.uid, existingData);
-                } else {
-                  void pruneExpiredCashbackIfNeeded(user.uid, existingData);
-                }
+              var snapFallback = await getDoc(doc(fbDb, 'users', user.uid));
+              if (snapFallback.exists()) {
+                state.userAccountDoc = hydrateUserAccountDocFromRaw(user.uid, snapFallback.data());
               }
             }
 
-            if (resolvedCode) {
-              var refDocRef = doc(fbDb, 'referrals', resolvedCode);
-              var refStatsRef = doc(fbDb, 'users', user.uid, 'private', 'referralStats');
-              var refResults = await Promise.allSettled([
-                getDoc(refDocRef),
-                getDoc(refStatsRef),
-              ]);
-              var refSnapResult = refResults[0];
-              var statsSnapResult = refResults[1];
-              if (refSnapResult.status === 'fulfilled') {
-                var refSnap = refSnapResult.value;
-                if (!refSnap.exists()) {
-                  var newRefDoc = {
-                    code: resolvedCode,
-                    ownerId: user.uid,
-                    percent: REFERRAL_PERCENT,
-                    active: true,
-                    createdAt: serverTimestamp(),
-                    updatedAt: serverTimestamp(),
-                  };
-                  await setDoc(refDocRef, newRefDoc);
-                  state.myReferralDoc = newRefDoc;
+            if (ensured && ensured.referralDoc) {
+              state.myReferralDoc = ensured.referralDoc;
+            }
+
+            try {
+              var statsSnap = await getDoc(doc(fbDb, 'users', user.uid, 'private', 'referralStats'));
+              state.myReferralStatsDoc = statsSnap.exists() ? statsSnap.data() : null;
+            } catch (statsErr) {
+              state.myReferralStatsDoc = null;
+            }
+
+            if (state.userAccountDoc) {
+              var cbTotalsSync = getEffectiveUserWalletTotals(state.userAccountDoc);
+              if (cbTotalsSync.needsPrune) {
+                if (syncOpts.awaitCashbackPrune) {
+                  await pruneExpiredCashbackIfNeeded(user.uid, state.userAccountDoc);
                 } else {
-                  state.myReferralDoc = refSnap.data();
+                  void pruneExpiredCashbackIfNeeded(user.uid, state.userAccountDoc);
                 }
-              }
-              if (statsSnapResult.status === 'fulfilled' && statsSnapResult.value.exists()) {
-                state.myReferralStatsDoc = statsSnapResult.value.data();
-              } else {
-                state.myReferralStatsDoc = null;
               }
             }
           } catch (error) {
+            try {
+              var readSnap = await getDoc(doc(fbDb, 'users', user.uid));
+              if (readSnap.exists()) {
+                state.userAccountDoc = hydrateUserAccountDocFromRaw(user.uid, readSnap.data());
+              }
+            } catch (readErr) {}
             handleFirestoreError(error, OperationType.WRITE, path);
           }
         }
@@ -11556,23 +11681,24 @@
         var cashbackPruneTimer = null;
 
         async function pruneExpiredCashbackIfNeeded(uid, docData) {
-          if (!fbDb || !uid || !docData) return false;
+          if (!state.authUser || !uid || !docData || state.authUser.uid !== uid) return false;
           var totals = getEffectiveUserWalletTotals(docData);
           if (!totals.needsPrune) return false;
           var sig = uid + ':' + totals.storedCashbackIqd + ':' + totals.activeCashbackIqd + ':' + totals.activeGrants.length;
           if (cashbackPruneInFlight[sig]) return false;
           cashbackPruneInFlight[sig] = true;
           try {
-            var nextMaxTs = totals.maxExpiresAtMs > 0 ? Timestamp.fromMillis(totals.maxExpiresAtMs) : null;
-            await updateDoc(doc(fbDb, 'users', uid), {
-              cashbackBalanceIqd: totals.activeCashbackIqd,
-              cashbackGrants: totals.activeGrants,
-              cashbackMaxExpiresAt: nextMaxTs,
-              updatedAt: serverTimestamp(),
+            var pruned = await authorizedServerApi('./api/wallet/prune-expired', {
+              method: 'POST',
+              body: {},
             });
+            var nextCbBal = Math.max(0, Math.round(Number(pruned.cashbackBalanceIqd) || 0));
+            var nextGrants = Array.isArray(pruned.cashbackGrants) ? pruned.cashbackGrants : [];
+            var nextMaxMs = Math.max(0, Math.round(Number(pruned.cashbackMaxExpiresAtMs) || 0));
+            var nextMaxTs = nextMaxMs > 0 ? Timestamp.fromMillis(nextMaxMs) : null;
             if (state.userAccountDoc && state.userAccountDoc.uid === uid) {
-              state.userAccountDoc.cashbackBalanceIqd = totals.activeCashbackIqd;
-              state.userAccountDoc.cashbackGrants = totals.activeGrants;
+              state.userAccountDoc.cashbackBalanceIqd = nextCbBal;
+              state.userAccountDoc.cashbackGrants = nextGrants;
               state.userAccountDoc.cashbackMaxExpiresAt = nextMaxTs;
               if (getAvailableWalletIqd() <= 0) state.useWalletBalance = false;
               if (state.authModalOpen && (state.authTab === 'wallet' || state.authTab === 'orders')) {
@@ -11580,7 +11706,7 @@
               }
               if (state.cartOpen) renderCartDrawer();
             }
-            return true;
+            return Boolean(pruned.pruned);
           } catch (pruneErr) {
             delete cashbackPruneInFlight[sig];
             return false;
@@ -11872,7 +11998,8 @@
           var walletLogsPath = 'users/' + uid + '/walletLogs';
           var walletLogsQuery = query(
             collection(fbDb, 'users', uid, 'walletLogs'),
-            limit(20)
+            orderBy('createdAt', 'desc'),
+            limit(30)
           );
           accountRealtimeUnsubs.push(
             onSnapshot(
@@ -12020,7 +12147,8 @@
           try {
             var q = query(
               collection(fbDb, 'users', targetUser.uid, 'walletLogs'),
-              limit(20)
+              orderBy('createdAt', 'desc'),
+              limit(30)
             );
             var snap = await getDocs(q);
             var logs = [];
@@ -12122,26 +12250,6 @@
               return tb - ta;
             });
             state.orders = list;
-            if (
-              state.userAccountDoc &&
-              !state.userAccountDoc.hasOrdersCountField &&
-              state.authUser &&
-              state.authUser.uid
-            ) {
-              var initOrdersCount = list.filter(function (o) {
-                return o && o.status !== 'cancelled';
-              }).length;
-              try {
-                await updateDoc(doc(fbDb, 'users', state.authUser.uid), {
-                  ordersCount: initOrdersCount,
-                  updatedAt: serverTimestamp(),
-                });
-                state.userAccountDoc.ordersCount = initOrdersCount;
-                state.userAccountDoc.hasOrdersCountField = true;
-              } catch (initCntErr) {
-                // ignore if already initialized concurrently
-              }
-            }
           } catch (error) {
             state.ordersError = 'تعذر تحميل سجل الطلبات حالياً.';
             try {
@@ -12323,293 +12431,7 @@
             return;
           }
 
-          state.placingOrder = true;
-          state.orderActionError = null;
-          renderCartDrawer();
-
-          // Ensure account wallet/first-order state and active promo/referral are fresh in Firestore
-          try {
-            await syncUserAccountDoc(state.authUser, { awaitCashbackPrune: true });
-            if (!state.userAccountDoc) {
-              throw new Error('ACCOUNT_SYNC_MISSING');
-            }
-            var freshMod = getUserModerationState(state.userAccountDoc);
-            if (freshMod.isBlocked) {
-              state.placingOrder = false;
-              state.orderActionError = freshMod.isBanned
-                ? 'تم حظر حسابك نهائياً ولا يمكنك إنشاء أي طلبات جديدة.'
-                : 'تم تقييد حسابك مؤقتاً لمدة 24 ساعة. يمكنك الطلب مجدداً بعد ' + (freshMod.remainingText || 'انتهاء مدة التقييد') + '.';
-              renderCartDrawer();
-              return;
-            }
-          } catch (syncErr) {
-            state.placingOrder = false;
-            state.orderActionError =
-              'تعذر مزامنة بيانات حسابك قبل تثبيت الطلب. يرجى تحديث الصفحة أو إعادة تسجيل الدخول والمحاولة مجدداً.';
-            renderCartDrawer();
-            return;
-          }
-
-          if (state.appliedPromo && state.appliedPromo.code) {
-            try {
-              var refreshedPromo = await validatePromoCodeInFirestore(state.appliedPromo.code);
-              if (
-                refreshedPromo.isReferral &&
-                refreshedPromo.ownerId === state.authUser.uid
-              ) {
-                throw new Error('لا يمكنك استخدام كود الدعوة الخاص بك شخصياً.');
-              }
-              state.appliedPromo = refreshedPromo;
-            } catch (promoErr) {
-              state.appliedPromo = null;
-              state.placingOrder = false;
-              state.orderActionError =
-                (promoErr && promoErr.message) ||
-                'كود الخصم أو الدعوة المستخدم لم يعد متاحاً حالياً.';
-              void syncCartToFirestore();
-              renderCartDrawer();
-              return;
-            }
-          }
-
-          // Re-anchor prices against authoritative catalog and verify live prices if API is present
           state.cartItems = state.cartItems.map(reanchorCartItem);
-          if (state.hasLiveApi) {
-            try {
-              var gidList = state.cartItems
-                .filter(function (it) {
-                  return it && /^\d{4,20}$/.test(String(it.goodsId || it.productId || ''));
-                })
-                .map(function (it) {
-                  return String(it.goodsId || it.productId);
-                });
-              if (gidList.length > 0) {
-                var tok = await state.authUser.getIdToken();
-                var vpController = typeof AbortController !== 'undefined' ? new AbortController() : null;
-                var vpTimer = vpController
-                  ? setTimeout(function () {
-                      try {
-                        vpController.abort();
-                      } catch (e) {}
-                    }, 3000)
-                  : null;
-                var vpRes;
-                try {
-                  vpRes = await fetch('./api/vndr/verify-prices', {
-                    method: 'POST',
-                    headers: {
-                      'Content-Type': 'application/json',
-                      Authorization: 'Bearer ' + tok,
-                    },
-                    body: JSON.stringify({ goodsIds: gidList }),
-                    signal: vpController ? vpController.signal : undefined,
-                  });
-                } finally {
-                  if (vpTimer) clearTimeout(vpTimer);
-                }
-                if (vpRes && vpRes.ok) {
-                  var vpData = await vpRes.json();
-                  if (vpData && vpData.prices) {
-                    for (var vi = 0; vi < state.cartItems.length; vi++) {
-                      var cItem = state.cartItems[vi];
-                      var cGid = String(cItem.goodsId || cItem.productId || '');
-                      var srvP = vpData.prices[cGid];
-                      if (srvP) {
-                        var matchedSizeLive = findMatchingLiveSize(srvP.sizes, cItem.size, cItem.sku);
-                        var totalStockBelowMin =
-                          typeof srvP.stockCount === 'number' &&
-                          srvP.stockCount < MIN_PRODUCT_STOCK;
-                        var itemOutOfStock =
-                          srvP.inStock === false ||
-                          totalStockBelowMin ||
-                          (matchedSizeLive && (!matchedSizeLive.inStock || matchedSizeLive.stock <= 0));
-                        if (itemOutOfStock) {
-                          cItem.liveOutOfStock = true;
-                          cItem.liveStock = 0;
-                          state.placingOrder = false;
-                          state.orderActionError =
-                            'المنتج "' +
-                            brandClean(cItem.name) +
-                            '"' +
-                            (cItem.size ? ' (القياس: ' + cItem.size + ')' : '') +
-                            (totalStockBelowMin
-                              ? ' غير متوفر حالياً بالمخزون الكافي (أقل من 4 قطع) ولا يمكن إتمام طلبه. يرجى إزالته من السلة للمتابعة.'
-                              : ' نفذت كميته حالياً ولا يمكن إتمام طلبه. يرجى إزالته من السلة للمتابعة.');
-                          renderCartDrawer();
-                          return;
-                        }
-                        var liveMaxStock = matchedSizeLive
-                          ? matchedSizeLive.stock
-                          : typeof srvP.stockCount === 'number' && srvP.stockCount > 0
-                            ? srvP.stockCount
-                            : null;
-                        cItem.liveOutOfStock = false;
-                        if (liveMaxStock !== null) {
-                          cItem.liveStock = liveMaxStock;
-                          if (Number(cItem.quantity) > liveMaxStock) {
-                            cItem.quantity = Math.max(1, liveMaxStock);
-                            persistCart(state.cartItems);
-                            updateHeaderCartBadge();
-                            state.placingOrder = false;
-                            state.orderActionError =
-                              'الكمية المتبقية من "' +
-                              brandClean(cItem.name) +
-                              '"' +
-                              (cItem.size ? ' (القياس: ' + cItem.size + ')' : '') +
-                              ' هي ' +
-                              liveMaxStock +
-                              ' فقط. تم تعديل الكمية تلقائياً في السلة، يرجى المراجعة ثم تثبيت الطلب.';
-                            renderCartDrawer();
-                            return;
-                          }
-                        }
-                        if (Number(srvP.priceUsd) > 0) {
-                          cItem.priceUsd = Number(srvP.priceUsd);
-                        }
-                        if (srvP.originalPriceUsd != null && Number(srvP.originalPriceUsd) > 0) {
-                          cItem.originalPriceUsd = Number(srvP.originalPriceUsd);
-                        }
-                      }
-                    }
-                    registerCatalogItems(state.cartItems);
-                    saveCartLocal(state.cartItems);
-                  }
-                }
-              }
-            } catch (vpErr) {}
-          }
-
-          // Refresh verified token and sync authoritative user doc (awaiting any expired cashback prune)
-          try {
-            await state.authUser.getIdToken(false);
-          } catch (tokPreErr) {}
-
-          try {
-            await syncUserAccountDoc(state.authUser, { awaitCashbackPrune: true });
-          } catch (accSyncErr) {}
-
-          if (
-            !Array.isArray(state.orders) ||
-            state.orders.length === 0 ||
-            (state.userAccountDoc && !state.userAccountDoc.hasOrdersCountField)
-          ) {
-            try {
-              await loadCustomerOrders();
-            } catch (ordLoadErr) {}
-          }
-
-          // Helper to read authoritative live users/{uid} state and lock all order numbers to it
-          async function readLiveCheckoutUserState() {
-            var uRef = doc(fbDb, 'users', state.authUser.uid);
-            var uSnap = await getDoc(uRef);
-            if (!uSnap.exists()) {
-              await syncUserAccountDoc(state.authUser, { awaitCashbackPrune: true });
-              uSnap = await getDoc(uRef);
-            }
-            if (!uSnap.exists()) {
-              throw new Error('ACCOUNT_DOC_MISSING');
-            }
-            var raw = uSnap.data() || {};
-            var cbCheck = getEffectiveUserWalletTotals(raw);
-            if (cbCheck.needsPrune) {
-              var pruned = await pruneExpiredCashbackIfNeeded(state.authUser.uid, raw);
-              if (pruned) {
-                var afterPruneSnap = await getDoc(uRef);
-                if (afterPruneSnap.exists()) {
-                  raw = afterPruneSnap.data() || raw;
-                }
-              }
-            }
-            var hasOrdCnt =
-              typeof raw.ordersCount === 'number' && Number.isFinite(raw.ordersCount);
-            var liveOrdCnt = hasOrdCnt ? Math.max(0, Math.round(raw.ordersCount)) : 0;
-            var liveWallet =
-              typeof raw.walletBalanceIqd === 'number' && Number.isFinite(raw.walletBalanceIqd)
-                ? Math.max(0, Math.round(raw.walletBalanceIqd))
-                : 0;
-            var liveCbTotals = getEffectiveUserWalletTotals(raw);
-            var normalizedUser = {
-              uid: state.authUser.uid,
-              displayName: String(raw.displayName || state.authUser.displayName || 'عميل فندر'),
-              role: String(raw.role || 'customer'),
-              referralCode: String(raw.referralCode || buildUserReferralCode(state.authUser.uid)),
-              walletBalanceIqd: liveWallet,
-              cashbackBalanceIqd: liveCbTotals.storedCashbackIqd,
-              cashbackGrants: Array.isArray(raw.cashbackGrants) ? raw.cashbackGrants : [],
-              cashbackMaxExpiresAt: raw.cashbackMaxExpiresAt || null,
-              firstOrderUsed: raw.firstOrderUsed === true,
-              referralCodeUsed: raw.referralCodeUsed === true,
-              usedReferralCode: raw.usedReferralCode ? String(raw.usedReferralCode) : '',
-              lastReferralOrderId: raw.lastReferralOrderId ? String(raw.lastReferralOrderId) : '',
-              lastWalletOrderId: raw.lastWalletOrderId ? String(raw.lastWalletOrderId) : '',
-              lastWalletOrderDeductedIqd:
-                typeof raw.lastWalletOrderDeductedIqd === 'number'
-                  ? Math.max(0, Math.round(raw.lastWalletOrderDeductedIqd))
-                  : 0,
-              lastFirstOrderId: raw.lastFirstOrderId ? String(raw.lastFirstOrderId) : '',
-              ordersCount: liveOrdCnt,
-              hasOrdersCountField: hasOrdCnt,
-              accountRestrictedUntil: raw.accountRestrictedUntil || null,
-              accountBanned: raw.accountBanned === true,
-              accountViolationCount:
-                typeof raw.accountViolationCount === 'number' && Number.isFinite(raw.accountViolationCount)
-                  ? Math.max(0, Math.round(raw.accountViolationCount))
-                  : 0,
-              accountBanReason: raw.accountBanReason ? String(raw.accountBanReason) : '',
-              accountBannedAt: raw.accountBannedAt || null,
-            };
-            state.userAccountDoc = normalizedUser;
-            return normalizedUser;
-          }
-
-          var liveCheckoutUser = null;
-          try {
-            liveCheckoutUser = await readLiveCheckoutUserState();
-          } catch (liveUserErr) {
-            state.placingOrder = false;
-            state.orderActionError =
-              'تعذر مزامنة بيانات حسابك قبل تثبيت الطلب. يرجى تحديث الصفحة أو إعادة تسجيل الدخول والمحاولة مجدداً.';
-            renderCartDrawer();
-            return;
-          }
-
-          var liveModCheck = getUserModerationState(liveCheckoutUser);
-          if (liveModCheck.isBlocked) {
-            state.placingOrder = false;
-            state.orderActionError = liveModCheck.isBanned
-              ? 'تم حظر حسابك نهائياً ولا يمكنك إنشاء أي طلبات جديدة.'
-              : 'تم تقييد حسابك مؤقتاً لمدة 24 ساعة. يمكنك الطلب مجدداً بعد ' +
-                (liveModCheck.remainingText || 'انتهاء مدة التقييد') +
-                '.';
-            renderCartDrawer();
-            return;
-          }
-
-          if (state.appliedPromo && state.appliedPromo.isReferral) {
-            if (liveCheckoutUser.referralCodeUsed === true || hasUserUsedAnyReferralCode()) {
-              state.appliedPromo = null;
-              state.placingOrder = false;
-              state.orderActionError =
-                'لقد استخدمت كود إحالة سابقاً؛ يحق لكل مستخدم الاستفادة من كود إحالة واحد فقط لمرة واحدة. يمكنك استخدام أكواد الخصم المقدمة من فندر.';
-              void syncCartToFirestore();
-              renderCartDrawer();
-              return;
-            }
-          } else if (state.appliedPromo && Number(state.appliedPromo.minOrderIqd) > 0) {
-            var checkedCouponSub = getCartSaleSubtotalIqd(state.cartItems);
-            var reqMinCoupon = Math.round(Number(state.appliedPromo.minOrderIqd) || 0);
-            if (checkedCouponSub <= reqMinCoupon) {
-              state.placingOrder = false;
-              state.orderActionError =
-                'كود الخصم (' +
-                state.appliedPromo.code +
-                ') يعمل فقط مع الطلبات التي تتجاوز ' +
-                formatIqd(reqMinCoupon) +
-                '. أضف منتجات أخرى أو قم بإزالة الكود للمتابعة.';
-              renderCartDrawer();
-              return;
-            }
-          }
 
           var cleanCustomerName = String(state.deliveryProfile.fullName || '').trim().slice(0, 120);
           var cleanPhone = String(state.deliveryProfile.phone || '').trim().replace(/\s+/g, '');
@@ -12627,343 +12449,30 @@
             cleanDistrict.length < 2 ||
             cleanFullAddress.length < 5
           ) {
-            state.placingOrder = false;
             state.orderActionError =
               'بيانات المستلم غير مكتملة (يرجى التأكد من الاسم، رقم الهاتف العراقي، حساب إنستغرام، المحافظة، المنطقة، والعنوان الكامل من قائمة الحساب).';
             renderCartDrawer();
             return;
           }
 
-          function buildLockedCheckoutArtifacts(userDocForBuild) {
-            var priorCnt =
-              userDocForBuild && userDocForBuild.hasOrdersCountField
-                ? Math.max(0, Math.round(Number(userDocForBuild.ordersCount) || 0))
-                : 0;
-            var nextOrdCnt = priorCnt + 1;
-            var effWalletTotals = getEffectiveUserWalletTotals(userDocForBuild);
-            var walletAvail = effWalletTotals.totalIqd;
-            var promoPct = state.appliedPromo ? Number(state.appliedPromo.percent) || 0 : 0;
-            var sum = calculateCartSummary(state.cartItems, promoPct, {
-              priorOrdersCount: priorCnt,
-              useWallet: state.useWalletBalance && walletAvail > 0,
-              walletBalanceIqd: walletAvail,
-              isReferralPromo: Boolean(state.appliedPromo && state.appliedPromo.isReferral),
-              promoMinOrderIqd: state.appliedPromo ? Number(state.appliedPromo.minOrderIqd) || 0 : 0,
-              paymentPlan: 'partial',
-            });
+          var previewWalletAvail = getAvailableWalletIqd();
+          var previewPromoPct = state.appliedPromo ? Number(state.appliedPromo.percent) || 0 : 0;
+          var previewSummary = calculateCartSummary(state.cartItems, previewPromoPct, {
+            priorOrdersCount: getUserPriorOrdersCount(),
+            useWallet: state.useWalletBalance && previewWalletAvail > 0,
+            walletBalanceIqd: previewWalletAvail,
+            isReferralPromo: Boolean(state.appliedPromo && state.appliedPromo.isReferral),
+            promoMinOrderIqd: state.appliedPromo ? Number(state.appliedPromo.minOrderIqd) || 0 : 0,
+            paymentPlan: 'partial',
+          });
 
-            var rawWalletWanted = Math.max(0, Math.trunc(Math.round(Number(sum.walletUsedIqd || 0))) || 0);
-            var wPlan = computeWalletDeductionPlan(userDocForBuild, rawWalletWanted);
-            if (wPlan.totalUsedIqd !== rawWalletWanted) {
-              sum = calculateCartSummary(state.cartItems, promoPct, {
-                priorOrdersCount: priorCnt,
-                useWallet: wPlan.totalUsedIqd > 0,
-                walletBalanceIqd: wPlan.totalUsedIqd,
-                isReferralPromo: Boolean(state.appliedPromo && state.appliedPromo.isReferral),
-                promoMinOrderIqd: state.appliedPromo ? Number(state.appliedPromo.minOrderIqd) || 0 : 0,
-                paymentPlan: 'partial',
-              });
-              wPlan = computeWalletDeductionPlan(
-                userDocForBuild,
-                Math.max(0, Math.trunc(Math.round(Number(sum.walletUsedIqd || 0))) || 0)
-              );
-            }
-
-            var depIqd = Math.trunc(Math.round(Number(sum.depositIqd) || 0)) || 0;
-            var payMethod = sum.finalIqd === 0 ? 'wallet' : (state.checkoutPaymentMethod || 'zain_cash');
-            if (sum.finalIqd > 0 && payMethod !== 'zain_cash' && payMethod !== 'super_qi') {
-              payMethod = 'zain_cash';
-              state.checkoutPaymentMethod = 'zain_cash';
-            }
-
-            var shipIqd = sum.shippingFeeIqd === STANDARD_DELIVERY_FEE_IQD ? STANDARD_DELIVERY_FEE_IQD : 0;
-            var subOrigIqd = Math.max(
-              250,
-              Math.min(
-                100000000,
-                Math.trunc(Math.round(Number(sum.originalSubtotalIqd) || 0)) || 0
-              )
-            );
-            var totAfterIqd = Math.max(
-              0,
-              Math.min(
-                subOrigIqd + shipIqd,
-                Math.trunc(Math.round(Number(sum.finalIqd) || 0)) || 0
-              )
-            );
-            var totAfterUsd = Number.isFinite(Number(sum.finalUsd))
-              ? Math.max(0, Math.min(100000, Math.round(Number(sum.finalUsd) * 100) / 100))
-              : 0;
-            var usedWalletIqd = Math.min(
-              subOrigIqd + shipIqd,
-              Math.max(0, Math.trunc(Math.round(Number(wPlan.totalUsedIqd || 0))) || 0)
-            );
-            if (totAfterIqd + usedWalletIqd > subOrigIqd + shipIqd) {
-              totAfterIqd = Math.max(0, subOrigIqd + shipIqd - usedWalletIqd);
-            }
-            var depAmtIqd =
-              payMethod === 'wallet'
-                ? 0
-                : Math.min(
-                    totAfterIqd,
-                    Math.max(1, Math.trunc(Math.round(depIqd)) || 1)
-                  );
-
-            var oid =
-              'FN' +
-              Date.now().toString(36).toUpperCase() +
-              Math.random().toString(36).slice(2, 6).toUpperCase();
-            var normItems = state.cartItems
-              .slice(0, 40)
-              .map(normalizeCartItemForFirestore);
-
-            var oPayload = {
-              orderId: oid,
-              ownerId: state.authUser.uid,
-              customerName: cleanCustomerName,
-              phone: cleanPhone,
-              instagramAccount: cleanInstagram,
-              governorate: cleanGovernorate,
-              district: cleanDistrict,
-              fullAddress: cleanFullAddress,
-              notes: cleanNotes,
-              items: normItems,
-              totalCount: Math.max(1, Math.min(500, Math.trunc(Math.round(Number(sum.totalCount) || 1)) || 1)),
-              subtotalOriginalIqd: subOrigIqd,
-              totalAfterDiscountIqd: totAfterIqd,
-              totalAfterDiscountUsd: totAfterUsd,
-              shippingFeeIqd: shipIqd,
-              firstOrderDiscountPercent: 0,
-              firstOrderDiscountIqd: 0,
-              walletUsedIqd: usedWalletIqd,
-              depositPercent: payMethod === 'wallet' ? 0 : 10,
-              depositAmountIqd: depAmtIqd,
-              paymentMethod: payMethod,
-              status: 'pending',
-              createdAt: serverTimestamp(),
-              updatedAt: serverTimestamp(),
-            };
-
-            if (payMethod !== 'wallet') {
-              var pUrl = String(state.receiptUploadState.url || '').trim().slice(0, 500);
-              var parsedRKey = parseFirestoreReceiptId(pUrl);
-              var pKey = String(parsedRKey || state.receiptUploadState.key || '').trim().slice(0, 300);
-              oPayload.receiptImageUrl = pUrl;
-              if (pKey) {
-                oPayload.receiptImageKey = pKey;
-              }
-            }
-
-            if (state.appliedPromo && state.appliedPromo.code && String(state.appliedPromo.code).trim().length <= 24) {
-              var cleanPCode = String(state.appliedPromo.code).trim().toUpperCase();
-              if (state.appliedPromo.isReferral && state.appliedPromo.ownerId) {
-                oPayload.referralCode = cleanPCode;
-                oPayload.referralOwnerId = String(state.appliedPromo.ownerId).trim();
-                oPayload.referralDiscountPercent = REFERRAL_PERCENT;
-                oPayload.referralDiscountIqd = Math.min(
-                  subOrigIqd,
-                  Math.max(0, Math.trunc(Math.round(Number(sum.promoDiscountIqd || 0))) || 0)
-                );
-                oPayload.referralRewardIqd = computeReferralRewardIqd(
-                  totAfterIqd + usedWalletIqd - shipIqd
-                );
-                oPayload.referralCredited = false;
-              } else {
-                oPayload.promoCode = cleanPCode;
-              }
-            }
-
-            var needsRefRes = Boolean(oPayload.referralCode);
-            var uPayload = {
-              walletBalanceIqd: wPlan.nextPermanentIqd,
-              ordersCount: nextOrdCnt,
-              lastWalletOrderId: oid,
-              lastWalletOrderDeductedIqd: usedWalletIqd,
-              updatedAt: serverTimestamp(),
-            };
-            var storedCbIqd = Math.max(0, Math.trunc(Math.round(Number(userDocForBuild.cashbackBalanceIqd) || 0)) || 0);
-            var shouldWriteCashback =
-              wPlan.hadCashbackChange &&
-              storedCbIqd > 0 &&
-              wPlan.nextCashbackIqd < storedCbIqd;
-            if (shouldWriteCashback) {
-              uPayload.cashbackBalanceIqd = wPlan.nextCashbackIqd;
-              uPayload.cashbackGrants = wPlan.nextGrants;
-              uPayload.cashbackMaxExpiresAt =
-                wPlan.nextMaxExpiresAtMs > 0
-                  ? Timestamp.fromMillis(wPlan.nextMaxExpiresAtMs)
-                  : null;
-            }
-            if (needsRefRes) {
-              uPayload.referralCodeUsed = true;
-              uPayload.usedReferralCode = oPayload.referralCode;
-              uPayload.lastReferralOrderId = oid;
-            }
-
-            return {
-              priorOrdersCount: priorCnt,
-              nextOrdersCount: nextOrdCnt,
-              summary: sum,
-              walletPlan: wPlan,
-              shouldWriteCashback: shouldWriteCashback,
-              needsReferralReservation: needsRefRes,
-              method: payMethod,
-              orderId: oid,
-              orderPayload: oPayload,
-              userReservationPayload: uPayload,
-            };
-          }
-
-          var built = null;
-          var skipAccountReservation = false;
-          var pendingRes = state.pendingOrderReservation;
-          if (
-            pendingRes &&
-            pendingRes.uid === state.authUser.uid &&
-            pendingRes.orderId &&
-            liveCheckoutUser.lastWalletOrderId === pendingRes.orderId &&
-            liveCheckoutUser.ordersCount >= 1
-          ) {
-            var resumedPriorCnt = Math.max(0, liveCheckoutUser.ordersCount - 1);
-            var resumedWalletUsed = Math.max(
-              0,
-              Math.trunc(Math.round(Number(liveCheckoutUser.lastWalletOrderDeductedIqd) || 0)) || 0
-            );
-            var resumedPromoPct = state.appliedPromo ? Number(state.appliedPromo.percent) || 0 : 0;
-            var resumedIsRef = Boolean(
-              state.appliedPromo &&
-              state.appliedPromo.isReferral &&
-              liveCheckoutUser.lastReferralOrderId === pendingRes.orderId &&
-              liveCheckoutUser.usedReferralCode === String(state.appliedPromo.code || '').trim().toUpperCase()
-            );
-            var resumedSum = calculateCartSummary(state.cartItems, resumedPromoPct, {
-              priorOrdersCount: resumedPriorCnt,
-              useWallet: resumedWalletUsed > 0,
-              walletBalanceIqd: resumedWalletUsed,
-              isReferralPromo: resumedIsRef,
-              promoMinOrderIqd: state.appliedPromo ? Number(state.appliedPromo.minOrderIqd) || 0 : 0,
-              paymentPlan: 'partial',
-            });
-            var resumedMatchesWallet =
-              Math.trunc(Math.round(Number(resumedSum.walletUsedIqd || 0))) === resumedWalletUsed;
-            if (resumedMatchesWallet) {
-              var resumedSubOrig = Math.max(
-                250,
-                Math.min(100000000, Math.trunc(Math.round(Number(resumedSum.originalSubtotalIqd) || 0)) || 0)
-              );
-              var resumedShip =
-                resumedSum.shippingFeeIqd === STANDARD_DELIVERY_FEE_IQD ? STANDARD_DELIVERY_FEE_IQD : 0;
-              var resumedTotAfter = Math.max(
-                0,
-                Math.min(resumedSubOrig + resumedShip, Math.trunc(Math.round(Number(resumedSum.finalIqd) || 0)) || 0)
-              );
-              if (resumedTotAfter + resumedWalletUsed > resumedSubOrig + resumedShip) {
-                resumedTotAfter = Math.max(0, resumedSubOrig + resumedShip - resumedWalletUsed);
-              }
-              var resumedTotUsd = Number.isFinite(Number(resumedSum.finalUsd))
-                ? Math.max(0, Math.min(100000, Math.round(Number(resumedSum.finalUsd) * 100) / 100))
-                : 0;
-              var resumedPayMethod = resumedTotAfter === 0 ? 'wallet' : (state.checkoutPaymentMethod || 'zain_cash');
-              if (resumedTotAfter > 0 && resumedPayMethod !== 'zain_cash' && resumedPayMethod !== 'super_qi') {
-                resumedPayMethod = 'zain_cash';
-                state.checkoutPaymentMethod = 'zain_cash';
-              }
-              var resumedDepIqd = Math.trunc(Math.round(Number(resumedSum.depositIqd) || 0)) || 0;
-              var resumedDepAmt =
-                resumedPayMethod === 'wallet'
-                  ? 0
-                  : Math.min(resumedTotAfter, Math.max(1, resumedDepIqd || 1));
-              var resumedOrderPayload = {
-                orderId: pendingRes.orderId,
-                ownerId: state.authUser.uid,
-                customerName: cleanCustomerName,
-                phone: cleanPhone,
-                instagramAccount: cleanInstagram,
-                governorate: cleanGovernorate,
-                district: cleanDistrict,
-                fullAddress: cleanFullAddress,
-                notes: cleanNotes,
-                items: state.cartItems.slice(0, 40).map(normalizeCartItemForFirestore),
-                totalCount: Math.max(1, Math.min(500, Math.trunc(Math.round(Number(resumedSum.totalCount) || 1)) || 1)),
-                subtotalOriginalIqd: resumedSubOrig,
-                totalAfterDiscountIqd: resumedTotAfter,
-                totalAfterDiscountUsd: resumedTotUsd,
-                shippingFeeIqd: resumedShip,
-                firstOrderDiscountPercent: 0,
-                firstOrderDiscountIqd: 0,
-                walletUsedIqd: resumedWalletUsed,
-                depositPercent: resumedPayMethod === 'wallet' ? 0 : 10,
-                depositAmountIqd: resumedDepAmt,
-                paymentMethod: resumedPayMethod,
-                status: 'pending',
-                createdAt: serverTimestamp(),
-                updatedAt: serverTimestamp(),
-              };
-              if (resumedPayMethod !== 'wallet') {
-                var rpUrl = String(state.receiptUploadState.url || '').trim().slice(0, 500);
-                var rpParsed = parseFirestoreReceiptId(rpUrl);
-                var rpKey = String(rpParsed || state.receiptUploadState.key || '').trim().slice(0, 300);
-                resumedOrderPayload.receiptImageUrl = rpUrl;
-                if (rpKey) resumedOrderPayload.receiptImageKey = rpKey;
-              }
-              if (state.appliedPromo && state.appliedPromo.code && String(state.appliedPromo.code).trim().length <= 24) {
-                var rCleanCode = String(state.appliedPromo.code).trim().toUpperCase();
-                if (resumedIsRef && state.appliedPromo.ownerId) {
-                  resumedOrderPayload.referralCode = rCleanCode;
-                  resumedOrderPayload.referralOwnerId = String(state.appliedPromo.ownerId).trim();
-                  resumedOrderPayload.referralDiscountPercent = REFERRAL_PERCENT;
-                  resumedOrderPayload.referralDiscountIqd = Math.min(
-                    resumedSubOrig,
-                    Math.max(0, Math.trunc(Math.round(Number(resumedSum.promoDiscountIqd || 0))) || 0)
-                  );
-                  resumedOrderPayload.referralRewardIqd = computeReferralRewardIqd(
-                    resumedTotAfter + resumedWalletUsed - resumedShip
-                  );
-                  resumedOrderPayload.referralCredited = false;
-                } else if (!state.appliedPromo.isReferral) {
-                  resumedOrderPayload.promoCode = rCleanCode;
-                }
-              }
-              built = {
-                priorOrdersCount: resumedPriorCnt,
-                nextOrdersCount: liveCheckoutUser.ordersCount,
-                summary: resumedSum,
-                walletPlan: {
-                  nextPermanentIqd: liveCheckoutUser.walletBalanceIqd,
-                  nextCashbackIqd: liveCheckoutUser.cashbackBalanceIqd,
-                  nextGrants: liveCheckoutUser.cashbackGrants,
-                  nextMaxExpiresAtMs: 0,
-                  totalUsedIqd: resumedWalletUsed,
-                  hadCashbackChange: false,
-                },
-                shouldWriteCashback: false,
-                needsReferralReservation: resumedIsRef,
-                method: resumedPayMethod,
-                orderId: pendingRes.orderId,
-                orderPayload: resumedOrderPayload,
-                userReservationPayload: {
-                  walletBalanceIqd: liveCheckoutUser.walletBalanceIqd,
-                  ordersCount: liveCheckoutUser.ordersCount,
-                },
-              };
-              skipAccountReservation = true;
-            }
-          }
-          if (!built) {
-            state.pendingOrderReservation = null;
-            built = buildLockedCheckoutArtifacts(liveCheckoutUser);
-          }
-          var summary = built.summary;
-          var method = built.method;
-
-          if (summary.totalCount < MIN_ORDER_ITEMS) {
-            state.placingOrder = false;
-            var missingCount = MIN_ORDER_ITEMS - summary.totalCount;
+          if (previewSummary.totalCount < MIN_ORDER_ITEMS) {
+            var missingCount = MIN_ORDER_ITEMS - previewSummary.totalCount;
             state.orderActionError =
               'أقل كمية مسموحة للطلب هي ' +
               MIN_ORDER_ITEMS +
               ' منتجات. لديك حالياً ' +
-              summary.totalCount +
+              previewSummary.totalCount +
               '، يرجى إضافة ' +
               missingCount +
               (missingCount === 1 ? ' منتج آخر' : ' منتجات أخرى') +
@@ -12972,167 +12481,94 @@
             return;
           }
 
-          if (method !== 'wallet') {
+          var selectedPayMethod =
+            previewSummary.finalIqd === 0 ? 'wallet' : (state.checkoutPaymentMethod || 'zain_cash');
+          if (previewSummary.finalIqd > 0 && selectedPayMethod !== 'zain_cash' && selectedPayMethod !== 'super_qi') {
+            selectedPayMethod = 'zain_cash';
+            state.checkoutPaymentMethod = 'zain_cash';
+          }
+
+          if (selectedPayMethod !== 'wallet') {
             if (state.receiptUploadState.uploading) {
-              state.placingOrder = false;
               state.orderActionError = 'يرجى الانتظار لحين اكتمال رفع صورة إيصال التحويل.';
               renderCartDrawer();
               return;
             }
             if (!isValidReceiptProofUrl(state.receiptUploadState.url)) {
-              state.placingOrder = false;
               state.orderActionError =
                 'يرجى رفع صورة إيصال تحويل العربون (10%) (' +
-                getPaymentMethodLabel(method) +
+                getPaymentMethodLabel(selectedPayMethod) +
                 ') عبر زر الرفع أولاً قبل تثبيت الطلب.';
               renderCartDrawer();
               return;
             }
-            var precheckReceiptId = parseFirestoreReceiptId(state.receiptUploadState.url);
-            if (precheckReceiptId) {
-              try {
-                var rcSnap = await getDoc(doc(fbDb, 'depositReceipts', precheckReceiptId));
-                if (!rcSnap.exists() || (rcSnap.data() && rcSnap.data().ownerId !== state.authUser.uid)) {
-                  state.receiptUploadState = { uploading: false, url: '', key: '', error: null };
-                  state.placingOrder = false;
-                  state.orderActionError =
-                    'تعذر التحقق من صورة إيصال التحويل المحفوظة. يرجى إعادة رفع صورة الإيصال ثم الضغط على تثبيت الطلب.';
-                  renderCartDrawer();
-                  return;
-                }
-              } catch (rcErr) {
-                state.receiptUploadState = { uploading: false, url: '', key: '', error: null };
-                state.placingOrder = false;
-                state.orderActionError =
-                  'تعذر التحقق من صورة إيصال التحويل. يرجى إعادة رفع صورة الإيصال والمحاولة مجدداً.';
-                renderCartDrawer();
-                return;
-              }
-            }
           }
 
+          state.placingOrder = true;
+          state.orderActionError = null;
           renderCartDrawer();
 
-          var orderId = built.orderId;
-          var path = 'orders/' + orderId;
-          var orderPayload = built.orderPayload;
-          var userReservationPayload = built.userReservationPayload;
-          var walletPlan = built.walletPlan;
-          var nextOrdersCount = built.nextOrdersCount;
-          var priorOrdersCount = built.priorOrdersCount;
-          var needsReferralReservation = built.needsReferralReservation;
-          var shouldWriteCashback = built.shouldWriteCashback;
-
-          var writeStage = skipAccountReservation ? 'order' : 'account';
           try {
-            var userDocRef = doc(fbDb, 'users', state.authUser.uid);
+            var receiptUrlStr =
+              selectedPayMethod !== 'wallet'
+                ? String(state.receiptUploadState.url || '').trim().slice(0, 500)
+                : '';
+            var parsedReceiptId = receiptUrlStr ? parseFirestoreReceiptId(receiptUrlStr) : '';
+            var receiptKeyStr =
+              selectedPayMethod !== 'wallet'
+                ? String(parsedReceiptId || state.receiptUploadState.key || '').trim().slice(0, 300)
+                : '';
 
-            // Step 1: Reserve wallet/cashback deduction & increment ordersCount on users/{uid}
-            if (!skipAccountReservation) {
-              writeStage = 'account';
-              try {
-                await updateDoc(userDocRef, userReservationPayload);
-              } catch (step1Err) {
-                if (!/permission|PERMISSION_DENIED/i.test((step1Err && step1Err.message) || '')) {
-                  throw step1Err;
-                }
-                // Self-healing single retry: force-refresh auth token + re-sync live user doc
-                var retryTok = await state.authUser.getIdTokenResult(true);
-                if (!retryTok || !retryTok.claims || retryTok.claims.email_verified !== true) {
-                  throw step1Err;
-                }
-                var refreshedUser = await readLiveCheckoutUserState();
-                var refreshedMod = getUserModerationState(refreshedUser);
-                if (refreshedMod.isBlocked) {
-                  throw step1Err;
-                }
-                var rebuilt = buildLockedCheckoutArtifacts(refreshedUser);
-                var totalsUnchanged =
-                  rebuilt.orderPayload.totalAfterDiscountIqd === orderPayload.totalAfterDiscountIqd &&
-                  rebuilt.orderPayload.depositAmountIqd === orderPayload.depositAmountIqd &&
-                  rebuilt.orderPayload.shippingFeeIqd === orderPayload.shippingFeeIqd &&
-                  rebuilt.orderPayload.walletUsedIqd === orderPayload.walletUsedIqd;
-                if (!totalsUnchanged) {
-                  throw step1Err;
-                }
-                orderId = rebuilt.orderId;
-                path = 'orders/' + orderId;
-                orderPayload = rebuilt.orderPayload;
-                userReservationPayload = rebuilt.userReservationPayload;
-                walletPlan = rebuilt.walletPlan;
-                nextOrdersCount = rebuilt.nextOrdersCount;
-                priorOrdersCount = rebuilt.priorOrdersCount;
-                needsReferralReservation = rebuilt.needsReferralReservation;
-                shouldWriteCashback = rebuilt.shouldWriteCashback;
-                summary = rebuilt.summary;
-                method = rebuilt.method;
+            var orderResp = await authorizedServerApi('./api/orders/create', {
+              method: 'POST',
+              body: {
+                address: {
+                  customerName: cleanCustomerName,
+                  phone: cleanPhone,
+                  instagramAccount: cleanInstagram,
+                  governorate: cleanGovernorate,
+                  district: cleanDistrict,
+                  fullAddress: cleanFullAddress,
+                  notes: cleanNotes,
+                },
+                items: state.cartItems.slice(0, 40).map(function (it) {
+                  var norm = normalizeCartItemForFirestore(it);
+                  if (it && it.isCustom) norm.isCustom = true;
+                  return norm;
+                }),
+                useWallet: Boolean(state.useWalletBalance),
+                promoCode:
+                  state.appliedPromo && state.appliedPromo.code
+                    ? String(state.appliedPromo.code).trim().toUpperCase()
+                    : '',
+                paymentMethod: selectedPayMethod,
+                receiptImageUrl: receiptUrlStr,
+                receiptImageKey: receiptKeyStr,
+              },
+            });
 
-                await updateDoc(userDocRef, userReservationPayload);
-              }
+            var orderId = String(orderResp.orderId || '');
+            var serverSummary = orderResp.summary || previewSummary;
+            var confirmedItemsSnapshot = state.cartItems.slice();
+            var confirmedPromoCode = state.appliedPromo ? state.appliedPromo.code : '';
 
-              // Persist local reservation immediately so Step 2 retries never double-deduct wallet
-              state.pendingOrderReservation = {
-                uid: state.authUser.uid,
-                orderId: orderId,
-                walletUsedIqd: orderPayload.walletUsedIqd,
-                shippingFeeIqd: orderPayload.shippingFeeIqd,
-                referralCode: orderPayload.referralCode || '',
-              };
-
-              if (state.userAccountDoc) {
-                state.userAccountDoc.walletBalanceIqd = walletPlan.nextPermanentIqd;
-                if (shouldWriteCashback) {
-                  state.userAccountDoc.cashbackBalanceIqd = walletPlan.nextCashbackIqd;
-                  state.userAccountDoc.cashbackGrants = walletPlan.nextGrants;
-                  state.userAccountDoc.cashbackMaxExpiresAt =
-                    walletPlan.nextMaxExpiresAtMs > 0
-                      ? Timestamp.fromMillis(walletPlan.nextMaxExpiresAtMs)
-                      : null;
-                }
-                state.userAccountDoc.ordersCount = nextOrdersCount;
-                state.userAccountDoc.hasOrdersCountField = true;
-                state.userAccountDoc.lastWalletOrderId = orderId;
-                state.userAccountDoc.lastWalletOrderDeductedIqd = orderPayload.walletUsedIqd;
-                if (needsReferralReservation) {
-                  state.userAccountDoc.referralCodeUsed = true;
-                  state.userAccountDoc.usedReferralCode = orderPayload.referralCode;
-                  state.userAccountDoc.lastReferralOrderId = orderId;
-                }
-              }
+            if (orderResp.user && state.authUser) {
+              state.userAccountDoc = hydrateUserAccountDocFromRaw(state.authUser.uid, orderResp.user);
             }
 
-            // Step 2: Create the order document verified via plain get(/users/{uid}) (zero getAfter)
-            writeStage = 'order';
-            var orderDocRef = doc(fbDb, 'orders', orderId);
-            try {
-              await setDoc(orderDocRef, orderPayload);
-            } catch (step2Err) {
-              // Single retry on transient error / replication lag after Step 1
-              await new Promise(function (resolve) {
-                setTimeout(resolve, 350);
-              });
-              try {
-                await state.authUser.getIdToken(false);
-              } catch (tok2Err) {}
-              orderPayload.createdAt = serverTimestamp();
-              orderPayload.updatedAt = serverTimestamp();
-              await setDoc(orderDocRef, orderPayload);
-            }
-
-            state.pendingOrderReservation = null;
             state.useWalletBalance = false;
-
             state.lastConfirmedOrderId = orderId;
 
             var baseHref = window.location.href.split('?')[0].split('#')[0];
             var msg = buildVndrOrderMessage({
-              items: state.cartItems,
-              summary: summary,
+              items: confirmedItemsSnapshot,
+              summary: serverSummary,
               shareUrl: state.shareUrl || baseHref,
-              promoCode: state.appliedPromo ? state.appliedPromo.code : '',
+              promoCode: confirmedPromoCode,
               delivery: state.deliveryProfile,
               orderId: orderId,
-              paymentMethod: method,
+              paymentMethod:
+                (orderResp.order && orderResp.order.paymentMethod) || selectedPayMethod,
             });
             await copyTextToClipboard(msg);
             state.copiedMessage = true;
@@ -13141,207 +12577,51 @@
             state.appliedPromo = null;
             state.promoInput = '';
             state.promoError = null;
-            state.useWalletBalance = false;
             state.shareUrl = '';
             state.receiptUploadState = { uploading: false, url: '', key: '', error: null };
             state.checkoutAsiacellCard = '';
             state.checkoutPaymentPlan = 'partial';
-            persistCart([], true);
+            saveCartLocal([], state.authUser.uid);
+            lastSyncedCartSignature = buildCartSyncSignature([], '');
             updateHeaderCartBadge();
-            await loadCustomerOrders();
+            updateAccountTriggersUI();
+            await Promise.allSettled([
+              loadCustomerOrders(),
+              loadUserWalletLogs(state.authUser),
+            ]);
             showToast('تم تثبيت طلبك #' + orderId + ' وإفراغ السلة بنجاح');
           } catch (error) {
-            var friendlyError = mapFirestoreErrorToArabic(error);
-
-            var orderRuleAudit = null;
-            if (/permission|PERMISSION_DENIED/i.test((error && error.message) || '')) {
-              var firstItem = Array.isArray(orderPayload.items) && orderPayload.items.length > 0 ? orderPayload.items[0] : null;
-              var lastItem = Array.isArray(orderPayload.items) && orderPayload.items.length > 0 ? orderPayload.items[orderPayload.items.length - 1] : null;
-              var rUrl = typeof orderPayload.receiptImageUrl === 'string' ? orderPayload.receiptImageUrl : '';
-              var reqKeys = [
-                'orderId', 'ownerId', 'customerName', 'phone', 'governorate',
-                'district', 'fullAddress', 'items', 'totalCount',
-                'subtotalOriginalIqd', 'totalAfterDiscountIqd', 'totalAfterDiscountUsd',
-                'depositPercent', 'depositAmountIqd', 'paymentMethod',
-                'status', 'createdAt', 'updatedAt',
-              ];
-              var allowedKeys = reqKeys.concat([
-                'instagramAccount', 'notes', 'shippingFeeIqd', 'firstOrderDiscountPercent', 'firstOrderDiscountIqd',
-                'promoCode', 'referralCode', 'referralOwnerId', 'referralDiscountPercent',
-                'referralDiscountIqd', 'referralRewardIqd', 'referralCredited',
-                'cashbackAmountIqd', 'cashbackCredited', 'cashbackExpiresAt', 'walletUsedIqd',
-                'receiptImageUrl', 'receiptImageKey', 'asiacellCardNumber', 'adminNotes',
-                'depositConfirmedAt',
-              ]);
-              var pKeys = Object.keys(orderPayload);
-              function isItemAuditOk(it) {
-                return Boolean(
-                  it &&
-                  typeof it.key === 'string' &&
-                  typeof it.name === 'string' &&
-                  it.name.length >= 1 &&
-                  it.name.length <= 220 &&
-                  typeof it.priceUsd === 'number' &&
-                  Number.isFinite(it.priceUsd) &&
-                  it.priceUsd >= 0 &&
-                  it.priceUsd <= 50000 &&
-                  Number.isInteger(it.quantity) &&
-                  it.quantity >= 1 &&
-                  it.quantity <= 99
-                );
-              }
-              orderRuleAudit = {
-                stg: writeStage,
-                missK: reqKeys.filter(function (k) { return pKeys.indexOf(k) === -1; }),
-                extK: pKeys.filter(function (k) { return allowedKeys.indexOf(k) === -1; }),
-                pm: orderPayload.paymentMethod,
-                totCnt: orderPayload.totalCount,
-                itCnt: Array.isArray(orderPayload.items) ? orderPayload.items.length : 0,
-                sub: orderPayload.subtotalOriginalIqd,
-                tot: orderPayload.totalAfterDiscountIqd,
-                ship: orderPayload.shippingFeeIqd,
-                dep: orderPayload.depositAmountIqd,
-                wUsed: orderPayload.walletUsedIqd,
-                rcOk: rUrl ? isValidReceiptProofUrl(rUrl) : false,
-                rcLen: rUrl.length,
-                rcPrefix: rUrl.slice(0, 56),
-                igOk: typeof orderPayload.instagramAccount === 'string' && orderPayload.instagramAccount.length >= 2 && orderPayload.instagramAccount.length <= 180,
-                it0Ok: isItemAuditOk(firstItem),
-                itLastOk: isItemAuditOk(lastItem),
-                addrOk: Boolean(
-                  cleanCustomerName.length >= 2 &&
-                  /^07[0-9]{9}$/.test(cleanPhone) &&
-                  IRAQI_GOVERNORATES.indexOf(cleanGovernorate) !== -1 &&
-                  cleanDistrict.length >= 2 &&
-                  cleanFullAddress.length >= 5
-                ),
-                pWalNext: userReservationPayload.walletBalanceIqd,
-                pOrdNext: userReservationPayload.ordersCount,
-                pCbWrite: shouldWriteCashback,
-              };
-              try {
-                var tokRes = await state.authUser.getIdTokenResult(true);
-                orderRuleAudit.ev = Boolean(tokRes && tokRes.claims && tokRes.claims.email_verified === true);
-                orderRuleAudit.prov = tokRes && tokRes.claims && tokRes.claims.firebase ? tokRes.claims.firebase.sign_in_provider : null;
-                if (!orderRuleAudit.ev) {
-                  friendlyError = 'يرجى تأكيد البريد الإلكتروني لحسابك ثم تسجيل الخروج وإعادة الدخول.';
-                } else {
-                  var liveUserSnap = await getDoc(doc(fbDb, 'users', state.authUser.uid));
-                  var liveUser = liveUserSnap.exists() ? liveUserSnap.data() : null;
-                  orderRuleAudit.uEx = liveUserSnap.exists();
-                  orderRuleAudit.uKeys = liveUser ? Object.keys(liveUser).sort() : null;
-                  orderRuleAudit.uRole = liveUser ? liveUser.role : null;
-                  orderRuleAudit.uWal = liveUser ? liveUser.walletBalanceIqd : null;
-                  orderRuleAudit.uCb = liveUser ? liveUser.cashbackBalanceIqd : null;
-                  orderRuleAudit.uCbExpOk = liveUser && liveUser.cashbackMaxExpiresAt && typeof liveUser.cashbackMaxExpiresAt.toMillis === 'function' ? liveUser.cashbackMaxExpiresAt.toMillis() > Date.now() : null;
-                  orderRuleAudit.uRefOk = liveUser && typeof liveUser.referralCode === 'string' ? /^FN[A-Z0-9_\-]+$/.test(liveUser.referralCode) : null;
-                  orderRuleAudit.uHasCr = liveUser ? Boolean(liveUser.createdAt) : null;
-                  orderRuleAudit.uCrTs = liveUser && liveUser.createdAt ? typeof liveUser.createdAt.toMillis === 'function' : null;
-                  orderRuleAudit.uUidOk = liveUser ? liveUser.uid === state.authUser.uid : null;
-                  orderRuleAudit.uDnLen = liveUser && typeof liveUser.displayName === 'string' ? liveUser.displayName.length : -1;
-                  orderRuleAudit.uPhLen = liveUser && typeof liveUser.photoUrl === 'string' ? liveUser.photoUrl.length : null;
-                  orderRuleAudit.uLfoOk = liveUser && 'lastFirstOrderId' in liveUser ? (liveUser.lastFirstOrderId === null || typeof liveUser.lastFirstOrderId === 'string') : null;
-                  orderRuleAudit.uWalInt = liveUser ? Number.isInteger(liveUser.walletBalanceIqd) : null;
-                  orderRuleAudit.uOrdInt = liveUser && 'ordersCount' in liveUser ? Number.isInteger(liveUser.ordersCount) : null;
-                  orderRuleAudit.uFstBool = liveUser ? typeof liveUser.firstOrderUsed === 'boolean' : null;
-                  orderRuleAudit.uOrdCnt = liveUser && typeof liveUser.ordersCount === 'number' ? liveUser.ordersCount : null;
-                  orderRuleAudit.uBan = liveUser ? liveUser.accountBanned === true : null;
-                  orderRuleAudit.uWIdOk = liveUser ? liveUser.lastWalletOrderId === orderId : null;
-                  orderRuleAudit.uWDedOk = liveUser ? Number(liveUser.lastWalletOrderDeductedIqd) === orderPayload.walletUsedIqd : null;
-
-                  if (liveUser && state.userAccountDoc) {
-                    if (typeof liveUser.ordersCount === 'number') {
-                      state.userAccountDoc.ordersCount = Math.max(0, Math.round(liveUser.ordersCount));
-                      state.userAccountDoc.hasOrdersCountField = true;
-                    }
-                    if (typeof liveUser.walletBalanceIqd === 'number') {
-                      state.userAccountDoc.walletBalanceIqd = Math.max(0, Math.round(liveUser.walletBalanceIqd));
-                    }
-                    if (typeof liveUser.cashbackBalanceIqd === 'number') {
-                      state.userAccountDoc.cashbackBalanceIqd = Math.max(0, Math.round(liveUser.cashbackBalanceIqd));
-                    }
-                    if (Array.isArray(liveUser.cashbackGrants)) {
-                      state.userAccountDoc.cashbackGrants = liveUser.cashbackGrants;
-                    }
-                    state.userAccountDoc.cashbackMaxExpiresAt = liveUser.cashbackMaxExpiresAt || null;
-                    if (liveUser.referralCodeUsed === true) {
-                      state.userAccountDoc.referralCodeUsed = true;
-                    }
-                  }
-
-                  var diagMod = liveUser ? getUserModerationState(liveUser) : { isBlocked: false };
-                  if (orderPayload.promoCode) {
-                    try {
-                      var cSnap = await getDoc(doc(fbDb, 'coupons', orderPayload.promoCode));
-                      orderRuleAudit.cOk = cSnap.exists() && cSnap.data().active === true;
-                    } catch (cErr) {
-                      orderRuleAudit.cOk = false;
-                    }
-                  }
-                  if (orderPayload.referralCode) {
-                    try {
-                      var rSnap = await getDoc(doc(fbDb, 'referrals', orderPayload.referralCode));
-                      orderRuleAudit.rOk = rSnap.exists() && rSnap.data().active === true && rSnap.data().ownerId === orderPayload.referralOwnerId;
-                    } catch (rErr) {
-                      orderRuleAudit.rOk = false;
-                    }
-                  }
-
-                  var liveTotalWallet = liveUser ? getEffectiveUserWalletTotals(liveUser).totalIqd : 0;
-                  if (diagMod.isBlocked) {
-                    friendlyError = diagMod.isBanned
-                      ? 'تم حظر حسابك نهائياً ولا يمكنك إنشاء أي طلبات جديدة.'
-                      : 'تم تقييد حسابك مؤقتاً لمدة 24 ساعة. يمكنك الطلب مجدداً بعد ' + (diagMod.remainingText || 'انتهاء مدة التقييد') + '.';
-                  } else if (
-                    writeStage === 'account' &&
-                    orderPayload.referralCode &&
-                    liveUser &&
-                    liveUser.referralCodeUsed === true
+            if (error && error.data && error.data.stockReport && Array.isArray(error.data.stockReport.items)) {
+              var stockRows = error.data.stockReport.items;
+              for (var sri = 0; sri < stockRows.length; sri++) {
+                var rItem = stockRows[sri];
+                if (!rItem) continue;
+                for (var ciIdx = 0; ciIdx < state.cartItems.length; ciIdx++) {
+                  var cartLine = state.cartItems[ciIdx];
+                  var lineGid = String((cartLine && (cartLine.goodsId || cartLine.productId)) || '');
+                  var lineSku = String((cartLine && cartLine.sku) || '');
+                  var lineSize = String((cartLine && cartLine.size) || '');
+                  if (
+                    lineGid === rItem.goodsId &&
+                    ((rItem.skuCode && lineSku === rItem.skuCode) ||
+                      normalizeSizeForStockMatch(lineSize) === normalizeSizeForStockMatch(rItem.size))
                   ) {
-                    state.appliedPromo = null;
-                    friendlyError = 'لقد استخدمت كود إحالة سابقاً؛ يحق لكل مستخدم الاستفادة من كود إحالة واحد فقط لمرة واحدة.';
-                  } else if (orderPayload.promoCode && orderRuleAudit.cOk === false) {
-                    state.appliedPromo = null;
-                    friendlyError = 'كود الخصم المستخدم لم يعد فعّالاً حالياً. تمت إزالته، يرجى الضغط على «تثبيت الطلب» مجدداً.';
-                  } else if (orderPayload.referralCode && orderRuleAudit.rOk === false) {
-                    state.appliedPromo = null;
-                    friendlyError = 'كود الإحالة المستخدم غير متاح حالياً. تمت إزالته، يرجى الضغط على «تثبيت الطلب» مجدداً.';
-                  } else if (
-                    writeStage === 'account' &&
-                    liveUser &&
-                    typeof liveUser.ordersCount === 'number' &&
-                    liveUser.ordersCount !== priorOrdersCount
-                  ) {
-                    friendlyError = 'تم تحديث عدّاد طلباتك وحساب التوصيل تلقائياً. يرجى مراجعة الملخص والضغط على «تثبيت الطلب» مرة أخرى.';
-                  } else if (
-                    writeStage === 'account' &&
-                    orderPayload.walletUsedIqd > 0 &&
-                    liveUser &&
-                    liveTotalWallet < orderPayload.walletUsedIqd
-                  ) {
-                    state.useWalletBalance = false;
-                    friendlyError = 'تم تحديث رصيد المحفظة أو الكاش باك في حسابك. يرجى مراجعة المبلغ والضغط على «تثبيت الطلب» مرة أخرى.';
-                  } else if (orderPayload.receiptImageKey && parseFirestoreReceiptId(orderPayload.receiptImageUrl)) {
-                    var liveRcSnap = await getDoc(doc(fbDb, 'depositReceipts', orderPayload.receiptImageKey));
-                    orderRuleAudit.rcDocOk = liveRcSnap.exists() && liveRcSnap.data().ownerId === state.authUser.uid;
-                    if (!liveRcSnap.exists() || (liveRcSnap.data() && liveRcSnap.data().ownerId !== state.authUser.uid)) {
-                      state.receiptUploadState = { uploading: false, url: '', key: '', error: null };
-                      friendlyError = 'تعذر ربط صورة إيصال التحويل بالطلب. يرجى إعادة رفع صورة الإيصال ثم الضغط على «تثبيت الطلب».';
-                    }
+                    cartLine.liveOutOfStock = !rItem.inStock || rItem.availableStock <= 0;
+                    cartLine.liveStock = Math.max(0, Number(rItem.availableStock) || 0);
                   }
                 }
-              } catch (diagErr) {}
+              }
+              persistCart(state.cartItems);
+              updateHeaderCartBadge();
             }
-
-            state.orderActionError = friendlyError;
-            try {
-              handleFirestoreError(
-                error,
-                writeStage === 'account' ? OperationType.UPDATE : OperationType.CREATE,
-                writeStage === 'account' ? 'users/' + state.authUser.uid : path,
-                orderRuleAudit
-              );
-            } catch (e) {}
+            if (error && error.status === 400 && /كود/.test(error.message || '')) {
+              if (/سابقاً|الخاص بك|غير صالح|منتهي/.test(error.message || '')) {
+                state.appliedPromo = null;
+                void syncCartToFirestore();
+              }
+            }
+            state.orderActionError =
+              (error && error.message) || 'تعذر تثبيت الطلب حالياً. يرجى المحاولة مجدداً.';
           } finally {
             state.placingOrder = false;
             renderCartDrawer();
@@ -13349,7 +12629,7 @@
         }
 
         async function updateCustomerPendingOrderAddress(orderId, vals) {
-          if (!fbDb || !state.authUser || !orderId) return;
+          if (!state.authUser || !orderId) return;
           state.editOrderError = null;
           var customerName = String(vals.customerName || '').trim();
           var phone = String(vals.phone || '').trim().replace(/\s+/g, '');
@@ -13387,21 +12667,25 @@
           state.editOrderSaving = true;
           renderAuthModal();
           try {
-            await updateDoc(doc(fbDb, 'orders', orderId), {
-              customerName: customerName,
-              phone: phone,
-              governorate: governorate,
-              district: district,
-              fullAddress: fullAddress,
-              notes: notes.slice(0, 250),
-              updatedAt: serverTimestamp(),
+            await authorizedServerApi('./api/orders/update-address', {
+              method: 'POST',
+              body: {
+                orderId: orderId,
+                customerName: customerName,
+                phone: phone,
+                governorate: governorate,
+                district: district,
+                fullAddress: fullAddress,
+                notes: notes.slice(0, 250),
+              },
             });
             state.editingOrderId = null;
             state.editOrderError = null;
             await loadCustomerOrders();
             showToast('تم تحديث عنوان التوصيل للطلب #' + orderId + ' بنجاح');
           } catch (error) {
-            state.editOrderError = mapFirestoreErrorToArabic(error);
+            state.editOrderError =
+              (error && error.message) || mapFirestoreErrorToArabic(error);
           } finally {
             state.editOrderSaving = false;
             renderAuthModal();
@@ -14555,209 +13839,43 @@
         }
 
         async function confirmCustomerOrderDelivery(orderId) {
-          if (!fbDb || !state.authUser || !state.authUser.uid || !orderId) return;
+          if (!state.authUser || !state.authUser.uid || !orderId) return;
           if (state.confirmingDeliveryOrderId) return;
-          var uid = state.authUser.uid;
           state.confirmingDeliveryOrderId = orderId;
           renderAuthModal();
           try {
-            var ordRef = doc(fbDb, 'orders', orderId);
-            var userRef = doc(fbDb, 'users', uid);
-            var ordSnap = await getDoc(ordRef);
-            if (!ordSnap.exists()) {
-              throw new Error('تعذر العثور على هذا الطلب.');
-            }
-            var ordData = ordSnap.data() || {};
-            if (ordData.ownerId !== uid) {
-              throw new Error('لا تملك صلاحية تعديل هذا الطلب.');
-            }
-            if (ordData.status === 'delivered') {
-              // Recovery path: if Step 1 previously succeeded but Step 2 cashback batch dropped on network error, finish crediting now
-              var prevCbAmt = Math.max(0, Math.round(Number(ordData.cashbackAmountIqd) || 0));
-              var prevCbLogId = 'CB_' + orderId;
-              if (ordData.cashbackCredited && prevCbAmt > 0 && ordData.cashbackExpiresAt) {
-                try {
-                  var existingCbLog = await getDoc(doc(fbDb, 'users', uid, 'walletLogs', prevCbLogId));
-                  if (!existingCbLog.exists()) {
-                    var recUserSnap = await getDoc(userRef);
-                    var recUserData = recUserSnap.exists() ? recUserSnap.data() || {} : (state.userAccountDoc || {});
-                    var recNowMs = Date.now();
-                    var recExpMs =
-                      typeof ordData.cashbackExpiresAt.toMillis === 'function'
-                        ? ordData.cashbackExpiresAt.toMillis()
-                        : recNowMs + CASHBACK_EXPIRY_MS;
-                    if (recExpMs > recNowMs) {
-                      var recGrant = {
-                        id: prevCbLogId,
-                        orderId: orderId,
-                        amountIqd: prevCbAmt,
-                        remainingIqd: prevCbAmt,
-                        grantedAtMs: recNowMs,
-                        expiresAtMs: recExpMs,
-                      };
-                      var recNextCb = buildUpdatedCashbackGrantListWithNew(recUserData, recGrant, recNowMs);
-                      var recBatch = writeBatch(fbDb);
-                      recBatch.update(userRef, {
-                        cashbackBalanceIqd: recNextCb.balanceIqd,
-                        cashbackGrants: recNextCb.grants,
-                        cashbackMaxExpiresAt:
-                          recNextCb.maxExpiresAtMs > 0 ? Timestamp.fromMillis(recNextCb.maxExpiresAtMs) : null,
-                        lastCashbackOrderId: orderId,
-                        updatedAt: serverTimestamp(),
-                      });
-                      recBatch.set(doc(fbDb, 'users', uid, 'walletLogs', prevCbLogId), {
-                        logId: prevCbLogId,
-                        ownerId: uid,
-                        amountIqd: prevCbAmt,
-                        reason:
-                          'كاش باك 2% للطلب #' +
-                          orderId +
-                          ' بعد تأكيد الاستلام (صالح لمدة 14 يوم)',
-                        kind: 'cashback',
-                        orderId: orderId,
-                        expiresAt: ordData.cashbackExpiresAt,
-                        createdAt: serverTimestamp(),
-                      });
-                      await recBatch.commit();
-                      await syncUserAccountDoc(state.authUser);
-                      await loadUserWalletLogs(state.authUser);
-                      await loadCustomerOrders();
-                      updateAccountTriggersUI();
-                      showToast('تم إكمال إضافة كاش باك ' + formatIqd(prevCbAmt) + ' إلى محفظتك بنجاح!');
-                      return;
-                    }
-                  }
-                } catch (recCbErr) {}
-              }
-              await loadCustomerOrders();
-              showToast('تم تأكيد استلام هذا الطلب مسبقاً.');
-              return;
-            }
-            if (!isOrderReadyForCustomerDeliveryConfirm(ordData)) {
-              throw new Error('يتفعّل زر «تم التسليم» فقط عند وصول الطلب إلى مرحلة التوصيل المباشر إلى محافظتك.');
-            }
-
-            var eligibleBase = computeOrderCashbackEligibleBaseIqd(ordData);
-            var cashbackIqd = computeCashbackIqd(eligibleBase);
-            var shouldCreditCb = !ordData.cashbackCredited && cashbackIqd > 0;
-
-            if (shouldCreditCb) {
-              var userSnap = await getDoc(userRef);
-              var liveUserData = userSnap.exists() ? userSnap.data() || {} : (state.userAccountDoc || {});
-              var cbNowMs = Date.now();
-              var cbExpiresAtMs = cbNowMs + CASHBACK_EXPIRY_MS;
-              var cbExpiresTs = Timestamp.fromMillis(cbExpiresAtMs);
-              var cbLogId = 'CB_' + orderId;
-              var newGrant = {
-                id: cbLogId,
-                orderId: orderId,
-                amountIqd: cashbackIqd,
-                remainingIqd: cashbackIqd,
-                grantedAtMs: cbNowMs,
-                expiresAtMs: cbExpiresAtMs,
-              };
-              var nextCbState = buildUpdatedCashbackGrantListWithNew(
-                liveUserData,
-                newGrant,
-                cbNowMs
-              );
-              // Step 1: Mark order delivered with cashback metadata
-              await updateDoc(ordRef, {
-                status: 'delivered',
-                cashbackAmountIqd: cashbackIqd,
-                cashbackCredited: true,
-                cashbackExpiresAt: cbExpiresTs,
-                updatedAt: serverTimestamp(),
-              });
-              // Step 2: Credit user cashback balance and create immutable walletLog (plain get() only, zero getAfter)
-              var cbBatch = writeBatch(fbDb);
-              cbBatch.update(userRef, {
-                cashbackBalanceIqd: nextCbState.balanceIqd,
-                cashbackGrants: nextCbState.grants,
-                cashbackMaxExpiresAt:
-                  nextCbState.maxExpiresAtMs > 0
-                    ? Timestamp.fromMillis(nextCbState.maxExpiresAtMs)
-                    : null,
-                lastCashbackOrderId: orderId,
-                updatedAt: serverTimestamp(),
-              });
-              cbBatch.set(doc(fbDb, 'users', uid, 'walletLogs', cbLogId), {
-                logId: cbLogId,
-                ownerId: uid,
-                amountIqd: cashbackIqd,
-                reason:
-                  'كاش باك 2% للطلب #' +
-                  orderId +
-                  ' بعد تأكيد الاستلام (صالح لمدة 14 يوم)',
-                kind: 'cashback',
-                orderId: orderId,
-                expiresAt: cbExpiresTs,
-                createdAt: serverTimestamp(),
-              });
-              try {
-                await cbBatch.commit();
-              } catch (cbStep2Err) {
-                await new Promise(function (resolve) {
-                  setTimeout(resolve, 350);
-                });
-                var retryCbBatch = writeBatch(fbDb);
-                retryCbBatch.update(userRef, {
-                  cashbackBalanceIqd: nextCbState.balanceIqd,
-                  cashbackGrants: nextCbState.grants,
-                  cashbackMaxExpiresAt:
-                    nextCbState.maxExpiresAtMs > 0
-                      ? Timestamp.fromMillis(nextCbState.maxExpiresAtMs)
-                      : null,
-                  lastCashbackOrderId: orderId,
-                  updatedAt: serverTimestamp(),
-                });
-                retryCbBatch.set(doc(fbDb, 'users', uid, 'walletLogs', cbLogId), {
-                  logId: cbLogId,
-                  ownerId: uid,
-                  amountIqd: cashbackIqd,
-                  reason:
-                    'كاش باك 2% للطلب #' +
-                    orderId +
-                    ' بعد تأكيد الاستلام (صالح لمدة 14 يوم)',
-                  kind: 'cashback',
-                  orderId: orderId,
-                  expiresAt: cbExpiresTs,
-                  createdAt: serverTimestamp(),
-                });
-                await retryCbBatch.commit();
-              }
-            } else {
-              await updateDoc(ordRef, {
-                status: 'delivered',
-                updatedAt: serverTimestamp(),
-              });
-            }
-            await syncUserAccountDoc(state.authUser);
-            await loadUserWalletLogs(state.authUser);
-            await loadCustomerOrders();
+            var res = await authorizedServerApi('./api/orders/confirm-delivery', {
+              method: 'POST',
+              body: { orderId: orderId },
+            });
+            var cbIqd = Math.max(0, Math.round(Number(res.cashbackCreditedIqd) || 0));
+            await Promise.allSettled([
+              syncUserAccountDoc(state.authUser),
+              loadUserWalletLogs(state.authUser),
+              loadCustomerOrders(),
+            ]);
             updateAccountTriggersUI();
             renderDeliveryConfirmReminderStrip();
             if (state.authModalOpen) renderAuthModal();
             if (state.cartOpen) renderCartDrawer();
 
-            showToast(
-              shouldCreditCb
-                ? 'تم تأكيد استلام الطلب #' +
-                    orderId +
-                    ' وإضافة كاش باك ' +
-                    formatIqd(cashbackIqd) +
-                    ' إلى محفظتك (صالح لمدة 14 يوم)!'
-                : 'تم تأكيد استلام الطلب #' + orderId + ' بنجاح!'
-            );
+            if (res.alreadyDelivered && cbIqd <= 0) {
+              showToast('تم تأكيد استلام هذا الطلب مسبقاً.');
+            } else {
+              showToast(
+                cbIqd > 0
+                  ? 'تم تأكيد استلام الطلب #' +
+                      orderId +
+                      ' وإضافة كاش باك ' +
+                      formatIqd(cbIqd) +
+                      ' إلى محفظتك (صالح لمدة 14 يوم)!'
+                  : 'تم تأكيد استلام الطلب #' + orderId + ' بنجاح!'
+              );
+            }
           } catch (error) {
             var msg =
-              error && error.message && !String(error.code || '').startsWith('permission')
-                ? error.message
-                : mapFirestoreErrorToArabic(error);
-            showToast(msg || 'تعذر تأكيد الاستلام حالياً، يرجى المحاولة مجدداً.');
-            try {
-              handleFirestoreError(error, OperationType.UPDATE, 'orders/' + orderId);
-            } catch (e) {}
+              (error && error.message) || 'تعذر تأكيد الاستلام حالياً، يرجى المحاولة مجدداً.';
+            showToast(msg);
           } finally {
             state.confirmingDeliveryOrderId = null;
             if (state.authModalOpen) renderAuthModal();
@@ -15662,26 +14780,49 @@
               '</div></div>' +
               (Array.isArray(state.walletLogs) && state.walletLogs.length > 0
                 ? '<div class="cart-card" style="padding:16px;display:flex;flex-direction:column;gap:10px;">' +
-                  '<div style="font-size:13.5px;font-weight:700;">سجل إضافات وتعويضات وكاش باك المحفظة</div>' +
+                  '<div style="font-size:13.5px;font-weight:700;">سجل حركات وإضافات وكاش باك المحفظة</div>' +
                   state.walletLogs
-                    .slice(0, 12)
+                    .slice(0, 20)
                     .map(function (lg) {
                       var isCbLog = lg.kind === 'cashback';
+                      var isDeduction = lg.kind === 'deduction' || Number(lg.amountIqd) < 0;
+                      var isRefund = lg.kind === 'refund';
                       var cbExpMs = isCbLog && lg.expiresAt ? toOrderMillis(lg.expiresAt) : 0;
                       var isCbExpired = isCbLog && cbExpMs > 0 && cbExpMs <= Date.now();
+                      var absAmt = Math.abs(Math.round(Number(lg.amountIqd) || 0));
                       var kindText =
-                        isCbLog
-                          ? 'كاش باك 2% على الطلب'
-                          : lg.kind === 'compensation'
-                            ? 'تعويض مباشر'
-                            : lg.kind === 'referral_reward'
-                              ? 'مكافأة دعوة صديق (' + formatIqd(lg.amountIqd || 0) + ')'
-                              : 'إضافة رصيد من الإدارة';
+                        isDeduction
+                          ? 'خصم استخدام المحفظة في طلب'
+                          : isRefund
+                            ? 'استرجاع من طلب ملغى'
+                            : isCbLog
+                              ? 'كاش باك 2% على الطلب'
+                              : lg.kind === 'compensation'
+                                ? 'تعويض مباشر'
+                                : lg.kind === 'referral_reward'
+                                  ? 'مكافأة دعوة صديق (' + formatIqd(absAmt) + ')'
+                                  : 'إضافة رصيد من الإدارة';
+                      var boxBg = isDeduction ? '#fef2f2' : isRefund ? '#f0f9ff' : isCbExpired ? '#f8f8f6' : '#fafaf6';
+                      var boxBorder = isDeduction
+                        ? '#fecaca'
+                        : isRefund
+                          ? '#bae6fd'
+                          : isCbLog && !isCbExpired
+                            ? '#fde68a'
+                            : '#e6e6e0';
+                      var amtColor = isDeduction
+                        ? '#b91c1c;'
+                        : isRefund
+                          ? '#0369a1;'
+                          : isCbExpired
+                            ? '#7a7a73;text-decoration:line-through;'
+                            : '#166534;';
+                      var amtPrefix = isDeduction ? '-' : '+';
                       return (
                         '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 11px;border-radius:10px;background:' +
-                        (isCbExpired ? '#f8f8f6' : '#fafaf6') +
+                        boxBg +
                         ';border:1px solid ' +
-                        (isCbLog && !isCbExpired ? '#fde68a' : '#e6e6e0') +
+                        boxBorder +
                         ';opacity:' +
                         (isCbExpired ? '0.72' : '1') +
                         ';">' +
@@ -15706,9 +14847,10 @@
                         (isCbLog && cbExpMs > 0 ? ' · ينتهي في ' + escapeHtml(formatOrderDate(cbExpMs, false)) : '') +
                         '</div></div>' +
                         '<div class="tabular-nums" style="font-size:13.5px;font-weight:800;color:' +
-                        (isCbExpired ? '#7a7a73;text-decoration:line-through;' : '#166534;') +
-                        'flex-shrink:0;" dir="ltr">+' +
-                        escapeHtml(formatIqd(lg.amountIqd || 0)) +
+                        amtColor +
+                        'flex-shrink:0;" dir="ltr">' +
+                        amtPrefix +
+                        escapeHtml(formatIqd(absAmt)) +
                         '</div></div>'
                       );
                     })
@@ -18099,6 +17241,35 @@
           }, 3200);
         }
 
+        function normalizeSizeForStockMatch(raw) {
+          return String(raw || '')
+            .trim()
+            .toLowerCase()
+            .replace(/\([^)]*\)/g, '')
+            .replace(/[\s\-_]+/g, '');
+        }
+
+        function getCartQuantityForVariant(goodsId, colorName, sizeName, skuCode) {
+          var gid = String(goodsId || '').trim();
+          var col = String(colorName || '').trim();
+          var szNorm = normalizeSizeForStockMatch(sizeName);
+          var sku = String(skuCode || '').trim();
+          var total = 0;
+          for (var i = 0; i < state.cartItems.length; i++) {
+            var it = state.cartItems[i];
+            if (!it) continue;
+            if (String(it.goodsId || it.productId || '') !== gid) continue;
+            var sameSku = Boolean(sku && it.sku && String(it.sku).trim() === sku);
+            var sameColorAndSize =
+              String(it.colorName || '').trim() === col &&
+              normalizeSizeForStockMatch(it.size) === szNorm;
+            if (sameSku || sameColorAndSize) {
+              total += Math.max(0, Number(it.quantity) || 0);
+            }
+          }
+          return total;
+        }
+
         function addToCart(payload) {
           var key =
             payload.goodsId + '|' + payload.colorName + '|' + payload.size;
@@ -18109,13 +17280,47 @@
               break;
             }
           }
+          var hasExactLiveStock =
+            typeof payload.liveStock === 'number' && Number.isFinite(payload.liveStock);
+          if (hasExactLiveStock && payload.liveStock <= 0) {
+            state.detailError = 'نفدت كمية هذا القياس حالياً ولا يمكن إضافته إلى السلة.';
+            showToast('نفدت كمية هذا القياس حالياً.');
+            return false;
+          }
           var itemLiveCap =
-            typeof payload.liveStock === 'number' && Number.isFinite(payload.liveStock) && payload.liveStock > 0
+            hasExactLiveStock && payload.liveStock > 0
               ? Math.min(99, Math.trunc(payload.liveStock))
               : 99;
+          var existingTotal = getCartQuantityForVariant(
+            payload.goodsId,
+            payload.colorName,
+            payload.size,
+            payload.sku
+          );
+          var reqAddQty = Math.max(1, Math.trunc(Number(payload.quantity) || 1));
+          if (hasExactLiveStock && existingTotal + reqAddQty > itemLiveCap) {
+            var remainingAllowed = Math.max(0, itemLiveCap - existingTotal);
+            var capMsg =
+              remainingAllowed <= 0
+                ? 'المتبقي من هذا القياس (' +
+                  (payload.size || '') +
+                  ') هو ' +
+                  itemLiveCap +
+                  ' قطعة فقط وقد أضفتها بالفعل إلى السلة.'
+                : 'المتبقي من قياس "' +
+                  (payload.size || '') +
+                  '" هو ' +
+                  itemLiveCap +
+                  ' قطعة فقط، المتاح إضافته حالياً: ' +
+                  remainingAllowed +
+                  ' قطعة.';
+            state.detailError = capMsg;
+            showToast(capMsg);
+            return false;
+          }
           if (existing) {
-            existing.quantity = Math.min(itemLiveCap, existing.quantity + payload.quantity);
-            if (typeof payload.liveStock === 'number' && payload.liveStock > 0) {
+            existing.quantity = Math.min(itemLiveCap, existing.quantity + reqAddQty);
+            if (hasExactLiveStock && payload.liveStock > 0) {
               existing.liveStock = itemLiveCap;
               existing.liveOutOfStock = false;
             }
@@ -18134,11 +17339,11 @@
               size: payload.size,
               priceUsd: payload.priceUsd,
               originalPriceUsd: payload.originalPriceUsd,
-              quantity: Math.min(itemLiveCap, payload.quantity),
+              quantity: Math.min(itemLiveCap, reqAddQty),
               image: safeImgUrl(payload.image),
               source: 'store',
             };
-            if (typeof payload.liveStock === 'number' && payload.liveStock > 0) {
+            if (hasExactLiveStock && payload.liveStock > 0) {
               entry.liveStock = itemLiveCap;
               entry.liveOutOfStock = false;
             }
@@ -18156,6 +17361,7 @@
             entry = reanchorCartItem(entry);
             state.cartItems.unshift(entry);
           }
+          state.detailError = null;
           persistCart(state.cartItems);
           updateHeaderCartBadge();
           showToast(
@@ -18163,6 +17369,7 @@
               brandClean(payload.name).slice(0, 34) +
               '..." إلى سلة فندر'
           );
+          return true;
         }
 
         function getStaticDetail(goodsId, baseProduct) {
@@ -18613,6 +17820,34 @@
           return 99;
         }
 
+        function getSelectedVariantCartInfo() {
+          var maxSt = getSelectedSizeMaxStock();
+          var d = state.productDetail;
+          var activeCol =
+            d && Array.isArray(d.colors)
+              ? d.colors.find(function (c) {
+                  return c.goodsId === state.activeGoodsId || c.active;
+                })
+              : null;
+          var colName = brandClean((activeCol && activeCol.name) || 'كما في الصورة');
+          var szName = (state.selectedSize && state.selectedSize.name) || 'مقاس واحد';
+          var skuCode =
+            (state.selectedSize && state.selectedSize.skuCode) ||
+            (d && d.sku) ||
+            (state.selectedProduct && state.selectedProduct.sku) ||
+            '';
+          var gid = state.activeGoodsId || (state.selectedProduct && state.selectedProduct.goodsId) || '';
+          var inCartQty = getCartQuantityForVariant(gid, colName, szName, skuCode);
+          return {
+            maxStock: maxSt,
+            inCartQty: inCartQty,
+            remainingToAdd: Math.max(0, maxSt - inCartQty),
+            colorName: colName,
+            sizeName: szName,
+            skuCode: skuCode,
+          };
+        }
+
         function removeSoldOutGoodsFromStore(soldOutIds) {
           if (!Array.isArray(soldOutIds) || soldOutIds.length === 0) return false;
           var soldSet = {};
@@ -18654,20 +17889,31 @@
           return removedAny;
         }
 
-        function applyLiveStockUpdateToModal(liveEntry) {
+        function applyLiveStockUpdateToModal(liveEntry, colorStocks) {
           if (!liveEntry || !state.selectedProduct || state.activeGoodsId !== liveEntry.goodsId) return;
           var liveCountNum =
             typeof liveEntry.stockCount === 'number' && Number.isFinite(liveEntry.stockCount)
               ? liveEntry.stockCount
               : null;
-          var resolvedInStock =
+          var hasLiveSize =
+            Array.isArray(liveEntry.sizes) &&
+            liveEntry.sizes.some(function (sz) {
+              return sz && sz.inStock !== false && Number(sz.stock) > 0;
+            });
+          var resolvedVariantAvailable =
+            typeof liveEntry.variantAvailable === 'boolean'
+              ? liveEntry.variantAvailable
+              : Array.isArray(liveEntry.sizes) && liveEntry.sizes.length > 0
+                ? hasLiveSize
+                : liveEntry.inStock !== false && (liveCountNum === null || liveCountNum > 0);
+          var catalogVisibleInStock =
             liveEntry.inStock !== false &&
             (liveCountNum === null || liveCountNum >= MIN_PRODUCT_STOCK);
-          state.selectedProduct.inStock = resolvedInStock;
+          state.selectedProduct.inStock = resolvedVariantAvailable;
           if (liveCountNum !== null) {
             state.selectedProduct.stockCount = liveCountNum;
           }
-          if (!resolvedInStock) {
+          if (!catalogVisibleInStock) {
             removeSoldOutGoodsFromStore([liveEntry.goodsId]);
           } else {
             for (var pi = 0; pi < state.products.length; pi++) {
@@ -18680,16 +17926,39 @@
             }
           }
           if (state.productDetail && state.productDetail.goodsId === liveEntry.goodsId) {
-            state.productDetail.inStock = resolvedInStock;
+            state.productDetail.inStock = resolvedVariantAvailable;
             state.productDetail.stockCount = Number(liveEntry.stockCount || 0);
+            if (colorStocks && typeof colorStocks === 'object') {
+              state.productDetail._colorStocks = Object.assign(
+                {},
+                state.productDetail._colorStocks || {},
+                colorStocks
+              );
+            }
+            if (Array.isArray(state.productDetail.colors) && state.productDetail._colorStocks) {
+              state.productDetail.colors = state.productDetail.colors.map(function (c) {
+                var cInfo = c && c.goodsId ? state.productDetail._colorStocks[c.goodsId] : null;
+                if (cInfo) {
+                  return Object.assign({}, c, { inStock: cInfo.inStock !== false });
+                }
+                if (c && c.goodsId === liveEntry.goodsId) {
+                  return Object.assign({}, c, { inStock: resolvedVariantAvailable });
+                }
+                return c;
+              });
+            }
             if (Array.isArray(state.productDetail.sizes) && Array.isArray(liveEntry.sizes) && liveEntry.sizes.length > 0) {
               state.productDetail.sizes = state.productDetail.sizes.map(function (sz) {
-                if (!resolvedInStock) {
+                if (!resolvedVariantAvailable) {
                   return Object.assign({}, sz, { stock: 0, inStock: false });
                 }
                 var m = findMatchingLiveSize(liveEntry.sizes, sz.name, sz.skuCode);
                 if (m) {
-                  return Object.assign({}, sz, { stock: m.stock, inStock: m.inStock });
+                  return Object.assign({}, sz, {
+                    skuCode: m.skuCode || sz.skuCode,
+                    stock: m.stock,
+                    inStock: m.inStock && m.stock > 0,
+                  });
                 }
                 return sz;
               });
@@ -18699,9 +17968,9 @@
                 });
                 if (refreshedSel) {
                   state.selectedSize = refreshedSel;
-                  if (!refreshedSel.inStock) {
+                  if (!refreshedSel.inStock || (typeof refreshedSel.stock === 'number' && refreshedSel.stock <= 0)) {
                     var nextAvail = state.productDetail.sizes.find(function (s) {
-                      return s.inStock;
+                      return s.inStock && (typeof s.stock !== 'number' || s.stock > 0);
                     });
                     if (nextAvail) state.selectedSize = nextAvail;
                   }
@@ -18709,16 +17978,16 @@
               }
             }
           }
-          var maxSt = getSelectedSizeMaxStock();
-          if (maxSt > 0 && state.detailQuantity > maxSt) {
-            state.detailQuantity = maxSt;
+          var vInfo = getSelectedVariantCartInfo();
+          if (vInfo.maxStock > 0 && state.detailQuantity > Math.max(1, vInfo.remainingToAdd)) {
+            state.detailQuantity = Math.max(1, vInfo.remainingToAdd);
           }
           renderProductModal();
-          if (!resolvedInStock) renderCatalog();
+          if (!catalogVisibleInStock) renderCatalog();
         }
 
-        var CLIENT_STOCK_CACHE_TTL_MS = 5000; // 5-second live availability refresh
-        var CLIENT_CATALOG_CACHE_TTL_MS = 120000; // 2 min client RAM cache (verified live every 5s)
+        var CLIENT_STOCK_CACHE_TTL_MS = 180000; // 3-minute browse stock cache (verified live on checkout)
+        var CLIENT_CATALOG_CACHE_TTL_MS = 120000; // 2 min client RAM cache
         var CLIENT_REVIEWS_CACHE_TTL_MS = 600000;
         var clientLiveStockCache = {};
         var clientDetailCache = {};
@@ -18845,28 +18114,62 @@
           if (!forceFresh) {
             var cachedStock = getCachedClientEntry(clientLiveStockCache, gid);
             if (cachedStock) {
-              applyLiveStockUpdateToModal(cachedStock);
+              applyLiveStockUpdateToModal(cachedStock, cachedStock._colorStocks || null);
               return;
             }
           }
-          fetch('./api/vndr/stock/sync', {
+          var colorGids = [];
+          if (state.productDetail && Array.isArray(state.productDetail.colors)) {
+            for (var ci = 0; ci < state.productDetail.colors.length; ci++) {
+              var cItem = state.productDetail.colors[ci];
+              if (cItem && /^\d{4,20}$/.test(String(cItem.goodsId || ''))) {
+                colorGids.push(String(cItem.goodsId));
+              }
+            }
+          }
+          var chkController = typeof AbortController !== 'undefined' ? new AbortController() : null;
+          var chkTimer = chkController
+            ? setTimeout(function () {
+                try {
+                  chkController.abort();
+                } catch (e) {}
+              }, 5000)
+            : null;
+          fetch('./api/check-stock', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ goodsIds: [gid], force: Boolean(forceFresh) }),
+            body: JSON.stringify({
+              goodsId: gid,
+              forceRefresh: Boolean(forceFresh),
+              colorGoodsIds: colorGids.slice(0, 8),
+            }),
             cache: 'no-store',
+            signal: chkController ? chkController.signal : undefined,
           })
             .then(function (r) {
               return r.ok ? r.json() : null;
             })
             .then(function (data) {
-              if (data && data.stock && data.stock[gid]) {
-                setCachedClientEntry(clientLiveStockCache, gid, data.stock[gid], CLIENT_STOCK_CACHE_TTL_MS, 100);
+              if (data && data.ok && data.stock) {
+                var cachedPayload = Object.assign({}, data.stock, {
+                  _colorStocks: data.colorStocks || null,
+                });
+                setCachedClientEntry(
+                  clientLiveStockCache,
+                  gid,
+                  cachedPayload,
+                  CLIENT_STOCK_CACHE_TTL_MS,
+                  100
+                );
                 if (state.activeGoodsId === gid) {
-                  applyLiveStockUpdateToModal(data.stock[gid]);
+                  applyLiveStockUpdateToModal(data.stock, data.colorStocks || null);
                 }
               }
             })
-            .catch(function () {});
+            .catch(function () {})
+            .finally(function () {
+              if (chkTimer) clearTimeout(chkTimer);
+            });
         }
 
         function applyCartLiveStockMap(stockMap) {
@@ -18879,10 +18182,18 @@
             var live = stockMap[gid];
             if (!live) continue;
             var matchedSz = findMatchingLiveSize(live.sizes, item.size, item.sku);
+            var hasAnyOption =
+              typeof live.variantAvailable === 'boolean'
+                ? live.variantAvailable
+                : Array.isArray(live.sizes) && live.sizes.length > 0
+                  ? live.sizes.some(function (sz) {
+                      return sz && sz.inStock !== false && sz.stock > 0;
+                    })
+                  : live.inStock !== false;
             var isOut =
-              live.inStock === false ||
-              (typeof live.stockCount === 'number' && live.stockCount < MIN_PRODUCT_STOCK) ||
-              (matchedSz && (!matchedSz.inStock || matchedSz.stock <= 0));
+              !hasAnyOption ||
+              (matchedSz && (!matchedSz.inStock || matchedSz.stock <= 0)) ||
+              (!matchedSz && Array.isArray(live.sizes) && live.sizes.length > 0);
             var liveQty = isOut
               ? 0
               : matchedSz
@@ -19065,10 +18376,11 @@
           renderProductModal({ resetScroll: true });
           if (state.hasLiveApi && !product.isCustom) {
             loadLiveProductDetail(state.activeGoodsId);
+            pollActiveModalLiveStock(false);
             // Live real-time stock refresh while modal stays open & tab is visible
             modalLiveStockTimer = setInterval(function () {
               pollActiveModalLiveStock(true);
-            }, CLIENT_STOCK_CACHE_TTL_MS);
+            }, 30000);
           }
           void loadFirestoreProductReviews(state.activeGoodsId);
         }
@@ -19139,13 +18451,21 @@
               : null;
           var resolvedInStock =
             detailData.inStock !== false &&
+            (detailStockNum === null ||
+              detailStockNum > 0 ||
+              (Array.isArray(detailData.sizes) &&
+                detailData.sizes.some(function (sz) {
+                  return sz && sz.inStock !== false && Number(sz.stock) > 0;
+                })));
+          var catalogVisible =
+            detailData.inStock !== false &&
             (detailStockNum === null || detailStockNum >= MIN_PRODUCT_STOCK);
           detailData.inStock = resolvedInStock;
           if (state.selectedProduct) {
             state.selectedProduct.inStock = resolvedInStock;
             if (detailStockNum !== null) state.selectedProduct.stockCount = detailStockNum;
           }
-          if (!resolvedInStock) {
+          if (!catalogVisible) {
             removeSoldOutGoodsFromStore([goodsId]);
             renderCatalog();
           } else {
@@ -19166,7 +18486,7 @@
             : [];
           state.selectedSize =
             sizes.find(function (s) {
-              return s.inStock;
+              return s.inStock && (typeof s.stock !== 'number' || s.stock > 0);
             }) ||
             sizes[0] ||
             null;
@@ -19178,9 +18498,9 @@
           } else {
             restoreDetailBaseImage();
           }
-          var maxSt = getSelectedSizeMaxStock();
-          if (maxSt > 0 && state.detailQuantity > maxSt) {
-            state.detailQuantity = maxSt;
+          var vInfoAfterLoad = getSelectedVariantCartInfo();
+          if (vInfoAfterLoad.maxStock > 0 && state.detailQuantity > Math.max(1, vInfoAfterLoad.remainingToAdd)) {
+            state.detailQuantity = Math.max(1, vInfoAfterLoad.remainingToAdd);
           }
           state.detailJustAdded = false;
         }
@@ -19192,8 +18512,8 @@
             state.detailError = null;
             applyLoadedProductDetail(goodsId, cachedDetail);
             renderProductModal();
-            // Always verify fresh live stock immediately in background even on cache hit
-            pollActiveModalLiveStock(true);
+            // Silent background verification via /api/check-stock
+            pollActiveModalLiveStock(false);
             if (!getCachedClientEntry(clientPhotoReviewsCache, goodsId)) {
               loadMoreProductPhotoReviews(goodsId, cachedDetail.colors);
             }
@@ -19216,13 +18536,14 @@
                   result.data.error || 'تعذر تحميل تفاصيل المنتج من متجر فندر.'
                 );
               }
-              setCachedClientEntry(clientDetailCache, goodsId, result.data, CLIENT_STOCK_CACHE_TTL_MS, 60);
+              setCachedClientEntry(clientDetailCache, goodsId, result.data, CLIENT_CATALOG_CACHE_TTL_MS, 60);
               setCachedClientEntry(
                 clientLiveStockCache,
                 goodsId,
                 {
                   goodsId: goodsId,
                   inStock: result.data.inStock !== false,
+                  variantAvailable: result.data.inStock !== false,
                   stockCount: typeof result.data.stockCount === 'number' ? result.data.stockCount : null,
                   sizes: Array.isArray(result.data.sizes) ? result.data.sizes : [],
                 },
@@ -19230,6 +18551,7 @@
                 100
               );
               applyLoadedProductDetail(goodsId, result.data);
+              pollActiveModalLiveStock(false);
               loadMoreProductPhotoReviews(goodsId, result.data.colors);
             })
             .catch(function (err) {
@@ -19974,16 +19296,24 @@
           var qty = state.detailQuantity;
           var rawSizeUnitIqd =
             state.selectedSize && state.selectedSize.priceIqdDirect > 0
-              ? applyPriceIncreaseIqd(state.selectedSize.priceIqdDirect)
+              ? roundUpTo250Iqd(applyPriceIncreaseIqd(state.selectedSize.priceIqdDirect))
               : state.selectedSize && state.selectedSize.priceUsd > 0
-                ? toIqd(state.selectedSize.priceUsd)
+                ? calculateIqdPrice(state.selectedSize.priceUsd)
                 : rawItemUnitIqd(itemForPricing);
           var unitIqd =
             CLOTHING_DISCOUNT_PERCENT > 0 && itemIsClothing
-              ? Math.max(250, Math.round(rawSizeUnitIqd * CLOTHING_DISCOUNT_MULTIPLIER))
+              ? Math.max(250, roundUpTo250Iqd(rawSizeUnitIqd * CLOTHING_DISCOUNT_MULTIPLIER))
               : rawSizeUnitIqd;
           var lineIqd = unitIqd * qty;
-          var baseOrigUnitIqd = rawItemOrigUnitIqd(itemForPricing);
+          var baseOrigUnitIqd =
+            state.selectedSize && state.selectedSize.originalPriceIqdDirect > 0
+              ? roundUpTo250Iqd(applyPriceIncreaseIqd(state.selectedSize.originalPriceIqdDirect))
+              : state.selectedSize && state.selectedSize.originalPriceUsd > 0
+                ? calculateOriginalIqdPrice(state.selectedSize.originalPriceUsd, unitIqd)
+                : rawItemOrigUnitIqd(itemForPricing);
+          if (baseOrigUnitIqd != null && baseOrigUnitIqd <= unitIqd) {
+            baseOrigUnitIqd = null;
+          }
           var origUnitIqd =
             CLOTHING_DISCOUNT_PERCENT > 0 && itemIsClothing
               ? Math.max(baseOrigUnitIqd || 0, rawSizeUnitIqd || 0)
@@ -19997,9 +19327,7 @@
               ? Math.max(1, Math.round(((origUnitIqd - unitIqd) / origUnitIqd) * 100))
               : CLOTHING_DISCOUNT_PERCENT > 0 && itemIsClothing
                 ? CLOTHING_DISCOUNT_PERCENT
-                : detail && detail.discountPercent != null
-                  ? detail.discountPercent
-                  : product.discountPercent;
+                : 0;
 
           var displayName = brandClean((detail && detail.name) || product.name);
           var displaySku =
@@ -20036,6 +19364,13 @@
             thumbsHtml += '</div>';
           }
 
+          var detailSizesForColors = detail && Array.isArray(detail.sizes) ? detail.sizes : [];
+          var activeSizesAllOut =
+            detailSizesForColors.length > 0 &&
+            !detailSizesForColors.some(function (sz) {
+              return sz.inStock !== false && (typeof sz.stock !== 'number' || sz.stock > 0);
+            });
+
           var colorsHtml = '';
           if (detail && detail.colors && detail.colors.length > 0) {
             colorsHtml =
@@ -20055,15 +19390,24 @@
                 (c.goodsId === state.activeGoodsId &&
                   (!product.isCustom || c.active)) ||
                 (!activeColor && idx === 0);
+              var cStockEntry =
+                detail._colorStocks && c.goodsId ? detail._colorStocks[c.goodsId] : null;
+              var isColorSoldOut =
+                c.inStock === false ||
+                (cStockEntry && cStockEntry.inStock === false) ||
+                (c.goodsId === state.activeGoodsId && activeSizesAllOut);
               var swImg = safeImgUrl(c.swatchImage || c.mainImage);
               colorsHtml +=
                 '<button type="button" class="color-chip' +
                 (isSel ? ' active' : '') +
+                (isColorSoldOut ? ' is-sold-out' : '') +
                 '" data-color-gid="' +
                 escapeHtml(c.goodsId) +
                 '" data-color-idx="' +
                 idx +
-                '">' +
+                '"' +
+                (isColorSoldOut ? ' disabled' : '') +
+                '>' +
                 (swImg
                   ? '<img class="color-swatch-img" src="' +
                     escapeHtml(swImg) +
@@ -20073,7 +19417,9 @@
                   : '<span style="width:28px;height:28px;border-radius:8px;background:#e4e4dc;flex-shrink:0;"></span>') +
                 '<span style="max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' +
                 escapeHtml(brandClean(c.name)) +
-                '</span></button>';
+                '</span>' +
+                (isColorSoldOut ? '<span class="color-sold-out-tag">نافد</span>' : '') +
+                '</button>';
             });
             colorsHtml += '</div></div>';
           }
@@ -20109,17 +19455,19 @@
             detail.sizes.forEach(function (sz, idx) {
               var isSel =
                 state.selectedSize && state.selectedSize.id === sz.id;
+              var isSizeOut =
+                sz.inStock === false || (typeof sz.stock === 'number' && sz.stock <= 0);
               var isRecChip =
-                Boolean(state.sizeGuideOpen && sizeGuideRec && sizeGuideRec.matchedIdx === idx);
+                Boolean(state.sizeGuideOpen && sizeGuideRec && sizeGuideRec.matchedIdx === idx && !isSizeOut);
               var szPriceTag = '';
               if (sz.priceIqdDirect > 0 || (sz.priceUsd && sz.priceUsd > 0)) {
                 var rawSzIqd =
                   sz.priceIqdDirect > 0
-                    ? applyPriceIncreaseIqd(sz.priceIqdDirect)
-                    : toIqd(sz.priceUsd);
+                    ? roundUpTo250Iqd(applyPriceIncreaseIqd(sz.priceIqdDirect))
+                    : calculateIqdPrice(sz.priceUsd);
                 var effSzIqd =
                   CLOTHING_DISCOUNT_PERCENT > 0 && itemIsClothing
-                    ? Math.max(250, Math.round(rawSzIqd * CLOTHING_DISCOUNT_MULTIPLIER))
+                    ? Math.max(250, roundUpTo250Iqd(rawSzIqd * CLOTHING_DISCOUNT_MULTIPLIER))
                     : rawSzIqd;
                 if (effSzIqd > 0) {
                   szPriceTag =
@@ -20136,7 +19484,7 @@
                 '" data-size-idx="' +
                 idx +
                 '"' +
-                (!sz.inStock ? ' disabled' : '') +
+                (isSizeOut ? ' disabled' : '') +
                 '>' +
                 (szOptImg
                   ? '<img class="size-swatch-img" src="' +
@@ -20201,16 +19549,24 @@
           var allSizesOut =
             detailSizes.length > 0 &&
             !detailSizes.some(function (sz) {
-              return sz.inStock !== false;
+              return sz.inStock !== false && (typeof sz.stock !== 'number' || sz.stock > 0);
             });
+          var selectedSizeOut =
+            Boolean(
+              state.selectedSize &&
+                (state.selectedSize.inStock === false ||
+                  (typeof state.selectedSize.stock === 'number' && state.selectedSize.stock <= 0))
+            );
           var isSoldOut =
             product.inStock === false ||
             (detail && detail.inStock === false) ||
             allSizesOut ||
-            Boolean(state.selectedSize && state.selectedSize.inStock === false);
+            selectedSizeOut;
+
+          var vModalInfo = getSelectedVariantCartInfo();
 
           var ctaText = isSoldOut
-            ? icon('x', 16) + '<span>نفذت الكمية حالياً</span>'
+            ? icon('x', 16) + '<span>نفدت الكمية</span>'
             : state.detailJustAdded
               ? icon('check', 16) + '<span>تمت الإضافة إلى سلة فندر</span>'
               : icon('bag', 16) +
@@ -20219,10 +19575,31 @@
                 '</span>';
 
           var mobileCtaText = isSoldOut
-            ? icon('x', 16) + '<span>نفذت الكمية</span>'
+            ? icon('x', 16) + '<span>نفدت الكمية</span>'
             : state.detailJustAdded
               ? icon('check', 16) + '<span>تمت الإضافة</span>'
               : icon('bag', 16) + '<span>إضافة إلى السلة</span>';
+
+          var selectedStockValue =
+            state.selectedSize && typeof state.selectedSize.stock === 'number' && Number.isFinite(state.selectedSize.stock)
+              ? Math.max(0, Math.trunc(state.selectedSize.stock))
+              : null;
+
+          var stockBadgeHtml = isSoldOut
+            ? '<span style="color:#b91c1c;font-weight:700;">نفدت الكمية</span>'
+            : selectedStockValue !== null && selectedStockValue > 0
+              ? '<span style="color:' +
+                (selectedStockValue <= 10 ? '#b45309' : '#166534') +
+                ';font-weight:700;" class="tabular-nums">المتبقي ' +
+                selectedStockValue +
+                (selectedStockValue === 1
+                  ? ' قطعة فقط'
+                  : selectedStockValue <= 10
+                    ? ' قطع فقط'
+                    : ' قطعة متوفرة') +
+                (vModalInfo.inCartQty > 0 ? ' (في السلة: ' + vModalInfo.inCartQty + ')' : '') +
+                '</span>'
+              : '<span style="color:#166534;font-weight:600;">متوفر في متجر فندر</span>';
 
           var totalImgs = Math.min(images.length, 8);
 
@@ -20252,7 +19629,7 @@
                 icon('bag', 40) +
                 '</div>') +
             (isSoldOut
-              ? '<span class="sold-out-ribbon" style="top:12px;right:12px;">نفذت الكمية</span>'
+              ? '<span class="sold-out-ribbon" style="top:12px;right:12px;">نفدت الكمية</span>'
               : discountPercent > 0
                 ? '<span class="product-discount-tag is-detail' +
                   (Number(discountPercent) >= 40 ? ' is-hot' : '') +
@@ -20303,17 +19680,7 @@
                 Number(displayReviews).toLocaleString('en-US') +
                 ' تقييم</span><span aria-hidden="true">·</span>'
               : '') +
-            (isSoldOut
-              ? '<span style="color:#b91c1c;font-weight:700;">نفذت الكمية حالياً</span>'
-              : (state.selectedSize &&
-                  typeof state.selectedSize.stock === 'number' &&
-                  state.selectedSize.stock > 0 &&
-                  state.selectedSize.stock <= 10
-                    ? '<span style="color:#b45309;font-weight:700;" class="tabular-nums">المتبقي ' +
-                      state.selectedSize.stock +
-                      (state.selectedSize.stock === 1 ? ' قطعة فقط' : ' قطع فقط') +
-                      '</span>'
-                    : '<span style="color:#166534;font-weight:600;">متوفر في متجر فندر</span>')) +
+            stockBadgeHtml +
             '</div></div>' +
             '<div class="detail-price-box">' +
             (discountPercent > 0 && savingsIqd > 0
@@ -20371,7 +19738,7 @@
             '<span style="font-size:12.5px;font-weight:700;">الكمية المطلوبة</span>' +
             '<div class="stepper">' +
             '<button type="button" id="detail-qty-plus" aria-label="زيادة الكمية" class="stepper-btn"' +
-            (isSoldOut || qty >= getSelectedSizeMaxStock() ? ' disabled' : '') +
+            (isSoldOut || qty >= vModalInfo.remainingToAdd ? ' disabled' : '') +
             '>' +
             icon('plus', 16) +
             '</button>' +
@@ -22744,6 +22111,74 @@
             var existingOrd = (state.adminOrders || []).find(function (o) {
               return o.orderId === orderId;
             });
+
+            if (newStatus === 'delivered') {
+              var delRes = await authorizedServerApi('./api/orders/confirm-delivery', {
+                method: 'POST',
+                body: {
+                  orderId: orderId,
+                  trackingCode: resolvedCode,
+                  adminNotes: cleanNotes,
+                },
+              });
+              if (/^[0-9]{4}$/.test(resolvedCode)) {
+                state.adminOrderCodesMap = Object.assign({}, state.adminOrderCodesMap || {});
+                state.adminOrderCodesMap[orderId] = resolvedCode;
+              }
+              state.adminConfirmDepositOrderId = null;
+              state.adminDepositCodeError = null;
+
+              var refAwarded = Math.max(0, Math.round(Number(delRes.referralCreditedIqd) || 0));
+              var cbAwarded = Math.max(0, Math.round(Number(delRes.cashbackCreditedIqd) || 0));
+              await loadAdminOrders();
+              if (refAwarded > 0 || cbAwarded > 0) {
+                void loadAdminUsers();
+              }
+              if (state.authUser) {
+                await syncUserAccountDoc(state.authUser);
+                await loadUserWalletLogs(state.authUser);
+              }
+              showToast(
+                refAwarded > 0
+                  ? 'تمت إضافة مكافأة الدعوة (' +
+                      formatIqd(refAwarded) +
+                      ') لمحفظة صاحب الكود'
+                  : cbAwarded > 0
+                    ? 'تم تسليم الطلب #' + orderId + ' وإضافة كاش باك ' + formatIqd(cbAwarded) + ' لمحفظة الزبون'
+                    : 'تم تحديث حالة الطلب #' + orderId + ' إلى تم التسليم'
+              );
+              return;
+            }
+
+            if (newStatus === 'cancelled') {
+              var cancelRes = await authorizedServerApi('./api/admin/orders/cancel', {
+                method: 'POST',
+                body: {
+                  orderId: orderId,
+                  adminNotes: cleanNotes,
+                },
+              });
+              var refundedAmt = Math.max(0, Math.round(Number(cancelRes.refundedTotalIqd) || 0));
+              state.adminConfirmDepositOrderId = null;
+              state.adminDepositCodeError = null;
+              await loadAdminOrders();
+              void loadAdminUsers();
+              if (state.authUser) {
+                await syncUserAccountDoc(state.authUser);
+                await loadUserWalletLogs(state.authUser);
+              }
+              showToast(
+                refundedAmt > 0
+                  ? 'تم إلغاء الطلب #' +
+                    orderId +
+                    ' وإرجاع ' +
+                    formatIqd(refundedAmt) +
+                    ' إلى محفظة الزبون'
+                  : 'تم إلغاء الطلب #' + orderId
+              );
+              return;
+            }
+
             var ordSnap = await getDoc(doc(fbDb, 'orders', orderId));
             var ordData = ordSnap.exists() ? ordSnap.data() : existingOrd;
             var payload = {
@@ -22751,193 +22186,18 @@
               adminNotes: cleanNotes,
               updatedAt: serverTimestamp(),
             };
-            var isDeliveredStage = newStatus === 'delivered';
             if (isConfirmedStage && !(ordData && ordData.depositConfirmedAt)) {
               payload.depositConfirmedAt = serverTimestamp();
             }
 
-            var orderNetForReward = ordData
-              ? Math.max(
-                  0,
-                  Math.round(Number(ordData.totalAfterDiscountIqd) || 0) +
-                    Math.round(Number(ordData.walletUsedIqd) || 0) -
-                    Math.round(Number(ordData.shippingFeeIqd) || 0)
-                )
-              : 0;
-            var rewardIqd =
-              ordData &&
-              (Number(ordData.referralRewardIqd) === REFERRAL_REWARD_LOW_IQD ||
-                Number(ordData.referralRewardIqd) === REFERRAL_REWARD_HIGH_IQD)
-                ? Number(ordData.referralRewardIqd)
-                : computeReferralRewardIqd(orderNetForReward);
-            var shouldCreditReferral =
-              isDeliveredStage &&
-              ordData &&
-              ordData.referralCode &&
-              ordData.referralOwnerId &&
-              !ordData.referralCredited &&
-              rewardIqd > 0;
-
-            var isCancellingOrder =
-              newStatus === 'cancelled' &&
-              ordData &&
-              ordData.status !== 'cancelled' &&
-              ordData.ownerId;
-
-            var creditedOwner = false;
             var shouldWriteMetaCode = /^[0-9]{4}$/.test(resolvedCode) && resolvedCode !== existingCode;
-
-            var batch = writeBatch(fbDb);
-            var usedBatch = false;
-
-            if (shouldCreditReferral) {
-              var ownerSnap = await getDoc(
-                doc(fbDb, 'users', ordData.referralOwnerId)
-              );
-              var refSnap = await getDoc(
-                doc(fbDb, 'referrals', ordData.referralCode)
-              );
-              var statsSnap = await getDoc(
-                doc(fbDb, 'users', ordData.referralOwnerId, 'private', 'referralStats')
-              );
-              if (ownerSnap.exists()) {
-                var ownerData = ownerSnap.data() || {};
-                var curWallet = Math.max(
-                  0,
-                  Math.round(Number(ownerData.walletBalanceIqd) || 0)
-                );
-                batch.update(doc(fbDb, 'users', ordData.referralOwnerId), {
-                  walletBalanceIqd: curWallet + rewardIqd,
-                  updatedAt: serverTimestamp(),
-                });
-                var refLogId = 'REF_' + orderId;
-                batch.set(
-                  doc(fbDb, 'users', ordData.referralOwnerId, 'walletLogs', refLogId),
-                  {
-                    logId: refLogId,
-                    ownerId: ordData.referralOwnerId,
-                    amountIqd: rewardIqd,
-                    reason:
-                      'مكافأة دعوة صديق (' +
-                      formatIqd(rewardIqd) +
-                      ') للطلب #' +
-                      orderId +
-                      ' بعد تأكيد تسليم الطلب',
-                    kind: 'referral_reward',
-                    orderId: orderId,
-                    createdAt: serverTimestamp(),
-                  }
-                );
-                payload.referralCredited = true;
-                payload.referralRewardIqd = rewardIqd;
-                creditedOwner = true;
-                usedBatch = true;
-
-                var prevStats = statsSnap.exists() ? statsSnap.data() : (refSnap.exists() ? refSnap.data() : {});
-                var nextUses = Math.max(0, Math.round(Number(prevStats.totalUses) || 0)) + 1;
-                var nextEarned = Math.max(0, Math.round(Number(prevStats.totalEarnedIqd) || 0)) + rewardIqd;
-
-                batch.set(
-                  doc(fbDb, 'users', ordData.referralOwnerId, 'private', 'referralStats'),
-                  {
-                    ownerId: ordData.referralOwnerId,
-                    code: String(ordData.referralCode),
-                    totalUses: nextUses,
-                    totalEarnedIqd: nextEarned,
-                    updatedAt: serverTimestamp(),
-                  },
-                  { merge: true }
-                );
-              }
-            }
-
-            var refundedWalletOnCancelIqd = 0;
-            if (isCancellingOrder) {
-              try {
-                var custSnap = await getDoc(doc(fbDb, 'users', ordData.ownerId));
-                if (custSnap.exists()) {
-                  var cData = custSnap.data() || {};
-                  var cancelUserPatch = {};
-                  var hasCancelUserPatch = false;
-                  if (typeof cData.ordersCount === 'number' && cData.ordersCount > 0) {
-                    cancelUserPatch.ordersCount = Math.max(0, Math.round(cData.ordersCount) - 1);
-                    hasCancelUserPatch = true;
-                  }
-                  // Refund wallet/cashback amount paid by customer on this cancelled order (idempotent via REFUND_{orderId})
-                  var walletUsedToRefund = Math.max(0, Math.round(Number(ordData.walletUsedIqd) || 0));
-                  if (walletUsedToRefund > 0) {
-                    var refundLogId = 'REFUND_' + orderId;
-                    var existingRefundLog = await getDoc(
-                      doc(fbDb, 'users', ordData.ownerId, 'walletLogs', refundLogId)
-                    );
-                    if (!existingRefundLog.exists()) {
-                      var curCustWallet = Math.max(0, Math.round(Number(cData.walletBalanceIqd) || 0));
-                      cancelUserPatch.walletBalanceIqd = Math.min(50000000, curCustWallet + walletUsedToRefund);
-                      hasCancelUserPatch = true;
-                      refundedWalletOnCancelIqd = walletUsedToRefund;
-                      batch.set(
-                        doc(fbDb, 'users', ordData.ownerId, 'walletLogs', refundLogId),
-                        {
-                          logId: refundLogId,
-                          ownerId: ordData.ownerId,
-                          amountIqd: walletUsedToRefund,
-                          reason: 'استرجاع رصيد المحفظة المستخدم في الطلب الملغي #' + orderId,
-                          kind: 'compensation',
-                          orderId: orderId,
-                          createdAt: serverTimestamp(),
-                        }
-                      );
-                      usedBatch = true;
-                    }
-                  }
-                  // Release one-time referral right if this cancelled order consumed it and wasn't credited
-                  if (ordData.referralCode && cData.lastReferralOrderId === orderId && !ordData.referralCredited) {
-                    cancelUserPatch.referralCodeUsed = false;
-                    cancelUserPatch.usedReferralCode = '';
-                    cancelUserPatch.lastReferralOrderId = '';
-                    hasCancelUserPatch = true;
-                  }
-                  if (ordData.cashbackCredited) {
-                    var cbCancelTotals = getEffectiveUserWalletTotals(cData);
-                    var grantIdToRemove = 'CB_' + orderId;
-                    var keptGrants = cbCancelTotals.activeGrants.filter(function (g) {
-                      return g.id !== grantIdToRemove;
-                    });
-                    if (keptGrants.length !== cbCancelTotals.activeGrants.length || cbCancelTotals.needsPrune) {
-                      var keptSum = 0;
-                      var keptMax = 0;
-                      for (var kg = 0; kg < keptGrants.length; kg++) {
-                        keptSum += keptGrants[kg].remainingIqd;
-                        if (keptGrants[kg].expiresAtMs > keptMax) keptMax = keptGrants[kg].expiresAtMs;
-                      }
-                      cancelUserPatch.cashbackBalanceIqd = keptSum;
-                      cancelUserPatch.cashbackGrants = keptGrants;
-                      cancelUserPatch.cashbackMaxExpiresAt =
-                        keptMax > 0 ? Timestamp.fromMillis(keptMax) : null;
-                      hasCancelUserPatch = true;
-                    }
-                  }
-                  if (hasCancelUserPatch) {
-                    cancelUserPatch.updatedAt = serverTimestamp();
-                    batch.update(doc(fbDb, 'users', ordData.ownerId), cancelUserPatch);
-                    usedBatch = true;
-                  }
-                }
-              } catch (cDecErr) {
-                // keep order cancellation even if user lookup fails
-              }
-            }
-
             if (shouldWriteMetaCode) {
+              var batch = writeBatch(fbDb);
               batch.set(doc(fbDb, 'adminOrderMeta', orderId), {
                 orderId: orderId,
                 trackingCode: resolvedCode,
                 updatedAt: serverTimestamp(),
               });
-              usedBatch = true;
-            }
-
-            if (usedBatch) {
               batch.update(doc(fbDb, 'orders', orderId), payload);
               await batch.commit();
             } else {
@@ -22952,39 +22212,16 @@
             state.adminDepositCodeError = null;
 
             await loadAdminOrders();
-            if (creditedOwner || refundedWalletOnCancelIqd > 0) {
-              void loadAdminUsers();
-            }
-            if (
-              state.authUser &&
-              ((creditedOwner && ordData.referralOwnerId === state.authUser.uid) ||
-                (refundedWalletOnCancelIqd > 0 && ordData.ownerId === state.authUser.uid))
-            ) {
-              await syncUserAccountDoc(state.authUser);
-              await loadUserWalletLogs(state.authUser);
-            }
             showToast(
-              creditedOwner
-                ? 'تمت إضافة مكافأة الدعوة (' +
-                    formatIqd(rewardIqd) +
-                    ') لمحفظة صاحب الكود'
-                : refundedWalletOnCancelIqd > 0
-                  ? 'تم إلغاء الطلب #' +
-                    orderId +
-                    ' وإرجاع ' +
-                    formatIqd(refundedWalletOnCancelIqd) +
-                    ' إلى محفظة الزبون'
-                  : newStatus === 'shipped'
-                    ? 'تم تحويل الطلب #' + orderId + ' إلى التوصيل المباشر وتفعيل زر «تم التسليم» عند الزبون'
-                    : isConfirmedStage
-                      ? 'تم تأكيد الطلب #' + orderId + ' وحفظ رمز التمييز (' + resolvedCode + ')'
-                      : 'تم تحديث حالة الطلب #' + orderId
+              newStatus === 'shipped'
+                ? 'تم تحويل الطلب #' + orderId + ' إلى التوصيل المباشر وتفعيل زر «تم التسليم» عند الزبون'
+                : isConfirmedStage
+                  ? 'تم تأكيد الطلب #' + orderId + ' وحفظ رمز التمييز (' + resolvedCode + ')'
+                  : 'تم تحديث حالة الطلب #' + orderId
             );
           } catch (error) {
-            state.adminOrdersError = mapFirestoreErrorToArabic(error);
-            try {
-              handleFirestoreError(error, OperationType.UPDATE, 'orders/' + orderId);
-            } catch (e) {}
+            state.adminOrdersError =
+              (error && error.message) || mapFirestoreErrorToArabic(error);
           } finally {
             state.adminUpdatingOrderId = null;
             if (state.adminModalOpen) renderAdminModal();
@@ -24400,14 +23637,18 @@
           var usersSearchQ = String(state.adminUsersSearch || '').trim().toLowerCase();
           var filteredUsers = (state.adminUsers || []).filter(function (u) {
             if (!usersSearchQ) return true;
-            var extra = orderPhoneByUid[u.uid] || {};
+            var extra = orderPhoneByUid[u.uid] || {
+              phone: u.matchedOrderPhone || '',
+              customerName: u.matchedOrderCustomerName || '',
+              lastOrderId: u.matchedLastOrderId || '',
+            };
             var hay = [
               u.displayName,
               u.uid,
               u.referralCode,
-              extra.phone,
-              extra.customerName,
-              extra.lastOrderId,
+              extra.phone || u.matchedOrderPhone,
+              extra.customerName || u.matchedOrderCustomerName,
+              extra.lastOrderId || u.matchedLastOrderId,
             ]
               .filter(Boolean)
               .join(' ')
@@ -24427,7 +23668,13 @@
           } else {
             out += '<div style="display:flex;flex-direction:column;gap:10px;">';
             filteredUsers.forEach(function (usr) {
-              var extra = orderPhoneByUid[usr.uid] || {};
+              var extra = orderPhoneByUid[usr.uid] || {
+                phone: usr.matchedOrderPhone || '',
+                customerName: usr.matchedOrderCustomerName || '',
+                lastOrderId: usr.matchedLastOrderId || '',
+              };
+              if (!extra.phone && usr.matchedOrderPhone) extra.phone = usr.matchedOrderPhone;
+              if (!extra.customerName && usr.matchedOrderCustomerName) extra.customerName = usr.matchedOrderCustomerName;
               var isPicked = state.adminWalletTargetUid === usr.uid;
               var usrMod = getUserModerationState(usr);
               out +=
@@ -24494,59 +23741,45 @@
           box.innerHTML = renderAdminUsersResultsHtml();
         }
 
-        async function loadAdminUsers() {
-          if (!fbDb || !isAdminUser()) return;
-          state.adminUsersLoading = true;
+        async function loadAdminUsers(opts) {
+          if (!isAdminUser()) return;
+          var options = opts || {};
+          var searchTerm = String(
+            options.q !== undefined ? options.q : (state.adminUsersSearch || '')
+          ).trim();
+          var silent = Boolean(options.silent);
+          if (!silent) {
+            state.adminUsersLoading = true;
+          }
           state.adminUsersError = null;
-          if (state.adminModalOpen && state.adminTab === 'wallets') renderAdminModal();
+          if (state.adminModalOpen && state.adminTab === 'wallets') {
+            if (silent) updateAdminUsersResultsInPlace();
+            else renderAdminModal();
+          }
           try {
-            var q = query(collection(fbDb, 'users'), limit(100));
-            var snap = await getDocs(q);
-            var list = [];
-            var staleUsers = [];
-            snap.forEach(function (d) {
-              var u = d.data() || {};
-              if (!u.uid) u.uid = d.id;
-              var uTotals = getEffectiveUserWalletTotals(u);
-              if (uTotals.needsPrune && staleUsers.length < 15) {
-                staleUsers.push({ uid: u.uid, totals: uTotals });
-                u.cashbackBalanceIqd = uTotals.activeCashbackIqd;
-                u.cashbackGrants = uTotals.activeGrants;
-                u.cashbackMaxExpiresAt =
-                  uTotals.maxExpiresAtMs > 0 ? Timestamp.fromMillis(uTotals.maxExpiresAtMs) : null;
-              }
-              list.push(u);
+            var qs = '?limit=80' + (searchTerm ? '&q=' + encodeURIComponent(searchTerm) : '');
+            var res = await authorizedServerApi('./api/admin/users' + qs, {
+              method: 'GET',
             });
-            if (staleUsers.length > 0) {
-              try {
-                var pruneBatch = writeBatch(fbDb);
-                staleUsers.forEach(function (st) {
-                  pruneBatch.update(doc(fbDb, 'users', st.uid), {
-                    cashbackBalanceIqd: st.totals.activeCashbackIqd,
-                    cashbackGrants: st.totals.activeGrants,
-                    cashbackMaxExpiresAt:
-                      st.totals.maxExpiresAtMs > 0 ? Timestamp.fromMillis(st.totals.maxExpiresAtMs) : null,
-                    updatedAt: serverTimestamp(),
-                  });
-                });
-                void pruneBatch.commit().catch(function () {});
-              } catch (admPruneErr) {}
+            var list = Array.isArray(res.users) ? res.users : [];
+            if (!searchTerm) {
+              list.sort(function (a, b) {
+                var wb =
+                  getEffectiveUserWalletTotals(b).totalIqd - getEffectiveUserWalletTotals(a).totalIqd;
+                if (wb !== 0) return wb;
+                return toOrderMillis(b.updatedAt) - toOrderMillis(a.updatedAt);
+              });
             }
-            list.sort(function (a, b) {
-              var wb =
-                getEffectiveUserWalletTotals(b).totalIqd - getEffectiveUserWalletTotals(a).totalIqd;
-              if (wb !== 0) return wb;
-              return toOrderMillis(b.updatedAt) - toOrderMillis(a.updatedAt);
-            });
             state.adminUsers = list;
           } catch (error) {
-            state.adminUsersError = mapFirestoreErrorToArabic(error);
-            try {
-              handleFirestoreError(error, OperationType.LIST, 'users');
-            } catch (e) {}
+            state.adminUsersError =
+              (error && error.message) || mapFirestoreErrorToArabic(error);
           } finally {
             state.adminUsersLoading = false;
-            if (state.adminModalOpen && state.adminTab === 'wallets') renderAdminModal();
+            if (state.adminModalOpen && state.adminTab === 'wallets') {
+              if (silent) updateAdminUsersResultsInPlace();
+              else renderAdminModal();
+            }
           }
         }
 
@@ -24662,23 +23895,31 @@
         }
 
         async function deleteAdminOrder(orderId) {
-          if (!fbDb || !isAdminUser() || !orderId) return;
+          if (!isAdminUser() || !orderId) return;
           state.adminUpdatingOrderId = orderId;
           renderAdminModal();
           try {
-            await deleteDoc(doc(fbDb, 'orders', orderId));
-            try {
-              await deleteDoc(doc(fbDb, 'adminOrderMeta', orderId));
-            } catch (metaDelErr) {}
+            var res = await authorizedServerApi('./api/admin/orders/delete', {
+              method: 'POST',
+              body: { orderId: orderId },
+            });
             if (state.adminExpandedOrderId === orderId) state.adminExpandedOrderId = null;
             if (state.adminConfirmDepositOrderId === orderId) state.adminConfirmDepositOrderId = null;
             await loadAdminOrders();
-            showToast('تم حذف الطلب #' + orderId);
+            void loadAdminUsers();
+            if (state.authUser) {
+              await syncUserAccountDoc(state.authUser);
+              await loadUserWalletLogs(state.authUser);
+            }
+            var refunded = Math.max(0, Math.round(Number(res.refundedTotalIqd) || 0));
+            showToast(
+              refunded > 0
+                ? 'تم حذف الطلب #' + orderId + ' وإرجاع ' + formatIqd(refunded) + ' إلى محفظة الزبون'
+                : 'تم حذف الطلب #' + orderId
+            );
           } catch (error) {
-            state.adminOrdersError = mapFirestoreErrorToArabic(error);
-            try {
-              handleFirestoreError(error, OperationType.DELETE, 'orders/' + orderId);
-            } catch (e) {}
+            state.adminOrdersError =
+              (error && error.message) || mapFirestoreErrorToArabic(error);
           } finally {
             state.adminUpdatingOrderId = null;
             if (state.adminModalOpen) renderAdminModal();
@@ -25401,9 +24642,11 @@
             if (!res.ok) {
               throw new Error((data && data.error) || 'تعذر جلب بيانات المنتج من هذا الرابط.');
             }
-            var resolvedPriceIqd = data.priceUsd
-              ? Math.max(250, Math.round(toIqd(data.priceUsd) / 250) * 250)
-              : Number(state.adminReplacementDraft.priceIqd) || '';
+            var resolvedPriceIqd = data.priceIqd && Number(data.priceIqd) > 0
+              ? roundUpTo250Iqd(Number(data.priceIqd))
+              : data.priceUsd
+                ? calculateIqdPrice(data.priceUsd)
+                : Number(state.adminReplacementDraft.priceIqd) || '';
             state.adminReplacementDraft = {
               url: data.sheinUrl || rawUrl,
               goodsId: String(data.goodsId || ''),
@@ -26346,6 +25589,18 @@
               state.productDetail.colors[cIdx]
                 ? state.productDetail.colors[cIdx]
                 : null;
+            var colStockMap =
+              state.productDetail && state.productDetail._colorStocks
+                ? state.productDetail._colorStocks
+                : null;
+            var colIsSoldOut =
+              colorBtn.disabled ||
+              (colObj && colObj.inStock === false) ||
+              Boolean(newGid && colStockMap && colStockMap[newGid] && colStockMap[newGid].inStock === false);
+            if (colIsSoldOut) {
+              return;
+            }
+            state.detailError = null;
             if (colObj && state.productDetail && Array.isArray(state.productDetail.colors)) {
               state.productDetail.colors.forEach(function (col, j) {
                 col.active = j === cIdx;
@@ -26448,11 +25703,12 @@
           if (sizeBtn && state.productDetail && state.productDetail.sizes) {
             var sIdx = Number(sizeBtn.getAttribute('data-size-idx'));
             var picked = state.productDetail.sizes[sIdx];
-            if (picked && picked.inStock) {
+            if (picked && picked.inStock !== false && (typeof picked.stock !== 'number' || picked.stock > 0)) {
               state.selectedSize = picked;
-              var pickedMax = getSelectedSizeMaxStock();
-              if (pickedMax > 0 && state.detailQuantity > pickedMax) {
-                state.detailQuantity = pickedMax;
+              state.detailError = null;
+              var vPickedInfo = getSelectedVariantCartInfo();
+              if (vPickedInfo.maxStock > 0 && state.detailQuantity > Math.max(1, vPickedInfo.remainingToAdd)) {
+                state.detailQuantity = Math.max(1, vPickedInfo.remainingToAdd);
               }
               // Switch product image to the exact chosen variant / specification image
               var specImg = safeImgUrl(picked.image || picked.mainImage || picked.swatchImage);
@@ -26485,13 +25741,29 @@
             return;
           }
           if (target.closest('#detail-qty-plus')) {
-            var maxDetailQty = getSelectedSizeMaxStock();
-            state.detailQuantity = Math.min(Math.max(1, maxDetailQty), state.detailQuantity + 1);
+            var vPlusInfo = getSelectedVariantCartInfo();
+            if (state.detailQuantity >= vPlusInfo.remainingToAdd) {
+              var maxMsg =
+                vPlusInfo.remainingToAdd <= 0
+                  ? 'المتبقي من هذا القياس هو ' +
+                    vPlusInfo.maxStock +
+                    ' قطعة فقط وقد أضفتها بالفعل إلى السلة.'
+                  : 'المتبقي من هذا القياس هو ' +
+                    vPlusInfo.maxStock +
+                    ' قطعة فقط، لا يمكن طلب كمية أكبر.';
+              state.detailError = maxMsg;
+              showToast(maxMsg);
+              renderProductModal();
+              return;
+            }
+            state.detailError = null;
+            state.detailQuantity = Math.min(Math.max(1, vPlusInfo.remainingToAdd), state.detailQuantity + 1);
             state.detailJustAdded = false;
             renderProductModal();
             return;
           }
           if (target.closest('#detail-qty-minus')) {
+            state.detailError = null;
             state.detailQuantity = Math.max(1, state.detailQuantity - 1);
             state.detailJustAdded = false;
             renderProductModal();
@@ -26508,14 +25780,21 @@
             var allOut =
               dSizes.length > 0 &&
               !dSizes.some(function (sz) {
-                return sz.inStock !== false;
+                return sz.inStock !== false && (typeof sz.stock !== 'number' || sz.stock > 0);
               });
+            var selOut = Boolean(
+              state.selectedSize &&
+                (state.selectedSize.inStock === false ||
+                  (typeof state.selectedSize.stock === 'number' && state.selectedSize.stock <= 0))
+            );
             if (
               p.inStock === false ||
               (d && d.inStock === false) ||
               allOut ||
-              (state.selectedSize && state.selectedSize.inStock === false)
+              selOut
             ) {
+              state.detailError = 'نفدت كمية هذا الخيار حالياً.';
+              renderProductModal();
               return;
             }
             var imgs =
@@ -26551,7 +25830,7 @@
               (p.originalPriceIqdDirect && p.originalPriceIqdDirect > 0
                 ? p.originalPriceIqdDirect
                 : null);
-            addToCart({
+            var addedOk = addToCart({
               goodsId: state.activeGoodsId || p.goodsId,
               sku:
                 (state.selectedSize && state.selectedSize.skuCode) ||
@@ -26568,16 +25847,20 @@
               size: (state.selectedSize && state.selectedSize.name) || 'مقاس واحد',
               priceUsd: unitUsd,
               originalPriceUsd:
-                (d && d.originalPriceUsd) != null
-                  ? d.originalPriceUsd
-                  : p.originalPriceUsd,
+                state.selectedSize &&
+                state.selectedSize.originalPriceUsd &&
+                state.selectedSize.originalPriceUsd > 0
+                  ? state.selectedSize.originalPriceUsd
+                  : (d && d.originalPriceUsd) != null
+                    ? d.originalPriceUsd
+                    : p.originalPriceUsd,
               priceIqdDirect: unitIqdDirect,
               originalPriceIqdDirect: origIqdDirect,
               quantity: state.detailQuantity,
               liveStock: getSelectedSizeMaxStock(),
               image: imgs[state.activeImageIdx] || imgs[0] || p.image,
             });
-            state.detailJustAdded = true;
+            state.detailJustAdded = Boolean(addedOk);
             renderProductModal();
             return;
           }
@@ -27171,7 +26454,23 @@
                   typeof it.liveStock === 'number' && it.liveStock > 0
                     ? Math.min(99, it.liveStock)
                     : 99;
-                it.quantity = Math.min(cap, it.quantity + 1);
+                var totalVariantInCart = getCartQuantityForVariant(
+                  it.goodsId || it.productId,
+                  it.colorName,
+                  it.size,
+                  it.sku
+                );
+                if (totalVariantInCart >= cap) {
+                  showToast(
+                    'المتبقي من "' +
+                      brandClean(it.name || '').slice(0, 26) +
+                      '" لهذا القياس هو ' +
+                      cap +
+                      ' قطعة فقط.'
+                  );
+                } else {
+                  it.quantity = Math.min(cap, it.quantity + 1);
+                }
               }
             });
             persistCart(state.cartItems);
@@ -27410,6 +26709,12 @@
           } else if (t.id === 'admin-users-search') {
             state.adminUsersSearch = t.value;
             updateAdminUsersResultsInPlace();
+            if (window.__adminUsersSearchDebounce) {
+              clearTimeout(window.__adminUsersSearchDebounce);
+            }
+            window.__adminUsersSearchDebounce = setTimeout(function () {
+              void loadAdminUsers({ q: state.adminUsersSearch, silent: true });
+            }, 300);
           } else if (t.id === 'ap-image-url') {
             if (
               state.adminProductImageUpload &&

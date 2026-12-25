@@ -401,6 +401,10 @@
         "walletUsedIqd": {
           "type": "integer"
         },
+        "walletDeductionBreakdown": {
+          "type": "object",
+          "description": "Exact breakdown of cashback vs permanent wallet funds and spent grant IDs deducted for atomic reversal on order cancellation"
+        },
         "depositPercent": {
           "type": "integer"
         },
@@ -631,7 +635,7 @@
         "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
         "amountIqd": { "type": "integer" },
         "reason": { "type": "string", "minLength": 2, "maxLength": 240 },
-        "kind": { "type": "string", "enum": ["referral_reward", "compensation", "admin_topup", "cashback"] },
+        "kind": { "type": "string", "enum": ["referral_reward", "compensation", "admin_topup", "cashback", "deduction", "refund"] },
         "orderId": { "type": "string", "maxLength": 64 },
         "expiresAt": { "type": ["string", "null"], "format": "date-time" },
         "createdAt": { "type": "string", "format": "date-time" }

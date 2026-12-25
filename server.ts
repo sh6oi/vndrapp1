@@ -4,8 +4,16 @@ import type { Request, Response } from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import multer from 'multer';
-import { initializeApp as initFirebaseAdminApp, getApps as getFirebaseAdminApps, getApp as getFirebaseAdminApp } from 'firebase-admin/app';
+import {
+  initializeApp as initFirebaseAdminApp,
+  getApps as getFirebaseAdminApps,
+  getApp as getFirebaseAdminApp,
+  cert,
+  applicationDefault,
+  type ServiceAccount,
+} from 'firebase-admin/app';
 import { getAuth as getFirebaseAdminAuth } from 'firebase-admin/auth';
+import { registerWalletAndOrderRoutes } from './server/walletOrders.ts';
 import { createServer as createViteServer } from 'vite';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
@@ -14,6 +22,8 @@ import { GoogleGenAI } from '@google/genai';
 import {
   CORE_SHEIN_CHANNELS,
   applySyncedStockToItems,
+  checkCartStockBatch,
+  checkProductStockRealtime,
   createSheinShareCartLink,
   fetchSheinCatalogPage,
   fetchSheinProductDetail,
@@ -25,19 +35,68 @@ import {
   syncBatchLiveStock,
   verifyItemsLiveStockFast,
 } from './server/sheinCatalog.ts';
+import {
+  PRICING_CONFIG,
+  calculateIqdPrice,
+  calculateDiscountInfo,
+  convertCurrencyAmountToUsd,
+} from './shared/pricingConfig.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const FIREBASE_PROJECT_ID = 'gen-lang-client-0516637607';
+let FIREBASE_PROJECT_ID = 'gen-lang-client-0516637607';
+let FIRESTORE_DATABASE_ID = 'ai-studio-vndrapp1-53eedd4f-77b2-4286-a42f-a2635ae169c0';
+try {
+  const fbCfgPath = path.resolve(__dirname, 'firebase-applet-config.json');
+  const fbCfgRaw = JSON.parse(fs.readFileSync(fbCfgPath, 'utf8')) as {
+    projectId?: string;
+    firestoreDatabaseId?: string;
+  };
+  if (fbCfgRaw.projectId) FIREBASE_PROJECT_ID = String(fbCfgRaw.projectId).trim();
+  if (fbCfgRaw.firestoreDatabaseId) {
+    FIRESTORE_DATABASE_ID = String(fbCfgRaw.firestoreDatabaseId).trim();
+  }
+} catch {
+  // fallback to defaults
+}
+
 const ADMIN_EMAIL = 'goosiq10@gmail.com';
 const R2_WORKER_URL = (
   process.env.R2_WORKER_URL || 'https://asiaex-image-api.goosiq10.workers.dev'
 ).replace(/\/+$/, '');
 
-const adminApp = getFirebaseAdminApps().length
-  ? getFirebaseAdminApp()
-  : initFirebaseAdminApp({ projectId: FIREBASE_PROJECT_ID });
+function createFirebaseAdminApp() {
+  if (getFirebaseAdminApps().length > 0) {
+    return getFirebaseAdminApp();
+  }
+  const rawSaJson = (process.env.FIREBASE_SERVICE_ACCOUNT_JSON || '').trim();
+  if (rawSaJson) {
+    try {
+      const parsed = JSON.parse(rawSaJson) as Record<string, unknown>;
+      if (typeof parsed.private_key === 'string') {
+        parsed.private_key = parsed.private_key.replace(/\\n/g, '\n');
+      }
+      const sa = parsed as unknown as ServiceAccount & { project_id?: string };
+      return initFirebaseAdminApp({
+        credential: cert(sa),
+        projectId: sa.project_id || FIREBASE_PROJECT_ID,
+      });
+    } catch (saErr) {
+      console.error('[firebase-admin] Failed to parse FIREBASE_SERVICE_ACCOUNT_JSON:', saErr);
+    }
+  }
+  try {
+    return initFirebaseAdminApp({
+      credential: applicationDefault(),
+      projectId: FIREBASE_PROJECT_ID,
+    });
+  } catch {
+    return initFirebaseAdminApp({ projectId: FIREBASE_PROJECT_ID });
+  }
+}
+
+const adminApp = createFirebaseAdminApp();
 const adminAuth = getFirebaseAdminAuth(adminApp);
 
 const DEFAULT_GEMINI_VISUAL_MODEL = 'gemini-3.5-flash-lite';
@@ -271,7 +330,7 @@ function normalizeR2ImageUrl(rawUrlOrKey: { url?: string; key?: string }): {
 }
 
 const PORT = Number(process.env.PORT) || 3000;
-const IQD_EXCHANGE_RATE = 1520;
+const IQD_EXCHANGE_RATE = PRICING_CONFIG.USD_TO_IQD;
 const PRICE_INCREASE_MULTIPLIER = 1;
 const USD_PRICE_MULTIPLIER = 1;
 const REQUEST_TIMEOUT_MS = 12_000;
@@ -284,6 +343,9 @@ const MOBILE_UA =
 interface RawSheinPrice {
   usdAmount?: string | number;
   amount?: string | number;
+  amountWithSymbol?: string;
+  symbol?: string;
+  currency?: string;
 }
 
 interface RawSheinProduct {
@@ -310,6 +372,8 @@ interface CartProductDto {
   image: string;
   priceUsd: number;
   originalPriceUsd: number | null;
+  priceIqd: number;
+  originalPriceIqd: number | null;
   quantity: number;
   available: boolean;
   productUrl: string | null;
@@ -547,9 +611,29 @@ function extractGroupFromHtml(html: string): {
 
 function parsePriceNumber(priceObj?: RawSheinPrice): number {
   if (!priceObj) return 0;
-  const raw = priceObj.usdAmount ?? priceObj.amount;
+  if (
+    priceObj.usdAmount !== undefined &&
+    priceObj.usdAmount !== null &&
+    String(priceObj.usdAmount).trim() !== ''
+  ) {
+    const usdNum =
+      typeof priceObj.usdAmount === 'number'
+        ? priceObj.usdAmount
+        : Number.parseFloat(String(priceObj.usdAmount));
+    if (Number.isFinite(usdNum) && usdNum >= 0) {
+      return Math.round(usdNum * 100) / 100;
+    }
+  }
+  const raw = priceObj.amount;
   const num = typeof raw === 'number' ? raw : Number.parseFloat(String(raw ?? ''));
-  return Number.isFinite(num) && num >= 0 ? Math.round(num * 100) / 100 : 0;
+  if (!Number.isFinite(num) || num < 0) return 0;
+  const sym = String(
+    priceObj.amountWithSymbol ?? priceObj.symbol ?? priceObj.currency ?? ''
+  );
+  if (/kwd|د\.ك|\bkd\b/i.test(sym)) {
+    return convertCurrencyAmountToUsd(num, 'KWD', PRICING_CONFIG.DEFAULT_KWD_TO_USD);
+  }
+  return Math.round(num * 100) / 100;
 }
 
 function normalizeProduct(raw: RawSheinProduct, index: number, available: boolean): CartProductDto {
@@ -569,6 +653,7 @@ function normalizeProduct(raw: RawSheinProduct, index: number, available: boolea
     Math.round(rawRetailPrice * USD_PRICE_MULTIPLIER * 100) / 100;
 
   const originalPriceUsd = retailPrice > unitPrice + 0.005 ? retailPrice : null;
+  const discInfo = calculateDiscountInfo(unitPrice, originalPriceUsd);
 
   const safeGoodsId = /^\d+$/.test(goodsId) ? goodsId : '';
 
@@ -582,11 +667,13 @@ function normalizeProduct(raw: RawSheinProduct, index: number, available: boolea
     variant: typeof raw.goodsAttr === 'string' ? raw.goodsAttr.trim() : '',
     image: sanitizeImageUrl(raw.goods_img),
     priceUsd: unitPrice,
-    originalPriceUsd,
+    originalPriceUsd: discInfo.originalPriceIqd ? originalPriceUsd : null,
+    priceIqd: discInfo.priceIqd,
+    originalPriceIqd: discInfo.originalPriceIqd,
     quantity: 1,
     available,
     productUrl: safeGoodsId
-      ? `https://m.shein.com/ar/product-p-${safeGoodsId}.html?countryCode=AE`
+      ? `${PRICING_CONFIG.SHEIN_REGION.siteHost}/product-p-${safeGoodsId}.html?countryCode=${PRICING_CONFIG.SHEIN_REGION.countryCode}`
       : null,
   };
 }
@@ -599,7 +686,7 @@ async function resolveCartGroupId(inputUrl: URL): Promise<{
   if (directGroupId) {
     return {
       groupId: directGroupId,
-      localCountry: 'AE',
+      localCountry: PRICING_CONFIG.SHEIN_REGION.countryCode,
     };
   }
 
@@ -607,7 +694,7 @@ async function resolveCartGroupId(inputUrl: URL): Promise<{
     method: 'GET',
     headers: {
       'User-Agent': MOBILE_UA,
-      'Accept-Language': 'ar,en;q=0.9',
+      'Accept-Language': PRICING_CONFIG.SHEIN_REGION.acceptLanguage,
       Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
     },
   });
@@ -616,7 +703,7 @@ async function resolveCartGroupId(inputUrl: URL): Promise<{
   if (redirectedGroupId) {
     return {
       groupId: redirectedGroupId,
-      localCountry: 'AE',
+      localCountry: PRICING_CONFIG.SHEIN_REGION.countryCode,
     };
   }
 
@@ -624,7 +711,7 @@ async function resolveCartGroupId(inputUrl: URL): Promise<{
   if (extracted.groupId) {
     return {
       groupId: extracted.groupId,
-      localCountry: 'AE',
+      localCountry: PRICING_CONFIG.SHEIN_REGION.countryCode,
     };
   }
 
@@ -635,7 +722,7 @@ async function resolveCartGroupId(inputUrl: URL): Promise<{
         method: 'GET',
         headers: {
           'User-Agent': MOBILE_UA,
-          'Accept-Language': 'ar,en;q=0.9',
+          'Accept-Language': PRICING_CONFIG.SHEIN_REGION.acceptLanguage,
           Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
         },
       });
@@ -643,7 +730,7 @@ async function resolveCartGroupId(inputUrl: URL): Promise<{
       if (secondExtracted.groupId) {
         return {
           groupId: secondExtracted.groupId,
-          localCountry: 'AE',
+          localCountry: PRICING_CONFIG.SHEIN_REGION.countryCode,
         };
       }
     }
@@ -692,43 +779,49 @@ function serializeCookieMap(cookieMap: Map<string, string>): string {
 }
 
 async function fetchSheinCartData(groupId: string, localCountry: string) {
-  // UAE on SHEIN uses host "m.shein.com/ar" (siteUid="pwar", country_id=224, value="AE").
-  const uaeCountry = localCountry || 'AE';
+  // Kuwait on SHEIN uses host "m.shein.com/ar" (siteUid="pwar", country_id=117, value="KW").
+  const region = PRICING_CONFIG.SHEIN_REGION;
+  const kwCountry = localCountry || region.countryCode;
   const cookieMap = new Map<string, string>([
-    ['country_id', '224'],
-    ['countryCode', 'AE'],
-    ['country', 'AE'],
-    ['local_country', 'AE'],
-    ['currency', 'USD'],
-    ['language', 'ar'],
+    ['country_id', region.countryId],
+    ['countryCode', region.countryCode],
+    ['country', region.countryCode],
+    ['local_country', region.countryCode],
+    ['currency', region.currency],
+    ['language', region.language],
   ]);
 
-  const landingUrl = new URL('https://m.shein.com/ar/cart/share/landing');
+  const landingUrl = new URL(`${region.siteHost}/cart/share/landing`);
   landingUrl.searchParams.set('group_id', groupId);
-  landingUrl.searchParams.set('local_country', uaeCountry);
-  landingUrl.searchParams.set('countryCode', 'AE');
+  landingUrl.searchParams.set('local_country', kwCountry);
+  landingUrl.searchParams.set('countryCode', region.countryCode);
   landingUrl.searchParams.set('cart_share', '1');
 
   const landingRes = await safeSheinFetch(landingUrl, {
     method: 'GET',
     headers: {
       'User-Agent': MOBILE_UA,
-      'Accept-Language': 'ar-AE,ar;q=0.9,en;q=0.8',
+      'Accept-Language': region.acceptLanguage,
       Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
       Cookie: serializeCookieMap(cookieMap),
     },
   });
 
   mergeCookiesFromHeaders(cookieMap, landingRes.response.headers);
-  cookieMap.set('currency', 'USD');
+  cookieMap.set('currency', region.currency);
+  cookieMap.set('language', region.language);
+  cookieMap.set('country_id', region.countryId);
+  cookieMap.set('countryCode', region.countryCode);
+  cookieMap.set('country', region.countryCode);
+  cookieMap.set('local_country', region.countryCode);
 
   const csrfMatch = landingRes.text.match(/csrf_token['"]?\s*:\s*['"]([^'"]+)['"]/);
   const csrfToken = csrfMatch?.[1] || '';
 
-  // Explicitly bind the SHEIN session address to United Arab Emirates (countryId: 224)
+  // Explicitly bind the SHEIN session address to Kuwait (countryId: 117, value: KW)
   try {
     const updateAddressUrl = new URL(
-      'https://m.shein.com/ar/api/common/userInfoManager/update'
+      `${region.siteHost}/api/common/userInfoManager/update`
     );
     const updateRes = await safeSheinFetch(updateAddressUrl, {
       method: 'POST',
@@ -747,7 +840,7 @@ async function fetchSheinCartData(groupId: string, localCountry: string) {
         actionType: 'AddressList/setUserAddress',
         value: {
           addressId: '',
-          countryId: '224',
+          countryId: region.countryId,
           stateId: '',
           cityId: '',
           districtId: '',
@@ -755,20 +848,24 @@ async function fetchSheinCartData(groupId: string, localCountry: string) {
           city: '',
           district: '',
           postcode: '',
-          countryName: 'United Arab Emirates',
-          value: 'AE',
+          countryName: region.countryName,
+          value: region.countryCode,
         },
       }),
     });
     mergeCookiesFromHeaders(cookieMap, updateRes.response.headers);
-    cookieMap.set('currency', 'USD');
-    cookieMap.set('language', 'ar');
+    cookieMap.set('currency', region.currency);
+    cookieMap.set('language', region.language);
+    cookieMap.set('country_id', region.countryId);
+    cookieMap.set('countryCode', region.countryCode);
+    cookieMap.set('country', region.countryCode);
+    cookieMap.set('local_country', region.countryCode);
   } catch {
     // Proceed even if session address update endpoint is temporarily unavailable
   }
 
   const bffUrl = new URL(
-    'https://m.shein.com/ar/bff-api/order/cart/share/landing?_ver=1.1.8&_lang=ar'
+    `${region.siteHost}/bff-api/order/cart/share/landing?_ver=1.1.8&_lang=ar`
   );
 
   const apiRes = await safeSheinFetch(bffUrl, {
@@ -779,15 +876,15 @@ async function fetchSheinCartData(groupId: string, localCountry: string) {
       Accept: 'application/json, text/plain, */*',
       'x-requested-with': 'XMLHttpRequest',
       'x-csrf-token': csrfToken,
-      AppCurrency: 'USD',
-      AppLanguage: 'ar',
+      AppCurrency: region.currency,
+      AppLanguage: region.language,
       Cookie: serializeCookieMap(cookieMap),
       Origin: 'https://m.shein.com',
       Referer: landingUrl.toString(),
     },
     body: JSON.stringify({
       groupId,
-      localCountry: uaeCountry,
+      localCountry: kwCountry,
       userLocalSizeCountry: '',
     }),
   });
@@ -835,7 +932,10 @@ async function fetchSheinCartData(groupId: string, localCountry: string) {
   const totalUsd =
     Math.round(items.reduce((sum, item) => sum + item.priceUsd * item.quantity, 0) * 100) /
     100;
-  const totalIqd = Math.round(totalUsd * IQD_EXCHANGE_RATE * PRICE_INCREASE_MULTIPLIER);
+  const totalIqd = items.reduce(
+    (sum, item) => sum + (item.priceIqd || calculateIqdPrice(item.priceUsd)) * item.quantity,
+    0
+  );
 
   return {
     title: payload.info.title || 'سلة شي إن',
@@ -1212,7 +1312,7 @@ async function startServer() {
   app.use('/__/auth', proxyFirebaseAuthHelper);
   app.use('/__/firebase', proxyFirebaseAuthHelper);
 
-  app.use(express.json({ limit: '64kb' }));
+  app.use(express.json({ limit: '128kb' }));
 
   const generalApiLimiter = createRateLimiter('api', 300, 60_000);
   const sensitiveApiLimiter = createRateLimiter('sensitive', 25, 60_000);
@@ -2042,6 +2142,119 @@ async function startServer() {
     }
   });
 
+  const handleCheckStockRequest = async (req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+    const forceRefresh =
+      body.forceRefresh === true ||
+      body.force === true ||
+      req.query.forceRefresh === 'true' ||
+      req.query.force === 'true';
+
+    // Mode A: Batch cart/checkout validation (`items[]`)
+    if (Array.isArray(body.items)) {
+      const rawItems = body.items.slice(0, 40).map((entry: unknown) => {
+        const it = (entry && typeof entry === 'object' ? entry : {}) as Record<string, unknown>;
+        return {
+          goodsId: String(it.goodsId ?? it.productId ?? '').trim(),
+          skuCode: String(it.skuCode ?? it.sku ?? '').trim().slice(0, 40),
+          size: String(it.size ?? '').trim().slice(0, 60),
+          colorName: String(it.colorName ?? '').trim().slice(0, 60),
+          name: String(it.name ?? '').trim().slice(0, 120),
+          quantity: Math.max(1, Math.min(99, Math.trunc(Number(it.quantity) || 1))),
+        };
+      });
+      const validItems = rawItems.filter((it) => /^\d{4,20}$/.test(it.goodsId));
+      if (validItems.length === 0) {
+        res.status(400).json({
+          ok: false,
+          allAvailable: false,
+          error: 'معرّفات المنتجات غير صالحة للتحقق من المخزون.',
+        });
+        return;
+      }
+
+      try {
+        const result = await Promise.race([
+          checkCartStockBatch(validItems, forceRefresh),
+          new Promise<null>((resolve) => setTimeout(() => resolve(null), 4950)),
+        ]);
+        if (!result) {
+          res.status(504).json({
+            ok: false,
+            allAvailable: false,
+            verificationFailed: true,
+            error: 'انتهى وقت التحقق اللحظي من توفر المنتجات. يرجى المحاولة مرة أخرى.',
+            items: [],
+            stockByGoodsId: {},
+          });
+          return;
+        }
+        res.json(result);
+      } catch {
+        res.status(502).json({
+          ok: false,
+          allAvailable: false,
+          verificationFailed: true,
+          error: 'تعذر التحقق اللحظي من توفر المنتجات حالياً.',
+          items: [],
+          stockByGoodsId: {},
+        });
+      }
+      return;
+    }
+
+    // Mode B: Single product + optional sibling color options check
+    const rawGoodsId = String(body.goodsId ?? req.query.goodsId ?? '').trim();
+    if (!/^\d{4,20}$/.test(rawGoodsId)) {
+      res.status(400).json({
+        ok: false,
+        error: 'معرّف المنتج غير صحيح.',
+      });
+      return;
+    }
+    const rawColorIds = Array.isArray(body.colorGoodsIds) ? body.colorGoodsIds : [];
+    const colorGoodsIds = rawColorIds
+      .map((x: unknown) => String(x || '').trim())
+      .filter((id: string) => /^\d{4,20}$/.test(id))
+      .slice(0, 8);
+
+    try {
+      const result = await Promise.race([
+        checkProductStockRealtime({
+          goodsId: rawGoodsId,
+          forceRefresh,
+          colorGoodsIds,
+        }),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 4950)),
+      ]);
+      if (!result) {
+        res.status(forceRefresh ? 504 : 200).json({
+          ok: false,
+          fromCache: false,
+          staleFallback: !forceRefresh,
+          stock: null,
+          colorStocks: {},
+          error: 'انتهى وقت التحقق اللحظي من المخزون.',
+        });
+        return;
+      }
+      res.json(result);
+    } catch {
+      res.status(forceRefresh ? 502 : 200).json({
+        ok: false,
+        fromCache: false,
+        staleFallback: !forceRefresh,
+        stock: null,
+        colorStocks: {},
+        error: 'تعذر التحقق من المخزون حالياً.',
+      });
+    }
+  };
+
+  app.post('/api/check-stock', stockSyncLimiter, handleCheckStockRequest);
+  app.get('/api/check-stock', stockSyncLimiter, handleCheckStockRequest);
+
   app.post('/api/vndr/verify-prices', sensitiveApiLimiter, async (req: Request, res: Response) => {
     res.setHeader('Cache-Control', 'no-store');
     const caller = await requireVerifiedFirebaseUser(req);
@@ -2063,9 +2276,21 @@ async function startServer() {
       {
         priceUsd: number;
         originalPriceUsd: number | null;
+        priceIqd: number;
+        originalPriceIqd: number | null;
         inStock: boolean;
         stockCount?: number;
-        sizes?: Array<{ id: string; name: string; skuCode: string; stock: number; inStock: boolean }>;
+        sizes?: Array<{
+          id: string;
+          name: string;
+          skuCode: string;
+          stock: number;
+          inStock: boolean;
+          priceUsd?: number | null;
+          originalPriceUsd?: number | null;
+          priceIqd?: number | null;
+          originalPriceIqd?: number | null;
+        }>;
       }
     > = {};
     const missingIds: string[] = [];
@@ -2085,9 +2310,12 @@ async function startServer() {
         missingIds.slice(0, 12).map(async (gid) => {
           const detail = await fetchSheinProductDetail(gid, true, true);
           if (detail && detail.priceUsd > 0) {
+            const disc = calculateDiscountInfo(detail.priceUsd, detail.originalPriceUsd);
             prices[gid] = {
               priceUsd: detail.priceUsd,
-              originalPriceUsd: detail.originalPriceUsd,
+              originalPriceUsd: disc.originalPriceIqd ? detail.originalPriceUsd : null,
+              priceIqd: disc.priceIqd,
+              originalPriceIqd: disc.originalPriceIqd,
               inStock: detail.inStock !== false,
               stockCount: detail.stockCount,
               sizes: detail.sizes.map((s) => ({
@@ -2096,6 +2324,10 @@ async function startServer() {
                 skuCode: s.skuCode,
                 stock: s.stock,
                 inStock: s.inStock,
+                priceUsd: s.priceUsd,
+                originalPriceUsd: s.originalPriceUsd ?? null,
+                priceIqd: s.priceIqd ?? null,
+                originalPriceIqd: s.originalPriceIqd ?? null,
               })),
             };
           }
@@ -2116,13 +2348,32 @@ async function startServer() {
       const live = liveStockMap[gid];
       if (!live) continue;
       if (prices[gid]) {
+        const existingSizes = Array.isArray(prices[gid].sizes) ? prices[gid].sizes! : [];
         prices[gid].inStock = live.inStock;
         prices[gid].stockCount = live.stockCount;
-        prices[gid].sizes = live.sizes;
+        prices[gid].sizes = live.sizes.map((ls) => {
+          const matched = existingSizes.find(
+            (es) =>
+              (ls.skuCode && es.skuCode === ls.skuCode) ||
+              (ls.id && es.id === ls.id) ||
+              (ls.name && es.name === ls.name)
+          );
+          return matched
+            ? {
+                ...ls,
+                priceUsd: matched.priceUsd ?? null,
+                originalPriceUsd: matched.originalPriceUsd ?? null,
+                priceIqd: matched.priceIqd ?? null,
+                originalPriceIqd: matched.originalPriceIqd ?? null,
+              }
+            : ls;
+        });
       } else {
         prices[gid] = {
           priceUsd: 0,
           originalPriceUsd: null,
+          priceIqd: 0,
+          originalPriceIqd: null,
           inStock: live.inStock,
           stockCount: live.stockCount,
           sizes: live.sizes,
@@ -2212,7 +2463,7 @@ async function startServer() {
               'User-Agent':
                 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1',
               Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-              'Accept-Language': 'ar-AE,ar;q=0.9,en-US;q=0.8',
+              'Accept-Language': PRICING_CONFIG.SHEIN_REGION.acceptLanguage,
             },
           });
           goodsId = extractGoodsIdFromText(hop.finalUrl.toString());
@@ -2243,6 +2494,10 @@ async function startServer() {
         Array.isArray(detail.colors) && detail.colors[0]?.name
           ? detail.colors[0].name
           : '';
+      const disc = calculateDiscountInfo(
+        Number(detail.priceUsd || 0),
+        detail.originalPriceUsd ?? null
+      );
 
       res.json({
         goodsId,
@@ -2250,6 +2505,8 @@ async function startServer() {
         image: (Array.isArray(detail.images) ? detail.images[0] : '') || '',
         priceUsd: Number(detail.priceUsd || 0),
         originalPriceUsd: Number(detail.originalPriceUsd || detail.priceUsd || 0),
+        priceIqd: disc.priceIqd,
+        originalPriceIqd: disc.originalPriceIqd,
         sku: firstSku || detail.sku || '',
         size: firstSize,
         colorName: firstColor,
@@ -2258,7 +2515,7 @@ async function startServer() {
           inStock: s.inStock,
           skuCode: s.skuCode || '',
         })),
-        sheinUrl: `https://m.shein.com/ar/product-p-${encodeURIComponent(goodsId)}.html?countryCode=AE`,
+        sheinUrl: `${PRICING_CONFIG.SHEIN_REGION.siteHost}/product-p-${encodeURIComponent(goodsId)}.html?countryCode=${PRICING_CONFIG.SHEIN_REGION.countryCode}`,
       });
     } catch {
       res.status(502).json({
@@ -2288,17 +2545,19 @@ async function startServer() {
     const promoDiscountPercent = 0;
 
     const totalCount = items.reduce((sum, item) => sum + item.quantity, 0);
-    const originalUsd = items.reduce(
-      (sum, item) => sum + (item.originalPriceUsd ?? item.priceUsd) * item.quantity,
-      0
-    );
     const saleUsd = items.reduce(
       (sum, item) => sum + item.priceUsd * item.quantity,
       0
     );
     const afterPromoUsd = Math.round(saleUsd * 100) / 100;
-    const subtotalOriginalIqd = Math.round(originalUsd * IQD_EXCHANGE_RATE * PRICE_INCREASE_MULTIPLIER);
-    const totalAfterDiscountIqd = Math.round(afterPromoUsd * IQD_EXCHANGE_RATE * PRICE_INCREASE_MULTIPLIER);
+    let subtotalOriginalIqd = 0;
+    let totalAfterDiscountIqd = 0;
+    for (const item of items) {
+      const disc = calculateDiscountInfo(item.priceUsd, item.originalPriceUsd);
+      const unitOrig = disc.originalPriceIqd ?? disc.priceIqd;
+      subtotalOriginalIqd += unitOrig * item.quantity;
+      totalAfterDiscountIqd += disc.priceIqd * item.quantity;
+    }
     const totalSavingsIqd = Math.max(0, subtotalOriginalIqd - totalAfterDiscountIqd);
 
     let shareId = generateShareId();
@@ -2402,6 +2661,13 @@ async function startServer() {
         error: 'تعذر الاتصال بخادم المورد حالياً. يرجى المحاولة مرة أخرى بعد لحظات.',
       });
     }
+  });
+
+  registerWalletAndOrderRoutes(app, {
+    adminApp,
+    requireVerifiedFirebaseUser,
+    sensitiveApiLimiter,
+    firestoreDatabaseId: FIRESTORE_DATABASE_ID,
   });
 
   app.get('/firebase-applet-config.json', (_req: Request, res: Response) => {
