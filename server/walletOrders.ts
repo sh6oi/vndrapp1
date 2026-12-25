@@ -17,6 +17,7 @@ import {
   getIndexedCatalogItemPrice,
 } from './sheinCatalog.ts';
 import {
+  calculateCompareAtPrice,
   calculateIqdPrice,
   calculateOriginalIqdPrice,
 } from '../shared/pricingConfig.ts';
@@ -1215,7 +1216,7 @@ export function registerWalletAndOrderRoutes(app: Express, deps: WalletAndOrderD
     const rawReceiptUrl = typeof body.receiptImageUrl === 'string' ? body.receiptImageUrl.trim().slice(0, 500) : '';
     const rawReceiptKey = typeof body.receiptImageKey === 'string' ? body.receiptImageKey.trim().slice(0, 300) : '';
 
-    // 1. Live Stock Check & Authoritative SHEIN Price Resolution
+    // 1. Live Stock Check & Authoritative SHEIN Price Resolution (Graceful Fallback on timeouts/unmatched)
     const sheinItems = parsedItems.filter((it) => !it.isCustom && SHEIN_NUMERIC_ID_RE.test(it.goodsId));
     if (sheinItems.length > 0) {
       try {
@@ -1231,40 +1232,39 @@ export function registerWalletAndOrderRoutes(app: Express, deps: WalletAndOrderD
           true
         );
 
-        if (stockReport.verificationFailed || !stockReport.ok || !stockReport.allAvailable) {
-          const problem = Array.isArray(stockReport.items)
-            ? stockReport.items.find((r) => !r.ok)
-            : null;
-          let errMsg =
-            'تعذر التحقق اللحظي من توفر المنتجات لدى المورد حالياً. يرجى المحاولة مرة أخرى.';
-          if (problem) {
-            const meta: string[] = [];
-            if (problem.colorName) meta.push(`اللون: ${problem.colorName}`);
-            if (problem.size) meta.push(`القياس: ${problem.size}`);
-            const metaTxt = meta.length > 0 ? ` (${meta.join(' · ')})` : '';
-            if (!problem.inStock || problem.availableStock <= 0) {
-              errMsg = `المنتج "${problem.name}"${metaTxt} نفدت كميته حالياً لدى المورد ولا يمكن إتمام طلبه. يرجى حذفه من السلة للمتابعة.`;
-            } else {
-              errMsg = `الكمية المطلوبة من "${problem.name}"${metaTxt} هي ${problem.variantTotalQty}، بينما المتبقي حالياً هو ${problem.availableStock} قطعة فقط. يرجى تعديل الكمية في السلة للمتابعة.`;
-            }
-          }
+        const confirmedProblem = Array.isArray(stockReport.items)
+          ? stockReport.items.find(
+              (r) =>
+                r.confirmedOutOfStock === true ||
+                (r.checked === true && r.confirmedInsufficient === true)
+            )
+          : null;
+
+        if (confirmedProblem) {
+          const meta: string[] = [];
+          if (confirmedProblem.colorName) meta.push(`اللون: ${confirmedProblem.colorName}`);
+          if (confirmedProblem.size) meta.push(`القياس: ${confirmedProblem.size}`);
+          const metaTxt = meta.length > 0 ? ` (${meta.join(' · ')})` : '';
+          const errMsg =
+            confirmedProblem.confirmedOutOfStock || confirmedProblem.availableStock <= 0
+              ? `المنتج "${confirmedProblem.name}"${metaTxt} نفدت كميته حالياً لدى المورد ولا يمكن إتمام طلبه. يرجى حذفه من السلة للمتابعة.`
+              : `الكمية المطلوبة من "${confirmedProblem.name}"${metaTxt} هي ${confirmedProblem.variantTotalQty}، بينما المتبقي حالياً هو ${confirmedProblem.availableStock} قطعة فقط. يرجى تعديل الكمية في السلة للمتابعة.`;
           res.status(409).json({
             error: errMsg,
             code: 'STOCK_UNAVAILABLE',
             stockReport: {
-              allAvailable: stockReport.allAvailable,
-              verificationFailed: stockReport.verificationFailed,
+              allAvailable: false,
+              verificationFailed: Boolean(stockReport.verificationFailed),
               items: stockReport.items,
             },
           });
           return;
         }
+        if (stockReport.verificationFailed) {
+          console.info('[api/orders/create] Proceeding with checkout under graceful stock fallback');
+        }
       } catch (stockErr) {
-        console.error('[api/orders/create] stock check error:', stockErr);
-        res.status(502).json({
-          error: 'تعذر التحقق اللحظي من توفر المنتجات لدى المورد حالياً. يرجى المحاولة مرة أخرى.',
-        });
-        return;
+        console.info('[api/orders/create] stock check error — graceful fallback proceeding:', stockErr);
       }
     }
 
@@ -1399,7 +1399,9 @@ export function registerWalletAndOrderRoutes(app: Express, deps: WalletAndOrderD
               pData.originalPriceIqd != null && Number(pData.originalPriceIqd) > unitSaleIqd
                 ? roundUpTo250Server(Math.round(Number(pData.originalPriceIqd)))
                 : null;
-            unitOrigIqd = pOrig && pOrig > unitSaleIqd ? pOrig : unitSaleIqd;
+            unitOrigIqd =
+              calculateCompareAtPrice(it.goodsId, unitSaleIqd, pOrig) ??
+              (pOrig && pOrig > unitSaleIqd ? pOrig : unitSaleIqd);
             priceIqdDirect = unitSaleIqd;
             originalPriceIqdDirect = pOrig;
             itemPriceUsd = Math.round((unitSaleIqd / 1560) * 10000) / 10000;
@@ -1421,11 +1423,16 @@ export function registerWalletAndOrderRoutes(app: Express, deps: WalletAndOrderD
             if (Array.isArray(srvP.sizes) && srvP.sizes.length > 0) {
               const cleanSku = it.sku.trim();
               const cleanSize = it.size.trim().toLowerCase();
-              matchedSize = srvP.sizes.find(
-                (sz) =>
-                  (cleanSku && String(sz.skuCode || '').trim() === cleanSku) ||
-                  (cleanSize && String(sz.name || '').trim().toLowerCase() === cleanSize)
-              );
+              const cleanColor = it.colorName.trim().toLowerCase();
+              matchedSize =
+                srvP.sizes.find(
+                  (sz) =>
+                    (cleanSku && String(sz.skuCode || '').trim() === cleanSku) ||
+                    (cleanSize && String(sz.name || '').trim().toLowerCase() === cleanSize)
+                ) ||
+                (cleanColor && cleanColor !== 'كما في الصورة' && (!cleanSize || cleanSize === 'مقاس واحد')
+                  ? srvP.sizes.find((sz) => String(sz.name || '').trim().toLowerCase() === cleanColor)
+                  : undefined);
             }
             itemPriceUsd =
               matchedSize && Number(matchedSize.priceUsd) > 0
@@ -1439,7 +1446,9 @@ export function registerWalletAndOrderRoutes(app: Express, deps: WalletAndOrderD
                   : null;
             unitSaleIqd = calculateIqdPrice(itemPriceUsd);
             const calcOrig = calculateOriginalIqdPrice(itemOrigUsd, unitSaleIqd);
-            unitOrigIqd = calcOrig && calcOrig > unitSaleIqd ? calcOrig : unitSaleIqd;
+            unitOrigIqd =
+              calculateCompareAtPrice(it.goodsId, unitSaleIqd, calcOrig) ??
+              (calcOrig && calcOrig > unitSaleIqd ? calcOrig : unitSaleIqd);
           }
 
           if (unitSaleIqd <= 0) {

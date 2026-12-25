@@ -27,6 +27,12 @@ export const PRICING_CONFIG = {
     acceptLanguage: 'ar-KW,ar;q=0.9,en;q=0.8',
     siteHost: 'https://m.shein.com/ar',
   },
+  PROMO_COMPARE_AT: {
+    ENABLED: true,
+    MIN_MULTIPLIER: 2.35,
+    MAX_MULTIPLIER: 2.65,
+    ROUND_STEP_IQD: 250,
+  },
   TIERS: [
     {
       id: 'tier_under_3',
@@ -98,6 +104,59 @@ export function roundUpToIqdStep(
   const safeStep = Number.isFinite(step) && step > 0 ? step : 250;
   const normalized = Math.round(num * 1000) / 1000;
   return Math.ceil(normalized / safeStep) * safeStep;
+}
+
+/**
+ * Deterministic 32-bit FNV-1a hash helper used to derive a stable per-product
+ * promotional multiplier (never random across reloads).
+ */
+function hashProductKeyRatio(key: string): number {
+  const input = String(key || '').trim() || 'vndr-default';
+  let h = 2166136261;
+  for (let i = 0; i < input.length; i++) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return ((h >>> 0) % 10001) / 10000;
+}
+
+/**
+ * Computes a deterministic promotional compare-at price (crossed-out price) in IQD
+ * rounded UP to 250 IQD steps (ending in 000 / 250 / 500 / 750).
+ * Preserves any genuine SHEIN original price when higher than the promotional anchor.
+ * NEVER affects actual sale prices, cart totals, deposits, referrals, or cashback.
+ */
+export function calculateCompareAtPrice(
+  productKeyOrGoodsId: string | number | null | undefined,
+  salePriceIqd: number,
+  sheinOriginalIqd?: number | null
+): number | null {
+  const sale = Math.round(Number(salePriceIqd) || 0);
+  if (!Number.isFinite(sale) || sale <= 0) return null;
+
+  const step = PRICING_CONFIG.PROMO_COMPARE_AT.ROUND_STEP_IQD;
+  const rawRealOrig =
+    sheinOriginalIqd !== null && sheinOriginalIqd !== undefined
+      ? Number(sheinOriginalIqd)
+      : 0;
+  const validRealOrig =
+    Number.isFinite(rawRealOrig) && rawRealOrig > sale
+      ? roundUpToIqdStep(rawRealOrig, step)
+      : 0;
+
+  if (!PRICING_CONFIG.PROMO_COMPARE_AT.ENABLED) {
+    return validRealOrig > sale ? validRealOrig : null;
+  }
+
+  const minMul = PRICING_CONFIG.PROMO_COMPARE_AT.MIN_MULTIPLIER;
+  const maxMul = PRICING_CONFIG.PROMO_COMPARE_AT.MAX_MULTIPLIER;
+  const key = String(productKeyOrGoodsId ?? '').trim() || String(sale);
+  const ratio = hashProductKeyRatio(key);
+  const multiplier = minMul + ratio * Math.max(0, maxMul - minMul);
+  const promoOrig = roundUpToIqdStep(sale * multiplier, step);
+
+  const finalOrig = Math.max(promoOrig, validRealOrig);
+  return finalOrig > sale ? finalOrig : roundUpToIqdStep(sale * minMul, step);
 }
 
 /**
@@ -194,7 +253,8 @@ export function calculateOriginalIqdPrice(
 
 export function calculateDiscountInfo(
   saleUsdPrice: number,
-  originalUsdPrice: number | null | undefined
+  originalUsdPrice: number | null | undefined,
+  productKeyOrGoodsId?: string | number | null
 ): {
   priceIqd: number;
   originalPriceIqd: number | null;
@@ -202,13 +262,19 @@ export function calculateDiscountInfo(
   discountPercent: number;
 } {
   const priceIqd = calculateIqdPrice(saleUsdPrice);
-  const originalPriceIqd =
+  const sheinOrigIqd =
     priceIqd > 0 &&
     originalUsdPrice !== null &&
     originalUsdPrice !== undefined &&
     Number(originalUsdPrice) > Number(saleUsdPrice) + 0.005
       ? calculateOriginalIqdPrice(originalUsdPrice, priceIqd)
       : null;
+
+  const originalPriceIqd = calculateCompareAtPrice(
+    productKeyOrGoodsId ?? String(priceIqd),
+    priceIqd,
+    sheinOrigIqd
+  );
 
   if (!originalPriceIqd || originalPriceIqd <= priceIqd || priceIqd <= 0) {
     return {

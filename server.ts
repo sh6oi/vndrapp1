@@ -653,9 +653,8 @@ function normalizeProduct(raw: RawSheinProduct, index: number, available: boolea
     Math.round(rawRetailPrice * USD_PRICE_MULTIPLIER * 100) / 100;
 
   const originalPriceUsd = retailPrice > unitPrice + 0.005 ? retailPrice : null;
-  const discInfo = calculateDiscountInfo(unitPrice, originalPriceUsd);
-
   const safeGoodsId = /^\d+$/.test(goodsId) ? goodsId : '';
+  const discInfo = calculateDiscountInfo(unitPrice, originalPriceUsd, safeGoodsId || skuCode || goodsId);
 
   return {
     id: `${goodsId || 'item'}-${skuCode || index}`,
@@ -667,7 +666,7 @@ function normalizeProduct(raw: RawSheinProduct, index: number, available: boolea
     variant: typeof raw.goodsAttr === 'string' ? raw.goodsAttr.trim() : '',
     image: sanitizeImageUrl(raw.goods_img),
     priceUsd: unitPrice,
-    originalPriceUsd: discInfo.originalPriceIqd ? originalPriceUsd : null,
+    originalPriceUsd: originalPriceUsd,
     priceIqd: discInfo.priceIqd,
     originalPriceIqd: discInfo.originalPriceIqd,
     quantity: 1,
@@ -2137,7 +2136,8 @@ async function startServer() {
     try {
       const stock = await syncBatchLiveStock(ids, forceFresh);
       res.json({ stock });
-    } catch {
+    } catch (err) {
+      console.info('[/api/vndr/stock/sync] batch skipped:', err instanceof Error ? err.message : err);
       res.json({ stock: {} });
     }
   });
@@ -2151,7 +2151,7 @@ async function startServer() {
       req.query.forceRefresh === 'true' ||
       req.query.force === 'true';
 
-    // Mode A: Batch cart/checkout validation (`items[]`)
+    // Mode A: Batch cart/checkout validation (`items[]`) — strict Graceful Fallback on timeout/errors
     if (Array.isArray(body.items)) {
       const rawItems = body.items.slice(0, 40).map((entry: unknown) => {
         const it = (entry && typeof entry === 'object' ? entry : {}) as Record<string, unknown>;
@@ -2174,32 +2174,48 @@ async function startServer() {
         return;
       }
 
+      const buildFallbackResponse = (reason: string) => {
+        console.info(`[/api/check-stock] Graceful fallback (${reason}) for ${validItems.length} items`);
+        return {
+          ok: true,
+          allAvailable: true,
+          fromCache: false,
+          verificationFailed: true,
+          fallback: true,
+          items: validItems.map((it) => ({
+            goodsId: it.goodsId,
+            skuCode: it.skuCode,
+            size: it.size,
+            colorName: it.colorName,
+            name: it.name,
+            requestedQty: it.quantity,
+            variantTotalQty: it.quantity,
+            availableStock: 99,
+            inStock: true,
+            insufficient: false,
+            confirmedOutOfStock: false,
+            confirmedInsufficient: false,
+            stockKnown: false,
+            ok: true,
+            checked: false,
+          })),
+          stockByGoodsId: {},
+        };
+      };
+
       try {
         const result = await Promise.race([
           checkCartStockBatch(validItems, forceRefresh),
           new Promise<null>((resolve) => setTimeout(() => resolve(null), 4950)),
         ]);
         if (!result) {
-          res.status(504).json({
-            ok: false,
-            allAvailable: false,
-            verificationFailed: true,
-            error: 'انتهى وقت التحقق اللحظي من توفر المنتجات. يرجى المحاولة مرة أخرى.',
-            items: [],
-            stockByGoodsId: {},
-          });
+          res.json(buildFallbackResponse('timeout'));
           return;
         }
         res.json(result);
-      } catch {
-        res.status(502).json({
-          ok: false,
-          allAvailable: false,
-          verificationFailed: true,
-          error: 'تعذر التحقق اللحظي من توفر المنتجات حالياً.',
-          items: [],
-          stockByGoodsId: {},
-        });
+      } catch (err) {
+        console.info('[/api/check-stock] batch fallback:', err instanceof Error ? err.message : err);
+        res.json(buildFallbackResponse('error'));
       }
       return;
     }
@@ -2229,6 +2245,7 @@ async function startServer() {
         new Promise<null>((resolve) => setTimeout(() => resolve(null), 4950)),
       ]);
       if (!result) {
+        console.info(`[/api/check-stock] single product timeout goodsId=${rawGoodsId}`);
         res.status(forceRefresh ? 504 : 200).json({
           ok: false,
           fromCache: false,
@@ -2240,7 +2257,8 @@ async function startServer() {
         return;
       }
       res.json(result);
-    } catch {
+    } catch (err) {
+      console.info(`[/api/check-stock] single product error goodsId=${rawGoodsId}:`, err instanceof Error ? err.message : err);
       res.status(forceRefresh ? 502 : 200).json({
         ok: false,
         fromCache: false,
@@ -2310,10 +2328,10 @@ async function startServer() {
         missingIds.slice(0, 12).map(async (gid) => {
           const detail = await fetchSheinProductDetail(gid, true, true);
           if (detail && detail.priceUsd > 0) {
-            const disc = calculateDiscountInfo(detail.priceUsd, detail.originalPriceUsd);
+            const disc = calculateDiscountInfo(detail.priceUsd, detail.originalPriceUsd, gid);
             prices[gid] = {
               priceUsd: detail.priceUsd,
-              originalPriceUsd: disc.originalPriceIqd ? detail.originalPriceUsd : null,
+              originalPriceUsd: detail.originalPriceUsd,
               priceIqd: disc.priceIqd,
               originalPriceIqd: disc.originalPriceIqd,
               inStock: detail.inStock !== false,
@@ -2496,7 +2514,8 @@ async function startServer() {
           : '';
       const disc = calculateDiscountInfo(
         Number(detail.priceUsd || 0),
-        detail.originalPriceUsd ?? null
+        detail.originalPriceUsd ?? null,
+        goodsId
       );
 
       res.json({
@@ -2553,7 +2572,7 @@ async function startServer() {
     let subtotalOriginalIqd = 0;
     let totalAfterDiscountIqd = 0;
     for (const item of items) {
-      const disc = calculateDiscountInfo(item.priceUsd, item.originalPriceUsd);
+      const disc = calculateDiscountInfo(item.priceUsd, item.originalPriceUsd, item.goodsId || item.sku || '');
       const unitOrig = disc.originalPriceIqd ?? disc.priceIqd;
       subtotalOriginalIqd += unitOrig * item.quantity;
       totalAfterDiscountIqd += disc.priceIqd * item.quantity;

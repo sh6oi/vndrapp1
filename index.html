@@ -8313,6 +8313,12 @@
             language: 'ar',
             currency: 'USD',
           },
+          PROMO_COMPARE_AT: {
+            ENABLED: true,
+            MIN_MULTIPLIER: 2.35,
+            MAX_MULTIPLIER: 2.65,
+            ROUND_STEP_IQD: 250,
+          },
           TIERS: [
             {
               id: 'tier_under_3',
@@ -9129,6 +9135,10 @@
             delete copy.priceIqd;
             delete copy.originalPriceIqd;
           }
+          if (copy.confirmedOutOfStock !== true) {
+            delete copy.liveOutOfStock;
+            delete copy.confirmedOutOfStock;
+          }
           return copy;
         }
 
@@ -9274,6 +9284,47 @@
           return origIqd;
         }
 
+        function hashProductKeyRatio(key) {
+          var input = String(key || '').trim() || 'vndr-default';
+          var h = 2166136261;
+          for (var i = 0; i < input.length; i++) {
+            h ^= input.charCodeAt(i);
+            h = Math.imul(h, 16777619);
+          }
+          return ((h >>> 0) % 10001) / 10000;
+        }
+
+        function calculateCompareAtPrice(productKeyOrGoodsId, salePriceIqd, sheinOriginalIqd) {
+          var sale = Math.round(Number(salePriceIqd) || 0);
+          if (!Number.isFinite(sale) || sale <= 0) return null;
+          var cfg = PRICING_CONFIG.PROMO_COMPARE_AT || {
+            ENABLED: true,
+            MIN_MULTIPLIER: 2.35,
+            MAX_MULTIPLIER: 2.65,
+            ROUND_STEP_IQD: 250,
+          };
+          var step = cfg.ROUND_STEP_IQD || PRICING_CONFIG.ROUND_STEP_IQD || 250;
+          var rawRealOrig =
+            sheinOriginalIqd !== null && sheinOriginalIqd !== undefined
+              ? Number(sheinOriginalIqd)
+              : 0;
+          var validRealOrig =
+            Number.isFinite(rawRealOrig) && rawRealOrig > sale
+              ? roundUpTo250Iqd(rawRealOrig, step)
+              : 0;
+          if (!cfg.ENABLED) {
+            return validRealOrig > sale ? validRealOrig : null;
+          }
+          var minMul = Number(cfg.MIN_MULTIPLIER) || 2.35;
+          var maxMul = Number(cfg.MAX_MULTIPLIER) || 2.65;
+          var key = String(productKeyOrGoodsId == null ? '' : productKeyOrGoodsId).trim() || String(sale);
+          var ratio = hashProductKeyRatio(key);
+          var multiplier = minMul + ratio * Math.max(0, maxMul - minMul);
+          var promoOrig = roundUpTo250Iqd(sale * multiplier, step);
+          var finalOrig = Math.max(promoOrig, validRealOrig);
+          return finalOrig > sale ? finalOrig : roundUpTo250Iqd(sale * minMul, step);
+        }
+
         function applyPriceIncreaseIqd(iqd) {
           return Math.round((Number(iqd) || 0) * PRICE_INCREASE_MULTIPLIER);
         }
@@ -9357,13 +9408,15 @@
 
         function itemOrigUnitIqd(it) {
           if (!it) return null;
+          var saleUnit = itemUnitIqd(it);
+          if (saleUnit <= 0) return null;
           var baseOrig = rawItemOrigUnitIqd(it);
           if (CLOTHING_DISCOUNT_PERCENT > 0 && isClothingItem(it)) {
             var baseSale = rawItemUnitIqd(it);
-            var effectiveOrig = Math.max(baseOrig || 0, baseSale || 0);
-            return effectiveOrig > 0 ? effectiveOrig : null;
+            baseOrig = Math.max(baseOrig || 0, baseSale || 0) || null;
           }
-          return baseOrig;
+          var productKey = String(it.goodsId || it.productId || it.sku || saleUnit);
+          return calculateCompareAtPrice(productKey, saleUnit, baseOrig);
         }
 
         function getEffectiveDiscountPercent(it) {
@@ -10086,7 +10139,15 @@
             } else {
               return [];
             }
-            return list.slice(0, 40).map(reanchorCartItem);
+            return list.slice(0, 40).map(function (rawItem) {
+              var anchored = reanchorCartItem(rawItem);
+              if (anchored && typeof anchored === 'object') {
+                delete anchored.liveOutOfStock;
+                delete anchored.confirmedOutOfStock;
+                delete anchored.liveStock;
+              }
+              return anchored;
+            });
           } catch (e) {
             return [];
           }
@@ -12601,13 +12662,19 @@
                   var lineGid = String((cartLine && (cartLine.goodsId || cartLine.productId)) || '');
                   var lineSku = String((cartLine && cartLine.sku) || '');
                   var lineSize = String((cartLine && cartLine.size) || '');
-                  if (
-                    lineGid === rItem.goodsId &&
-                    ((rItem.skuCode && lineSku === rItem.skuCode) ||
-                      normalizeSizeForStockMatch(lineSize) === normalizeSizeForStockMatch(rItem.size))
-                  ) {
-                    cartLine.liveOutOfStock = !rItem.inStock || rItem.availableStock <= 0;
-                    cartLine.liveStock = Math.max(0, Number(rItem.availableStock) || 0);
+                  var lineColor = String((cartLine && cartLine.colorName) || '');
+                  var matchesVariant =
+                    (rItem.skuCode && lineSku && lineSku === rItem.skuCode) ||
+                    (rItem.size && normalizeSizeForStockMatch(lineSize) === normalizeSizeForStockMatch(rItem.size)) ||
+                    (rItem.colorName && normalizeSizeForStockMatch(lineColor) === normalizeSizeForStockMatch(rItem.colorName));
+                  if (lineGid === rItem.goodsId && matchesVariant) {
+                    var isConfirmedLineOut = rItem.checked !== false && rItem.confirmedOutOfStock === true;
+                    cartLine.confirmedOutOfStock = isConfirmedLineOut;
+                    cartLine.liveOutOfStock = isConfirmedLineOut;
+                    cartLine.liveStock =
+                      rItem.checked !== false && typeof rItem.availableStock === 'number'
+                        ? Math.max(0, Number(rItem.availableStock) || 0)
+                        : null;
                   }
                 }
               }
@@ -17788,11 +17855,25 @@
           }
         }
 
-        function findMatchingLiveSize(sizesArr, sizeName, skuCode) {
+        function isRealClientSheinSku(code) {
+          var s = String(code || '').trim();
+          if (!s) return false;
+          return /^I[a-z0-9]{6,28}$/i.test(s) || /^\d{8,20}$/.test(s);
+        }
+
+        function isGenericOneSizeClient(raw) {
+          var n = normalizeSizeForStockMatch(raw);
+          return !n || n === 'مقاسواحد' || n === 'حجمواحد' || n === 'onesize' || n === 'freesize' || n === 'os';
+        }
+
+        function findMatchingLiveSize(sizesArr, sizeName, skuCode, colorName) {
           if (!Array.isArray(sizesArr) || sizesArr.length === 0) return null;
           var targetSku = String(skuCode || '').trim();
           var targetName = String(sizeName || '').trim().toLowerCase();
-          if (targetSku) {
+          var targetNorm = normalizeSizeForStockMatch(sizeName);
+          var targetColor = String(colorName || '').trim().toLowerCase();
+          var targetColorNorm = normalizeSizeForStockMatch(colorName || '');
+          if (targetSku && isRealClientSheinSku(targetSku)) {
             for (var i = 0; i < sizesArr.length; i++) {
               if (sizesArr[i] && String(sizesArr[i].skuCode || '').trim() === targetSku) {
                 return sizesArr[i];
@@ -17803,6 +17884,27 @@
             for (var j = 0; j < sizesArr.length; j++) {
               if (sizesArr[j] && String(sizesArr[j].name || '').trim().toLowerCase() === targetName) {
                 return sizesArr[j];
+              }
+            }
+          }
+          if (targetNorm) {
+            for (var k = 0; k < sizesArr.length; k++) {
+              if (sizesArr[k] && normalizeSizeForStockMatch(sizesArr[k].name || '') === targetNorm) {
+                return sizesArr[k];
+              }
+            }
+          }
+          if (targetColor && targetColor !== 'كما في الصورة' && targetColor !== 'default' && isGenericOneSizeClient(sizeName)) {
+            for (var c = 0; c < sizesArr.length; c++) {
+              if (sizesArr[c] && String(sizesArr[c].name || '').trim().toLowerCase() === targetColor) {
+                return sizesArr[c];
+              }
+            }
+            if (targetColorNorm) {
+              for (var cn = 0; cn < sizesArr.length; cn++) {
+                if (sizesArr[cn] && normalizeSizeForStockMatch(sizesArr[cn].name || '') === targetColorNorm) {
+                  return sizesArr[cn];
+                }
               }
             }
           }
@@ -17900,15 +18002,22 @@
             liveEntry.sizes.some(function (sz) {
               return sz && sz.inStock !== false && Number(sz.stock) > 0;
             });
+          var stockKnown = liveEntry.stockKnown !== false;
           var resolvedVariantAvailable =
-            typeof liveEntry.variantAvailable === 'boolean'
-              ? liveEntry.variantAvailable
-              : Array.isArray(liveEntry.sizes) && liveEntry.sizes.length > 0
-                ? hasLiveSize
-                : liveEntry.inStock !== false && (liveCountNum === null || liveCountNum > 0);
+            liveEntry.confirmedOutOfStock === true
+              ? false
+              : !stockKnown
+                ? true
+                : typeof liveEntry.variantAvailable === 'boolean'
+                  ? liveEntry.variantAvailable
+                  : Array.isArray(liveEntry.sizes) && liveEntry.sizes.length > 0
+                    ? hasLiveSize
+                    : liveEntry.inStock !== false && (liveCountNum === null || liveCountNum > 0);
           var catalogVisibleInStock =
-            liveEntry.inStock !== false &&
-            (liveCountNum === null || liveCountNum >= MIN_PRODUCT_STOCK);
+            !stockKnown ||
+            (liveEntry.confirmedOutOfStock !== true &&
+              liveEntry.inStock !== false &&
+              (liveCountNum === null || liveCountNum >= MIN_PRODUCT_STOCK));
           state.selectedProduct.inStock = resolvedVariantAvailable;
           if (liveCountNum !== null) {
             state.selectedProduct.stockCount = liveCountNum;
@@ -17927,7 +18036,9 @@
           }
           if (state.productDetail && state.productDetail.goodsId === liveEntry.goodsId) {
             state.productDetail.inStock = resolvedVariantAvailable;
-            state.productDetail.stockCount = Number(liveEntry.stockCount || 0);
+            if (liveCountNum !== null) {
+              state.productDetail.stockCount = liveCountNum;
+            }
             if (colorStocks && typeof colorStocks === 'object') {
               state.productDetail._colorStocks = Object.assign(
                 {},
@@ -17947,13 +18058,13 @@
                 return c;
               });
             }
-            if (Array.isArray(state.productDetail.sizes) && Array.isArray(liveEntry.sizes) && liveEntry.sizes.length > 0) {
+            if (stockKnown && Array.isArray(state.productDetail.sizes) && Array.isArray(liveEntry.sizes) && liveEntry.sizes.length > 0) {
               state.productDetail.sizes = state.productDetail.sizes.map(function (sz) {
-                if (!resolvedVariantAvailable) {
+                if (!resolvedVariantAvailable && liveEntry.confirmedOutOfStock === true) {
                   return Object.assign({}, sz, { stock: 0, inStock: false });
                 }
                 var m = findMatchingLiveSize(liveEntry.sizes, sz.name, sz.skuCode);
-                if (m) {
+                if (m && m.stockKnown !== false) {
                   return Object.assign({}, sz, {
                     skuCode: m.skuCode || sz.skuCode,
                     stock: m.stock,
@@ -18178,35 +18289,54 @@
           var qtyAdjusted = false;
           for (var ci = 0; ci < state.cartItems.length; ci++) {
             var item = state.cartItems[ci];
+            if (!item || item.isCustom) continue;
             var gid = String(item.goodsId || item.productId || '').trim();
             var live = stockMap[gid];
-            if (!live) continue;
-            var matchedSz = findMatchingLiveSize(live.sizes, item.size, item.sku);
+            // Strict Graceful Fallback: if no live entry or live stock is unknown/unverified, treat item as available
+            if (!live || live.stockKnown === false) {
+              if (item.liveOutOfStock || item.confirmedOutOfStock || item.liveStock !== null) {
+                item.liveOutOfStock = false;
+                item.confirmedOutOfStock = false;
+                item.liveStock = null;
+                changed = true;
+              }
+              continue;
+            }
+            var matchedSz = findMatchingLiveSize(live.sizes, item.size, item.sku, item.colorName);
             var hasAnyOption =
-              typeof live.variantAvailable === 'boolean'
-                ? live.variantAvailable
-                : Array.isArray(live.sizes) && live.sizes.length > 0
-                  ? live.sizes.some(function (sz) {
-                      return sz && sz.inStock !== false && sz.stock > 0;
-                    })
-                  : live.inStock !== false;
-            var isOut =
-              !hasAnyOption ||
-              (matchedSz && (!matchedSz.inStock || matchedSz.stock <= 0)) ||
-              (!matchedSz && Array.isArray(live.sizes) && live.sizes.length > 0);
-            var liveQty = isOut
+              live.confirmedOutOfStock === true
+                ? false
+                : typeof live.variantAvailable === 'boolean'
+                  ? live.variantAvailable
+                  : Array.isArray(live.sizes) && live.sizes.length > 0
+                    ? live.sizes.some(function (sz) {
+                        return sz && sz.inStock !== false && (sz.stock > 0 || sz.stockKnown === false);
+                      })
+                    : live.inStock !== false;
+            var confirmedProductOut = !hasAnyOption;
+            var matchedHasKnownStock = Boolean(matchedSz && matchedSz.stockKnown !== false);
+            var matchedConfirmedOut =
+              Boolean(matchedSz && matchedHasKnownStock && (!matchedSz.inStock || Number(matchedSz.stock) <= 0));
+            // NEVER mark as out of stock just because `!matchedSz` when product has live options in stock
+            var isConfirmedOut = Boolean(confirmedProductOut || matchedConfirmedOut);
+            var liveQty = isConfirmedOut
               ? 0
-              : matchedSz
+              : matchedSz && matchedHasKnownStock && typeof matchedSz.stock === 'number'
                 ? matchedSz.stock
-                : typeof live.stockCount === 'number'
-                  ? live.stockCount
+                : !Array.isArray(live.sizes) || live.sizes.length === 0
+                  ? (typeof live.stockCount === 'number' ? live.stockCount : null)
                   : null;
-            if (item.liveOutOfStock !== isOut || item.liveStock !== liveQty) {
-              item.liveOutOfStock = isOut;
+            if (
+              item.liveOutOfStock !== isConfirmedOut ||
+              item.confirmedOutOfStock !== isConfirmedOut ||
+              item.liveStock !== liveQty
+            ) {
+              item.liveOutOfStock = isConfirmedOut;
+              item.confirmedOutOfStock = isConfirmedOut;
               item.liveStock = liveQty;
               changed = true;
             }
-            if (!isOut && typeof liveQty === 'number' && liveQty > 0 && Number(item.quantity) > liveQty) {
+            if (!isConfirmedOut && typeof liveQty === 'number' && liveQty > 0 && Number(item.quantity) > liveQty) {
               item.quantity = liveQty;
               qtyAdjusted = true;
               changed = true;
@@ -19314,10 +19444,11 @@
           if (baseOrigUnitIqd != null && baseOrigUnitIqd <= unitIqd) {
             baseOrigUnitIqd = null;
           }
-          var origUnitIqd =
-            CLOTHING_DISCOUNT_PERCENT > 0 && itemIsClothing
-              ? Math.max(baseOrigUnitIqd || 0, rawSizeUnitIqd || 0)
-              : baseOrigUnitIqd;
+          if (CLOTHING_DISCOUNT_PERCENT > 0 && itemIsClothing) {
+            baseOrigUnitIqd = Math.max(baseOrigUnitIqd || 0, rawSizeUnitIqd || 0) || null;
+          }
+          var modalProductKey = String((itemForPricing && itemForPricing.goodsId) || (product && product.goodsId) || unitIqd);
+          var origUnitIqd = calculateCompareAtPrice(modalProductKey, unitIqd, baseOrigUnitIqd);
           var origLineIqd =
             origUnitIqd && origUnitIqd > unitIqd ? origUnitIqd * qty : null;
           var savingsIqd =
@@ -20062,8 +20193,15 @@
               origUnitIqd && origUnitIqd > itemUnitIqd(item)
                 ? origUnitIqd * qty
                 : null;
+            var lineSavingsIqd =
+              lineOrigIqd && lineOrigIqd > lineSaleIqd ? lineOrigIqd - lineSaleIqd : 0;
+            var itemDiscountPct =
+              lineOrigIqd && lineOrigIqd > lineSaleIqd
+                ? Math.max(1, Math.round((lineSavingsIqd / lineOrigIqd) * 100))
+                : getEffectiveDiscountPercent(item);
             var imgSrc = safeImgUrl(item.image);
             var swSrc = safeImgUrl(item.colorSwatch);
+            var showConfirmedOutBadge = Boolean(item.confirmedOutOfStock === true && item.liveOutOfStock === true);
 
             itemsHtml +=
               '<div style="padding:14px 0;display:flex;align-items:flex-start;gap:12px;' +
@@ -20100,7 +20238,7 @@
                   '</span>'
                 : '') +
               '</div>' +
-              (item.liveOutOfStock
+              (showConfirmedOutBadge
                 ? '<div style="margin-top:6px;display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:7px;background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;font-size:11px;font-weight:700;">نفذت الكمية حالياً — يرجى الحذف للمتابعة</div>'
                 : typeof item.liveStock === 'number' && item.liveStock > 0 && item.liveStock <= 10
                   ? '<div style="margin-top:5px;font-size:11px;font-weight:700;color:#b45309;" class="tabular-nums">المتبقي في المخزون: ' +
@@ -20109,12 +20247,27 @@
                     '</div>'
                   : '') +
               '<div style="margin-top:10px;display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
-              '<div><div style="font-size:14px;font-weight:700;" class="tabular-nums">' +
+              '<div style="min-width:0;">' +
+              '<div style="display:flex;align-items:baseline;flex-wrap:wrap;gap:6px;">' +
+              '<span style="font-size:14.5px;font-weight:800;color:' +
+              (lineOrigIqd && lineOrigIqd > lineSaleIqd ? '#b91c1c' : '#0f172a') +
+              ';" class="tabular-nums">' +
               escapeHtml(formatIqd(lineSaleIqd)) +
-              '</div>' +
+              '</span>' +
               (lineOrigIqd && lineOrigIqd > lineSaleIqd
-                ? '<div style="font-size:11px;color:#8e8e86;text-decoration:line-through;" class="tabular-nums">' +
+                ? '<span style="font-size:11px;color:#8e8e86;text-decoration:line-through;" class="tabular-nums">' +
                   escapeHtml(formatIqd(lineOrigIqd)) +
+                  '</span>'
+                : '') +
+              (itemDiscountPct > 0 && lineOrigIqd && lineOrigIqd > lineSaleIqd
+                ? '<span style="font-size:10px;font-weight:800;padding:1px 6px;border-radius:6px;background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;" class="tabular-nums">-' +
+                  itemDiscountPct +
+                  '%</span>'
+                : '') +
+              '</div>' +
+              (lineSavingsIqd >= 250
+                ? '<div style="margin-top:2px;font-size:10.5px;font-weight:700;color:#15803d;" class="tabular-nums">وفّرت ' +
+                  escapeHtml(formatIqd(lineSavingsIqd)) +
                   '</div>'
                 : '') +
               '</div>' +
@@ -20123,7 +20276,7 @@
               '<button type="button" class="stepper-btn cart-qty-plus" data-cart-key="' +
               escapeHtml(item.key) +
               '" aria-label="زيادة الكمية" style="width:32px;height:32px;"' +
-              (item.liveOutOfStock || (typeof item.liveStock === 'number' && qty >= item.liveStock) ? ' disabled' : '') +
+              (showConfirmedOutBadge || (typeof item.liveStock === 'number' && item.liveStock > 0 && qty >= item.liveStock) ? ' disabled' : '') +
               '>' +
               icon('plus', 14) +
               '</button><span style="width:28px;text-align:center;font-size:12px;font-weight:700;" class="tabular-nums">' +
