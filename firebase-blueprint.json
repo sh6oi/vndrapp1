@@ -17,8 +17,8 @@
           "maxLength": 100
         },
         "photoUrl": {
-          "type": "string",
-          "maxLength": 500
+          "type": ["string", "null"],
+          "maxLength": 1000
         },
         "role": {
           "type": "string",

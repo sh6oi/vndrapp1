@@ -11007,8 +11007,9 @@
           return 'FN' + clean;
         }
 
-        async function syncUserAccountDoc(user) {
+        async function syncUserAccountDoc(user, opts) {
           if (!fbDb || !user || !user.uid) return;
+          var syncOpts = opts || {};
           var path = 'users/' + user.uid;
           var userRef = doc(fbDb, 'users', user.uid);
           var safeDisplayName =
@@ -11146,7 +11147,11 @@
                 accountBannedAt: existingData.accountBannedAt || null,
               };
               if (cbTotalsSync.needsPrune) {
-                void pruneExpiredCashbackIfNeeded(user.uid, existingData);
+                if (syncOpts.awaitCashbackPrune) {
+                  await pruneExpiredCashbackIfNeeded(user.uid, existingData);
+                } else {
+                  void pruneExpiredCashbackIfNeeded(user.uid, existingData);
+                }
               }
             }
 
@@ -12322,7 +12327,7 @@
 
           // Ensure account wallet/first-order state and active promo/referral are fresh in Firestore
           try {
-            await syncUserAccountDoc(state.authUser);
+            await syncUserAccountDoc(state.authUser, { awaitCashbackPrune: true });
             if (!state.userAccountDoc) {
               throw new Error('ACCOUNT_SYNC_MISSING');
             }
@@ -12466,25 +12471,114 @@
             } catch (vpErr) {}
           }
 
-          if (!state.userAccountDoc) {
-            try {
-              await syncUserAccountDoc(state.authUser);
-            } catch (accSyncErr) {}
-          }
+          // Refresh verified token and sync authoritative user doc (awaiting any expired cashback prune)
+          try {
+            await state.authUser.getIdToken(false);
+          } catch (tokPreErr) {}
+
+          try {
+            await syncUserAccountDoc(state.authUser, { awaitCashbackPrune: true });
+          } catch (accSyncErr) {}
 
           if (
-            !state.ordersLoading &&
-            (!Array.isArray(state.orders) ||
-              state.orders.length === 0 ||
-              (state.userAccountDoc && !state.userAccountDoc.hasOrdersCountField))
+            !Array.isArray(state.orders) ||
+            state.orders.length === 0 ||
+            (state.userAccountDoc && !state.userAccountDoc.hasOrdersCountField)
           ) {
             try {
               await loadCustomerOrders();
             } catch (ordLoadErr) {}
           }
 
+          // Helper to read authoritative live users/{uid} state and lock all order numbers to it
+          async function readLiveCheckoutUserState() {
+            var uRef = doc(fbDb, 'users', state.authUser.uid);
+            var uSnap = await getDoc(uRef);
+            if (!uSnap.exists()) {
+              await syncUserAccountDoc(state.authUser, { awaitCashbackPrune: true });
+              uSnap = await getDoc(uRef);
+            }
+            if (!uSnap.exists()) {
+              throw new Error('ACCOUNT_DOC_MISSING');
+            }
+            var raw = uSnap.data() || {};
+            var cbCheck = getEffectiveUserWalletTotals(raw);
+            if (cbCheck.needsPrune) {
+              var pruned = await pruneExpiredCashbackIfNeeded(state.authUser.uid, raw);
+              if (pruned) {
+                var afterPruneSnap = await getDoc(uRef);
+                if (afterPruneSnap.exists()) {
+                  raw = afterPruneSnap.data() || raw;
+                }
+              }
+            }
+            var hasOrdCnt =
+              typeof raw.ordersCount === 'number' && Number.isFinite(raw.ordersCount);
+            var liveOrdCnt = hasOrdCnt ? Math.max(0, Math.round(raw.ordersCount)) : 0;
+            var liveWallet =
+              typeof raw.walletBalanceIqd === 'number' && Number.isFinite(raw.walletBalanceIqd)
+                ? Math.max(0, Math.round(raw.walletBalanceIqd))
+                : 0;
+            var liveCbTotals = getEffectiveUserWalletTotals(raw);
+            var normalizedUser = {
+              uid: state.authUser.uid,
+              displayName: String(raw.displayName || state.authUser.displayName || 'عميل فندر'),
+              role: String(raw.role || 'customer'),
+              referralCode: String(raw.referralCode || buildUserReferralCode(state.authUser.uid)),
+              walletBalanceIqd: liveWallet,
+              cashbackBalanceIqd: liveCbTotals.storedCashbackIqd,
+              cashbackGrants: Array.isArray(raw.cashbackGrants) ? raw.cashbackGrants : [],
+              cashbackMaxExpiresAt: raw.cashbackMaxExpiresAt || null,
+              firstOrderUsed: raw.firstOrderUsed === true,
+              referralCodeUsed: raw.referralCodeUsed === true,
+              usedReferralCode: raw.usedReferralCode ? String(raw.usedReferralCode) : '',
+              lastReferralOrderId: raw.lastReferralOrderId ? String(raw.lastReferralOrderId) : '',
+              lastWalletOrderId: raw.lastWalletOrderId ? String(raw.lastWalletOrderId) : '',
+              lastWalletOrderDeductedIqd:
+                typeof raw.lastWalletOrderDeductedIqd === 'number'
+                  ? Math.max(0, Math.round(raw.lastWalletOrderDeductedIqd))
+                  : 0,
+              lastFirstOrderId: raw.lastFirstOrderId ? String(raw.lastFirstOrderId) : '',
+              ordersCount: liveOrdCnt,
+              hasOrdersCountField: hasOrdCnt,
+              accountRestrictedUntil: raw.accountRestrictedUntil || null,
+              accountBanned: raw.accountBanned === true,
+              accountViolationCount:
+                typeof raw.accountViolationCount === 'number' && Number.isFinite(raw.accountViolationCount)
+                  ? Math.max(0, Math.round(raw.accountViolationCount))
+                  : 0,
+              accountBanReason: raw.accountBanReason ? String(raw.accountBanReason) : '',
+              accountBannedAt: raw.accountBannedAt || null,
+            };
+            state.userAccountDoc = normalizedUser;
+            return normalizedUser;
+          }
+
+          var liveCheckoutUser = null;
+          try {
+            liveCheckoutUser = await readLiveCheckoutUserState();
+          } catch (liveUserErr) {
+            state.placingOrder = false;
+            state.orderActionError =
+              'تعذر مزامنة بيانات حسابك قبل تثبيت الطلب. يرجى تحديث الصفحة أو إعادة تسجيل الدخول والمحاولة مجدداً.';
+            renderCartDrawer();
+            return;
+          }
+
+          var liveModCheck = getUserModerationState(liveCheckoutUser);
+          if (liveModCheck.isBlocked) {
+            state.placingOrder = false;
+            state.orderActionError = liveModCheck.isBanned
+              ? 'تم حظر حسابك نهائياً ولا يمكنك إنشاء أي طلبات جديدة.'
+              : 'تم تقييد حسابك مؤقتاً لمدة 24 ساعة. يمكنك الطلب مجدداً بعد ' +
+                (liveModCheck.remainingText || 'انتهاء مدة التقييد') +
+                '.';
+            renderCartDrawer();
+            return;
+          }
+
           if (state.appliedPromo && state.appliedPromo.isReferral) {
-            if (hasUserUsedAnyReferralCode()) {
+            if (liveCheckoutUser.referralCodeUsed === true || hasUserUsedAnyReferralCode()) {
               state.appliedPromo = null;
               state.placingOrder = false;
               state.orderActionError =
@@ -12509,20 +12603,212 @@
             }
           }
 
-          var priorOrdersCount =
-            state.userAccountDoc && state.userAccountDoc.hasOrdersCountField
-              ? Math.max(0, Math.round(Number(state.userAccountDoc.ordersCount) || 0))
+          var cleanCustomerName = String(state.deliveryProfile.fullName || '').trim().slice(0, 120);
+          var cleanPhone = String(state.deliveryProfile.phone || '').trim().replace(/\s+/g, '');
+          var cleanInstagram = normalizeCustomerInstagram(state.deliveryProfile.instagramAccount);
+          var cleanGovernorate = String(state.deliveryProfile.governorate || '').trim();
+          var cleanDistrict = String(state.deliveryProfile.district || '').trim().slice(0, 120);
+          var cleanFullAddress = String(state.deliveryProfile.fullAddress || '').trim().slice(0, 300);
+          var cleanNotes = String(state.deliveryProfile.notes || '').trim().slice(0, 250);
+
+          if (
+            cleanCustomerName.length < 2 ||
+            !/^07[0-9]{9}$/.test(cleanPhone) ||
+            !cleanInstagram ||
+            IRAQI_GOVERNORATES.indexOf(cleanGovernorate) === -1 ||
+            cleanDistrict.length < 2 ||
+            cleanFullAddress.length < 5
+          ) {
+            state.placingOrder = false;
+            state.orderActionError =
+              'بيانات المستلم غير مكتملة (يرجى التأكد من الاسم، رقم الهاتف العراقي، حساب إنستغرام، المحافظة، المنطقة، والعنوان الكامل من قائمة الحساب).';
+            renderCartDrawer();
+            return;
+          }
+
+          function buildLockedCheckoutArtifacts(userDocForBuild) {
+            var priorCnt =
+              userDocForBuild && userDocForBuild.hasOrdersCountField
+                ? Math.max(0, Math.round(Number(userDocForBuild.ordersCount) || 0))
+                : 0;
+            var nextOrdCnt = priorCnt + 1;
+            var effWalletTotals = getEffectiveUserWalletTotals(userDocForBuild);
+            var walletAvail = effWalletTotals.totalIqd;
+            var promoPct = state.appliedPromo ? Number(state.appliedPromo.percent) || 0 : 0;
+            var sum = calculateCartSummary(state.cartItems, promoPct, {
+              priorOrdersCount: priorCnt,
+              useWallet: state.useWalletBalance && walletAvail > 0,
+              walletBalanceIqd: walletAvail,
+              isReferralPromo: Boolean(state.appliedPromo && state.appliedPromo.isReferral),
+              promoMinOrderIqd: state.appliedPromo ? Number(state.appliedPromo.minOrderIqd) || 0 : 0,
+              paymentPlan: 'partial',
+            });
+
+            var rawWalletWanted = Math.max(0, Math.trunc(Math.round(Number(sum.walletUsedIqd || 0))) || 0);
+            var wPlan = computeWalletDeductionPlan(userDocForBuild, rawWalletWanted);
+            if (wPlan.totalUsedIqd !== rawWalletWanted) {
+              sum = calculateCartSummary(state.cartItems, promoPct, {
+                priorOrdersCount: priorCnt,
+                useWallet: wPlan.totalUsedIqd > 0,
+                walletBalanceIqd: wPlan.totalUsedIqd,
+                isReferralPromo: Boolean(state.appliedPromo && state.appliedPromo.isReferral),
+                promoMinOrderIqd: state.appliedPromo ? Number(state.appliedPromo.minOrderIqd) || 0 : 0,
+                paymentPlan: 'partial',
+              });
+              wPlan = computeWalletDeductionPlan(
+                userDocForBuild,
+                Math.max(0, Math.trunc(Math.round(Number(sum.walletUsedIqd || 0))) || 0)
+              );
+            }
+
+            var depIqd = Math.trunc(Math.round(Number(sum.depositIqd) || 0)) || 0;
+            var payMethod = sum.finalIqd === 0 ? 'wallet' : (state.checkoutPaymentMethod || 'zain_cash');
+            if (sum.finalIqd > 0 && payMethod !== 'zain_cash' && payMethod !== 'super_qi') {
+              payMethod = 'zain_cash';
+              state.checkoutPaymentMethod = 'zain_cash';
+            }
+
+            var shipIqd = sum.shippingFeeIqd === STANDARD_DELIVERY_FEE_IQD ? STANDARD_DELIVERY_FEE_IQD : 0;
+            var subOrigIqd = Math.max(
+              250,
+              Math.min(
+                100000000,
+                Math.trunc(Math.round(Number(sum.originalSubtotalIqd) || 0)) || 0
+              )
+            );
+            var totAfterIqd = Math.max(
+              0,
+              Math.min(
+                subOrigIqd + shipIqd,
+                Math.trunc(Math.round(Number(sum.finalIqd) || 0)) || 0
+              )
+            );
+            var totAfterUsd = Number.isFinite(Number(sum.finalUsd))
+              ? Math.max(0, Math.min(100000, Math.round(Number(sum.finalUsd) * 100) / 100))
               : 0;
-          var walletBal = getAvailableWalletIqd();
-          var promoPercent = state.appliedPromo ? Number(state.appliedPromo.percent) || 0 : 0;
-          var summary = calculateCartSummary(state.cartItems, promoPercent, {
-            priorOrdersCount: priorOrdersCount,
-            useWallet: state.useWalletBalance && walletBal > 0,
-            walletBalanceIqd: walletBal,
-            isReferralPromo: Boolean(state.appliedPromo && state.appliedPromo.isReferral),
-            promoMinOrderIqd: state.appliedPromo ? Number(state.appliedPromo.minOrderIqd) || 0 : 0,
-            paymentPlan: 'partial',
-          });
+            var usedWalletIqd = Math.min(
+              subOrigIqd + shipIqd,
+              Math.max(0, Math.trunc(Math.round(Number(wPlan.totalUsedIqd || 0))) || 0)
+            );
+            if (totAfterIqd + usedWalletIqd > subOrigIqd + shipIqd) {
+              totAfterIqd = Math.max(0, subOrigIqd + shipIqd - usedWalletIqd);
+            }
+            var depAmtIqd =
+              payMethod === 'wallet'
+                ? 0
+                : Math.min(
+                    totAfterIqd,
+                    Math.max(1, Math.trunc(Math.round(depIqd)) || 1)
+                  );
+
+            var oid =
+              'FN' +
+              Date.now().toString(36).toUpperCase() +
+              Math.random().toString(36).slice(2, 6).toUpperCase();
+            var normItems = state.cartItems
+              .slice(0, 40)
+              .map(normalizeCartItemForFirestore);
+
+            var oPayload = {
+              orderId: oid,
+              ownerId: state.authUser.uid,
+              customerName: cleanCustomerName,
+              phone: cleanPhone,
+              instagramAccount: cleanInstagram,
+              governorate: cleanGovernorate,
+              district: cleanDistrict,
+              fullAddress: cleanFullAddress,
+              notes: cleanNotes,
+              items: normItems,
+              totalCount: Math.max(1, Math.min(500, Math.trunc(Math.round(Number(sum.totalCount) || 1)) || 1)),
+              subtotalOriginalIqd: subOrigIqd,
+              totalAfterDiscountIqd: totAfterIqd,
+              totalAfterDiscountUsd: totAfterUsd,
+              shippingFeeIqd: shipIqd,
+              firstOrderDiscountPercent: 0,
+              firstOrderDiscountIqd: 0,
+              walletUsedIqd: usedWalletIqd,
+              depositPercent: payMethod === 'wallet' ? 0 : 10,
+              depositAmountIqd: depAmtIqd,
+              paymentMethod: payMethod,
+              status: 'pending',
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            };
+
+            if (payMethod !== 'wallet') {
+              var pUrl = String(state.receiptUploadState.url || '').trim().slice(0, 500);
+              var parsedRKey = parseFirestoreReceiptId(pUrl);
+              var pKey = String(parsedRKey || state.receiptUploadState.key || '').trim().slice(0, 300);
+              oPayload.receiptImageUrl = pUrl;
+              if (pKey) {
+                oPayload.receiptImageKey = pKey;
+              }
+            }
+
+            if (state.appliedPromo && state.appliedPromo.code && String(state.appliedPromo.code).trim().length <= 24) {
+              var cleanPCode = String(state.appliedPromo.code).trim().toUpperCase();
+              if (state.appliedPromo.isReferral && state.appliedPromo.ownerId) {
+                oPayload.referralCode = cleanPCode;
+                oPayload.referralOwnerId = String(state.appliedPromo.ownerId).trim();
+                oPayload.referralDiscountPercent = REFERRAL_PERCENT;
+                oPayload.referralDiscountIqd = Math.min(
+                  subOrigIqd,
+                  Math.max(0, Math.trunc(Math.round(Number(sum.promoDiscountIqd || 0))) || 0)
+                );
+                oPayload.referralRewardIqd = computeReferralRewardIqd(
+                  totAfterIqd + usedWalletIqd - shipIqd
+                );
+                oPayload.referralCredited = false;
+              } else {
+                oPayload.promoCode = cleanPCode;
+              }
+            }
+
+            var needsRefRes = Boolean(oPayload.referralCode);
+            var uPayload = {
+              walletBalanceIqd: wPlan.nextPermanentIqd,
+              ordersCount: nextOrdCnt,
+              lastWalletOrderId: oid,
+              lastWalletOrderDeductedIqd: usedWalletIqd,
+              updatedAt: serverTimestamp(),
+            };
+            var storedCbIqd = Math.max(0, Math.trunc(Math.round(Number(userDocForBuild.cashbackBalanceIqd) || 0)) || 0);
+            var shouldWriteCashback =
+              wPlan.hadCashbackChange &&
+              storedCbIqd > 0 &&
+              wPlan.nextCashbackIqd < storedCbIqd;
+            if (shouldWriteCashback) {
+              uPayload.cashbackBalanceIqd = wPlan.nextCashbackIqd;
+              uPayload.cashbackGrants = wPlan.nextGrants;
+              uPayload.cashbackMaxExpiresAt =
+                wPlan.nextMaxExpiresAtMs > 0
+                  ? Timestamp.fromMillis(wPlan.nextMaxExpiresAtMs)
+                  : null;
+            }
+            if (needsRefRes) {
+              uPayload.referralCodeUsed = true;
+              uPayload.usedReferralCode = oPayload.referralCode;
+              uPayload.lastReferralOrderId = oid;
+            }
+
+            return {
+              priorOrdersCount: priorCnt,
+              nextOrdersCount: nextOrdCnt,
+              summary: sum,
+              walletPlan: wPlan,
+              shouldWriteCashback: shouldWriteCashback,
+              needsReferralReservation: needsRefRes,
+              method: payMethod,
+              orderId: oid,
+              orderPayload: oPayload,
+              userReservationPayload: uPayload,
+            };
+          }
+
+          var built = buildLockedCheckoutArtifacts(liveCheckoutUser);
+          var summary = built.summary;
+          var method = built.method;
 
           if (summary.totalCount < MIN_ORDER_ITEMS) {
             state.placingOrder = false;
@@ -12538,18 +12824,6 @@
               ' إلى السلة للمتابعة.';
             renderCartDrawer();
             return;
-          }
-
-          var depositIqd = Math.trunc(Math.round(Number(summary.depositIqd) || 0)) || 0;
-          var isFullPayOrder = false;
-          var method = summary.finalIqd === 0 ? 'wallet' : (state.checkoutPaymentMethod || 'zain_cash');
-          if (
-            summary.finalIqd > 0 &&
-            method !== 'zain_cash' &&
-            method !== 'super_qi'
-          ) {
-            method = 'zain_cash';
-            state.checkoutPaymentMethod = 'zain_cash';
           }
 
           if (method !== 'wallet') {
@@ -12591,166 +12865,69 @@
             }
           }
 
-          var cleanCustomerName = String(state.deliveryProfile.fullName || '').trim().slice(0, 120);
-          var cleanPhone = String(state.deliveryProfile.phone || '').trim().replace(/\s+/g, '');
-          var cleanInstagram = normalizeCustomerInstagram(state.deliveryProfile.instagramAccount);
-          var cleanGovernorate = String(state.deliveryProfile.governorate || '').trim();
-          var cleanDistrict = String(state.deliveryProfile.district || '').trim().slice(0, 120);
-          var cleanFullAddress = String(state.deliveryProfile.fullAddress || '').trim().slice(0, 300);
-          var cleanNotes = String(state.deliveryProfile.notes || '').trim().slice(0, 250);
-
-          if (
-            cleanCustomerName.length < 2 ||
-            !/^07[0-9]{9}$/.test(cleanPhone) ||
-            !cleanInstagram ||
-            IRAQI_GOVERNORATES.indexOf(cleanGovernorate) === -1 ||
-            cleanDistrict.length < 2 ||
-            cleanFullAddress.length < 5
-          ) {
-            state.placingOrder = false;
-            state.orderActionError =
-              'بيانات المستلم غير مكتملة (يرجى التأكد من الاسم، رقم الهاتف العراقي، حساب إنستغرام، المحافظة، المنطقة، والعنوان الكامل من قائمة الحساب).';
-            renderCartDrawer();
-            return;
-          }
-
-          var safeShippingFeeIqd = summary.shippingFeeIqd === STANDARD_DELIVERY_FEE_IQD ? STANDARD_DELIVERY_FEE_IQD : 0;
-          var safeSubtotalOriginalIqd = Math.max(
-            250,
-            Math.min(
-              100000000,
-              Math.trunc(Math.round(Number(summary.originalSubtotalIqd) || 0)) || 0
-            )
-          );
-          var safeTotalAfterDiscountIqd = Math.max(
-            0,
-            Math.min(
-              safeSubtotalOriginalIqd + safeShippingFeeIqd,
-              Math.trunc(Math.round(Number(summary.finalIqd) || 0)) || 0
-            )
-          );
-          var safeTotalAfterDiscountUsd = Number.isFinite(Number(summary.finalUsd))
-            ? Math.max(0, Math.min(100000, Math.round(Number(summary.finalUsd) * 100) / 100))
-            : 0;
-          var safeWalletUsedIqd = Math.min(
-            safeSubtotalOriginalIqd + safeShippingFeeIqd,
-            Math.max(0, Math.trunc(Math.round(Number(summary.walletUsedIqd || 0))) || 0)
-          );
-          var safeDepositAmountIqd =
-            method === 'wallet'
-              ? 0
-              : Math.min(
-                  safeTotalAfterDiscountIqd,
-                  Math.max(1, Math.trunc(Math.round(depositIqd)) || 1)
-                );
-
           renderCartDrawer();
 
-          var orderId =
-            'FN' +
-            Date.now().toString(36).toUpperCase() +
-            Math.random().toString(36).slice(2, 6).toUpperCase();
+          var orderId = built.orderId;
           var path = 'orders/' + orderId;
-
-          var normalizedItems = state.cartItems
-            .slice(0, 40)
-            .map(normalizeCartItemForFirestore);
-
-          var orderPayload = {
-            orderId: orderId,
-            ownerId: state.authUser.uid,
-            customerName: cleanCustomerName,
-            phone: cleanPhone,
-            instagramAccount: cleanInstagram,
-            governorate: cleanGovernorate,
-            district: cleanDistrict,
-            fullAddress: cleanFullAddress,
-            notes: cleanNotes,
-            items: normalizedItems,
-            totalCount: Math.max(1, Math.min(500, Math.trunc(Math.round(Number(summary.totalCount) || 1)) || 1)),
-            subtotalOriginalIqd: safeSubtotalOriginalIqd,
-            totalAfterDiscountIqd: safeTotalAfterDiscountIqd,
-            totalAfterDiscountUsd: safeTotalAfterDiscountUsd,
-            shippingFeeIqd: safeShippingFeeIqd,
-            firstOrderDiscountPercent: 0,
-            firstOrderDiscountIqd: 0,
-            walletUsedIqd: safeWalletUsedIqd,
-            depositPercent: method === 'wallet' ? 0 : (isFullPayOrder ? 100 : 10),
-            depositAmountIqd: safeDepositAmountIqd,
-            paymentMethod: method,
-            status: 'pending',
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          };
-          if (method !== 'wallet') {
-            var proofUrl = String(state.receiptUploadState.url || '').trim().slice(0, 500);
-            var parsedReceiptKey = parseFirestoreReceiptId(proofUrl);
-            var proofKey = String(parsedReceiptKey || state.receiptUploadState.key || '').trim().slice(0, 300);
-            orderPayload.receiptImageUrl = proofUrl;
-            if (proofKey) {
-              orderPayload.receiptImageKey = proofKey;
-            }
-          }
-          if (state.appliedPromo && state.appliedPromo.code && String(state.appliedPromo.code).trim().length <= 24) {
-            var cleanPromoCode = String(state.appliedPromo.code).trim().toUpperCase();
-            if (state.appliedPromo.isReferral && state.appliedPromo.ownerId) {
-              orderPayload.referralCode = cleanPromoCode;
-              orderPayload.referralOwnerId = String(state.appliedPromo.ownerId).trim();
-              orderPayload.referralDiscountPercent = REFERRAL_PERCENT;
-              orderPayload.referralDiscountIqd = Math.min(
-                safeSubtotalOriginalIqd,
-                Math.max(0, Math.trunc(Math.round(Number(summary.promoDiscountIqd || 0))) || 0)
-              );
-              orderPayload.referralRewardIqd = computeReferralRewardIqd(
-                safeTotalAfterDiscountIqd + safeWalletUsedIqd - safeShippingFeeIqd
-              );
-              orderPayload.referralCredited = false;
-            } else {
-              orderPayload.promoCode = cleanPromoCode;
-            }
-          }
+          var orderPayload = built.orderPayload;
+          var userReservationPayload = built.userReservationPayload;
+          var walletPlan = built.walletPlan;
+          var nextOrdersCount = built.nextOrdersCount;
+          var priorOrdersCount = built.priorOrdersCount;
+          var needsReferralReservation = built.needsReferralReservation;
+          var shouldWriteCashback = built.shouldWriteCashback;
 
           var writeStage = 'account_and_order';
           try {
-            if (!state.userAccountDoc) {
-              await syncUserAccountDoc(state.authUser);
-            }
-            var livePriorCount =
-              state.userAccountDoc && state.userAccountDoc.hasOrdersCountField
-                ? Math.max(0, Math.round(Number(state.userAccountDoc.ordersCount) || 0))
-                : 0;
-            var nextOrdersCount = livePriorCount + 1;
-            var needsReferralReservation = Boolean(orderPayload.referralCode);
-            var walletPlan = computeWalletDeductionPlan(state.userAccountDoc, safeWalletUsedIqd);
-            orderPayload.walletUsedIqd = walletPlan.totalUsedIqd;
-            var userReservationPayload = {
-              walletBalanceIqd: walletPlan.nextPermanentIqd,
-              ordersCount: nextOrdersCount,
-              lastWalletOrderId: orderId,
-              lastWalletOrderDeductedIqd: walletPlan.totalUsedIqd,
-              updatedAt: serverTimestamp(),
-            };
-            if (walletPlan.hadCashbackChange) {
-              userReservationPayload.cashbackBalanceIqd = walletPlan.nextCashbackIqd;
-              userReservationPayload.cashbackGrants = walletPlan.nextGrants;
-              userReservationPayload.cashbackMaxExpiresAt =
-                walletPlan.nextMaxExpiresAtMs > 0
-                  ? Timestamp.fromMillis(walletPlan.nextMaxExpiresAtMs)
-                  : null;
-            }
-            if (needsReferralReservation) {
-              userReservationPayload.referralCodeUsed = true;
-              userReservationPayload.usedReferralCode = orderPayload.referralCode;
-              userReservationPayload.lastReferralOrderId = orderId;
-            }
             var checkoutBatch = writeBatch(fbDb);
             checkoutBatch.update(doc(fbDb, 'users', state.authUser.uid), userReservationPayload);
             checkoutBatch.set(doc(fbDb, 'orders', orderId), orderPayload);
-            await checkoutBatch.commit();
+            try {
+              await checkoutBatch.commit();
+            } catch (firstCommitErr) {
+              if (!/permission|PERMISSION_DENIED/i.test((firstCommitErr && firstCommitErr.message) || '')) {
+                throw firstCommitErr;
+              }
+              // Self-healing retry: force-refresh auth token + re-sync live user doc once
+              var retryTok = await state.authUser.getIdTokenResult(true);
+              if (!retryTok || !retryTok.claims || retryTok.claims.email_verified !== true) {
+                throw firstCommitErr;
+              }
+              var refreshedUser = await readLiveCheckoutUserState();
+              var refreshedMod = getUserModerationState(refreshedUser);
+              if (refreshedMod.isBlocked) {
+                throw firstCommitErr;
+              }
+              var rebuilt = buildLockedCheckoutArtifacts(refreshedUser);
+              var totalsUnchanged =
+                rebuilt.orderPayload.totalAfterDiscountIqd === orderPayload.totalAfterDiscountIqd &&
+                rebuilt.orderPayload.depositAmountIqd === orderPayload.depositAmountIqd &&
+                rebuilt.orderPayload.shippingFeeIqd === orderPayload.shippingFeeIqd &&
+                rebuilt.orderPayload.walletUsedIqd === orderPayload.walletUsedIqd;
+              if (!totalsUnchanged) {
+                throw firstCommitErr;
+              }
+              orderId = rebuilt.orderId;
+              path = 'orders/' + orderId;
+              orderPayload = rebuilt.orderPayload;
+              userReservationPayload = rebuilt.userReservationPayload;
+              walletPlan = rebuilt.walletPlan;
+              nextOrdersCount = rebuilt.nextOrdersCount;
+              priorOrdersCount = rebuilt.priorOrdersCount;
+              needsReferralReservation = rebuilt.needsReferralReservation;
+              shouldWriteCashback = rebuilt.shouldWriteCashback;
+              summary = rebuilt.summary;
+              method = rebuilt.method;
+
+              var retryBatch = writeBatch(fbDb);
+              retryBatch.update(doc(fbDb, 'users', state.authUser.uid), userReservationPayload);
+              retryBatch.set(doc(fbDb, 'orders', orderId), orderPayload);
+              await retryBatch.commit();
+            }
 
             if (state.userAccountDoc) {
               state.userAccountDoc.walletBalanceIqd = walletPlan.nextPermanentIqd;
-              if (walletPlan.hadCashbackChange) {
+              if (shouldWriteCashback) {
                 state.userAccountDoc.cashbackBalanceIqd = walletPlan.nextCashbackIqd;
                 state.userAccountDoc.cashbackGrants = walletPlan.nextGrants;
                 state.userAccountDoc.cashbackMaxExpiresAt =
@@ -12761,7 +12938,7 @@
               state.userAccountDoc.ordersCount = nextOrdersCount;
               state.userAccountDoc.hasOrdersCountField = true;
               state.userAccountDoc.lastWalletOrderId = orderId;
-              state.userAccountDoc.lastWalletOrderDeductedIqd = walletPlan.totalUsedIqd;
+              state.userAccountDoc.lastWalletOrderDeductedIqd = orderPayload.walletUsedIqd;
               if (needsReferralReservation) {
                 state.userAccountDoc.referralCodeUsed = true;
                 state.userAccountDoc.usedReferralCode = orderPayload.referralCode;
@@ -12815,7 +12992,8 @@
               var allowedKeys = reqKeys.concat([
                 'instagramAccount', 'notes', 'shippingFeeIqd', 'firstOrderDiscountPercent', 'firstOrderDiscountIqd',
                 'promoCode', 'referralCode', 'referralOwnerId', 'referralDiscountPercent',
-                'referralDiscountIqd', 'referralRewardIqd', 'referralCredited', 'walletUsedIqd',
+                'referralDiscountIqd', 'referralRewardIqd', 'referralCredited',
+                'cashbackAmountIqd', 'cashbackCredited', 'cashbackExpiresAt', 'walletUsedIqd',
                 'receiptImageUrl', 'receiptImageKey', 'asiacellCardNumber', 'adminNotes',
                 'depositConfirmedAt',
               ]);
@@ -12883,8 +13061,12 @@
                       state.userAccountDoc.cashbackGrants = liveUser.cashbackGrants;
                     }
                     state.userAccountDoc.cashbackMaxExpiresAt = liveUser.cashbackMaxExpiresAt || null;
+                    if (liveUser.referralCodeUsed === true) {
+                      state.userAccountDoc.referralCodeUsed = true;
+                    }
                   }
 
+                  var diagMod = liveUser ? getUserModerationState(liveUser) : { isBlocked: false };
                   if (orderPayload.promoCode) {
                     try {
                       var cSnap = await getDoc(doc(fbDb, 'coupons', orderPayload.promoCode));
@@ -12903,7 +13085,24 @@
                   }
 
                   var liveTotalWallet = liveUser ? getEffectiveUserWalletTotals(liveUser).totalIqd : 0;
-                  if (
+                  if (diagMod.isBlocked) {
+                    friendlyError = diagMod.isBanned
+                      ? 'تم حظر حسابك نهائياً ولا يمكنك إنشاء أي طلبات جديدة.'
+                      : 'تم تقييد حسابك مؤقتاً لمدة 24 ساعة. يمكنك الطلب مجدداً بعد ' + (diagMod.remainingText || 'انتهاء مدة التقييد') + '.';
+                  } else if (
+                    orderPayload.referralCode &&
+                    liveUser &&
+                    liveUser.referralCodeUsed === true
+                  ) {
+                    state.appliedPromo = null;
+                    friendlyError = 'لقد استخدمت كود إحالة سابقاً؛ يحق لكل مستخدم الاستفادة من كود إحالة واحد فقط لمرة واحدة.';
+                  } else if (orderPayload.promoCode && orderRuleAudit.cOk === false) {
+                    state.appliedPromo = null;
+                    friendlyError = 'كود الخصم المستخدم لم يعد فعّالاً حالياً. تمت إزالته، يرجى الضغط على «تثبيت الطلب» مجدداً.';
+                  } else if (orderPayload.referralCode && orderRuleAudit.rOk === false) {
+                    state.appliedPromo = null;
+                    friendlyError = 'كود الإحالة المستخدم غير متاح حالياً. تمت إزالته، يرجى الضغط على «تثبيت الطلب» مجدداً.';
+                  } else if (
                     liveUser &&
                     typeof liveUser.ordersCount === 'number' &&
                     liveUser.ordersCount !== priorOrdersCount

@@ -206,26 +206,26 @@ service cloud.firestore {
         ])
         && data.uid is string && data.uid == userId
         && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
-        && (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500))
+        && (!('photoUrl' in data) || data.photoUrl == null || (data.photoUrl is string && data.photoUrl.size() <= 1000))
         && data.role == 'customer'
         && isValidReferralCodeStr(data.referralCode)
         && data.walletBalanceIqd is int && data.walletBalanceIqd >= 0 && data.walletBalanceIqd <= 50000000
         && (!('cashbackBalanceIqd' in data) || (data.cashbackBalanceIqd is int && data.cashbackBalanceIqd >= 0 && data.cashbackBalanceIqd <= 50000000))
         && (!('cashbackGrants' in data) || isValidCashbackGrantsList(data.cashbackGrants))
         && (!('cashbackMaxExpiresAt' in data) || data.cashbackMaxExpiresAt == null || data.cashbackMaxExpiresAt is timestamp)
-        && (!('lastCashbackOrderId' in data) || (isValidId(data.lastCashbackOrderId) && data.lastCashbackOrderId.size() <= 64))
+        && (!('lastCashbackOrderId' in data) || data.lastCashbackOrderId == null || data.lastCashbackOrderId == '' || (isValidId(data.lastCashbackOrderId) && data.lastCashbackOrderId.size() <= 64))
         && data.firstOrderUsed is bool
-        && (!('lastWalletOrderId' in data) || (isValidId(data.lastWalletOrderId) && data.lastWalletOrderId.size() <= 64))
+        && (!('lastWalletOrderId' in data) || data.lastWalletOrderId == null || data.lastWalletOrderId == '' || (isValidId(data.lastWalletOrderId) && data.lastWalletOrderId.size() <= 64))
         && (!('lastWalletOrderDeductedIqd' in data) || (data.lastWalletOrderDeductedIqd is int && data.lastWalletOrderDeductedIqd >= 0 && data.lastWalletOrderDeductedIqd <= 50000000))
-        && (!('lastFirstOrderId' in data) || (isValidId(data.lastFirstOrderId) && data.lastFirstOrderId.size() <= 64))
+        && (!('lastFirstOrderId' in data) || data.lastFirstOrderId == null || data.lastFirstOrderId == '' || (isValidId(data.lastFirstOrderId) && data.lastFirstOrderId.size() <= 64))
         && (!('referralCodeUsed' in data) || data.referralCodeUsed is bool)
-        && (!('usedReferralCode' in data) || isValidReferralCodeStr(data.usedReferralCode))
-        && (!('lastReferralOrderId' in data) || (isValidId(data.lastReferralOrderId) && data.lastReferralOrderId.size() <= 64))
+        && (!('usedReferralCode' in data) || data.usedReferralCode == null || data.usedReferralCode == '' || isValidReferralCodeStr(data.usedReferralCode))
+        && (!('lastReferralOrderId' in data) || data.lastReferralOrderId == null || data.lastReferralOrderId == '' || (isValidId(data.lastReferralOrderId) && data.lastReferralOrderId.size() <= 64))
         && (!('ordersCount' in data) || (data.ordersCount is int && data.ordersCount >= 0 && data.ordersCount <= 100000))
         && (!('accountRestrictedUntil' in data) || data.accountRestrictedUntil == null || data.accountRestrictedUntil is timestamp)
         && (!('accountBanned' in data) || data.accountBanned is bool)
         && (!('accountViolationCount' in data) || (data.accountViolationCount is int && data.accountViolationCount >= 0 && data.accountViolationCount <= 1000))
-        && (!('accountBanReason' in data) || (data.accountBanReason is string && data.accountBanReason.size() <= 300))
+        && (!('accountBanReason' in data) || data.accountBanReason == null || (data.accountBanReason is string && data.accountBanReason.size() <= 300))
         && (!('accountBannedAt' in data) || data.accountBannedAt == null || data.accountBannedAt is timestamp)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -523,17 +523,22 @@ service cloud.firestore {
         && (
           (
             ((!('cashbackBalanceIqd' in existing()) ? 0 : existing().cashbackBalanceIqd) == (!('cashbackBalanceIqd' in incoming()) ? 0 : incoming().cashbackBalanceIqd))
-            && ((!('cashbackGrants' in existing()) && !('cashbackGrants' in incoming())) || (('cashbackGrants' in existing()) && ('cashbackGrants' in incoming()) && incoming().cashbackGrants == existing().cashbackGrants))
-            && ((!('cashbackMaxExpiresAt' in existing()) && !('cashbackMaxExpiresAt' in incoming())) || (('cashbackMaxExpiresAt' in existing()) && ('cashbackMaxExpiresAt' in incoming()) && incoming().cashbackMaxExpiresAt == existing().cashbackMaxExpiresAt))
+            && (
+              ((!('cashbackGrants' in existing()) && !('cashbackGrants' in incoming())) || (('cashbackGrants' in existing()) && ('cashbackGrants' in incoming()) && incoming().cashbackGrants == existing().cashbackGrants))
+              || (((!('cashbackBalanceIqd' in incoming()) ? 0 : incoming().cashbackBalanceIqd) == 0) && ('cashbackGrants' in incoming()) && incoming().cashbackGrants.size() == 0)
+            )
+            && (
+              ((!('cashbackMaxExpiresAt' in existing()) && !('cashbackMaxExpiresAt' in incoming())) || (('cashbackMaxExpiresAt' in existing()) && ('cashbackMaxExpiresAt' in incoming()) && incoming().cashbackMaxExpiresAt == existing().cashbackMaxExpiresAt))
+              || (((!('cashbackBalanceIqd' in incoming()) ? 0 : incoming().cashbackBalanceIqd) == 0) && (!('cashbackMaxExpiresAt' in incoming()) || incoming().cashbackMaxExpiresAt == null))
+            )
           )
           ||
           (
             ('cashbackBalanceIqd' in existing())
             && ('cashbackBalanceIqd' in incoming())
             && incoming().cashbackBalanceIqd < existing().cashbackBalanceIqd
-            && ('cashbackGrants' in existing())
             && ('cashbackGrants' in incoming())
-            && incoming().cashbackGrants.size() <= existing().cashbackGrants.size()
+            && (!('cashbackGrants' in existing()) || incoming().cashbackGrants.size() <= existing().cashbackGrants.size())
             && (
               incoming().cashbackBalanceIqd == 0
                 ? (
@@ -541,7 +546,8 @@ service cloud.firestore {
                   && (!('cashbackMaxExpiresAt' in incoming()) || incoming().cashbackMaxExpiresAt == null)
                 )
                 : (
-                  incoming().cashbackGrants.size() >= 1
+                  ('cashbackGrants' in existing())
+                  && incoming().cashbackGrants.size() >= 1
                   && ('cashbackMaxExpiresAt' in existing())
                   && existing().cashbackMaxExpiresAt is timestamp
                   && ('cashbackMaxExpiresAt' in incoming())
@@ -626,8 +632,7 @@ service cloud.firestore {
           'cashbackBalanceIqd', 'cashbackGrants', 'cashbackMaxExpiresAt', 'updatedAt'
         ])
         && ('cashbackGrants' in incoming())
-        && ('cashbackGrants' in existing())
-        && incoming().cashbackGrants.size() <= existing().cashbackGrants.size()
+        && (!('cashbackGrants' in existing()) || incoming().cashbackGrants.size() <= existing().cashbackGrants.size())
         && (
           incoming().cashbackBalanceIqd == 0
             ? (
@@ -635,7 +640,8 @@ service cloud.firestore {
               && (!('cashbackMaxExpiresAt' in incoming()) || incoming().cashbackMaxExpiresAt == null)
             )
             : (
-              incoming().cashbackGrants.size() >= 1
+              ('cashbackGrants' in existing())
+              && incoming().cashbackGrants.size() >= 1
               && ('cashbackMaxExpiresAt' in existing())
               && existing().cashbackMaxExpiresAt is timestamp
               && ('cashbackMaxExpiresAt' in incoming())
