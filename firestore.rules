@@ -65,13 +65,6 @@ service cloud.firestore {
         && id.matches('^RC[A-Z0-9]{6,48}$');
     }
 
-    function isValidReceiptUrl(url) {
-      return url is string
-        && url.size() >= 10
-        && url.size() <= 500
-        && (url.matches('^receipt://.+$') || url.matches('^https://.+$'));
-    }
-
     function isValidDepositReceipt(data, receiptId) {
       return data.keys().hasAll(['receiptId', 'ownerId', 'mimeType', 'imageBase64', 'createdAt'])
         && data.keys().hasOnly(['receiptId', 'ownerId', 'mimeType', 'imageBase64', 'createdAt'])
@@ -204,40 +197,26 @@ service cloud.firestore {
           'accountBanReason', 'accountBannedAt',
           'createdAt', 'updatedAt'
         ])
-        && data.uid is string && data.uid == userId
-        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
-        && (!('photoUrl' in data) || data.photoUrl == null || (data.photoUrl is string && data.photoUrl.size() <= 1000))
+        && data.uid == userId
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 150
+        && (!('photoUrl' in data) || data.photoUrl == null || (data.photoUrl is string && data.photoUrl.size() <= 1500))
         && data.role == 'customer'
         && isValidReferralCodeStr(data.referralCode)
         && data.walletBalanceIqd is int && data.walletBalanceIqd >= 0 && data.walletBalanceIqd <= 50000000
-        && (!('cashbackBalanceIqd' in data) || (data.cashbackBalanceIqd is int && data.cashbackBalanceIqd >= 0 && data.cashbackBalanceIqd <= 50000000))
-        && (!('cashbackGrants' in data) || isValidCashbackGrantsList(data.cashbackGrants))
-        && (!('cashbackMaxExpiresAt' in data) || data.cashbackMaxExpiresAt == null || data.cashbackMaxExpiresAt is timestamp)
-        && (!('lastCashbackOrderId' in data) || data.lastCashbackOrderId == null || data.lastCashbackOrderId == '' || (isValidId(data.lastCashbackOrderId) && data.lastCashbackOrderId.size() <= 64))
         && data.firstOrderUsed is bool
-        && (!('lastWalletOrderId' in data) || data.lastWalletOrderId == null || data.lastWalletOrderId == '' || (isValidId(data.lastWalletOrderId) && data.lastWalletOrderId.size() <= 64))
-        && (!('lastWalletOrderDeductedIqd' in data) || (data.lastWalletOrderDeductedIqd is int && data.lastWalletOrderDeductedIqd >= 0 && data.lastWalletOrderDeductedIqd <= 50000000))
-        && (!('lastFirstOrderId' in data) || data.lastFirstOrderId == null || data.lastFirstOrderId == '' || (isValidId(data.lastFirstOrderId) && data.lastFirstOrderId.size() <= 64))
-        && (!('referralCodeUsed' in data) || data.referralCodeUsed is bool)
-        && (!('usedReferralCode' in data) || data.usedReferralCode == null || data.usedReferralCode == '' || isValidReferralCodeStr(data.usedReferralCode))
-        && (!('lastReferralOrderId' in data) || data.lastReferralOrderId == null || data.lastReferralOrderId == '' || (isValidId(data.lastReferralOrderId) && data.lastReferralOrderId.size() <= 64))
-        && (!('ordersCount' in data) || (data.ordersCount is int && data.ordersCount >= 0 && data.ordersCount <= 100000))
-        && (!('accountRestrictedUntil' in data) || data.accountRestrictedUntil == null || data.accountRestrictedUntil is timestamp)
-        && (!('accountBanned' in data) || data.accountBanned is bool)
-        && (!('accountViolationCount' in data) || (data.accountViolationCount is int && data.accountViolationCount >= 0 && data.accountViolationCount <= 1000))
-        && (!('accountBanReason' in data) || data.accountBanReason == null || (data.accountBanReason is string && data.accountBanReason.size() <= 300))
-        && (!('accountBannedAt' in data) || data.accountBannedAt == null || data.accountBannedAt is timestamp)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
 
+    function isUserDataNotRestricted(u) {
+      return u.get('accountBanned', false) != true
+        && (u.get('accountRestrictedUntil', null) == null
+          || u.accountRestrictedUntil <= request.time);
+    }
+
     function isUserNotRestricted(userId) {
       return exists(/databases/$(database)/documents/users/$(userId))
-        && (!('accountBanned' in get(/databases/$(database)/documents/users/$(userId)).data)
-          || get(/databases/$(database)/documents/users/$(userId)).data.accountBanned != true)
-        && (!('accountRestrictedUntil' in get(/databases/$(database)/documents/users/$(userId)).data)
-          || get(/databases/$(database)/documents/users/$(userId)).data.accountRestrictedUntil == null
-          || get(/databases/$(database)/documents/users/$(userId)).data.accountRestrictedUntil <= request.time);
+        && isUserDataNotRestricted(get(/databases/$(database)/documents/users/$(userId)).data);
     }
 
     function isValidReferralCodeDoc(data, code) {
@@ -306,7 +285,7 @@ service cloud.firestore {
 
     function isValidCartItem(item) {
       return item is map
-        && item.keys().hasAll(['key', 'name', 'priceUsd', 'quantity'])
+        && item.key is string
         && item.name is string && item.name.size() >= 1 && item.name.size() <= 220
         && item.priceUsd is number && item.priceUsd >= 0 && item.priceUsd <= 50000
         && item.quantity is number && item.quantity >= 1 && item.quantity <= 99;
@@ -330,102 +309,83 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
-    function isValidOrderPayment(data) {
-      return data.paymentMethod is string
-        && data.paymentMethod in ['zain_cash', 'super_qi', 'asiacell', 'wallet']
-        && data.depositPercent is number && data.depositPercent >= 0 && data.depositPercent <= 100
-        && data.depositAmountIqd is number && data.depositAmountIqd >= 0 && data.depositAmountIqd <= 50000000
+    function isValidNewOrderPayment(data) {
+      return (
+        data.paymentMethod in ['zain_cash', 'super_qi']
+        && data.depositPercent == 10
+        && data.totalAfterDiscountIqd >= 1
+        && data.depositAmountIqd is int
         && (
           (
-            data.paymentMethod == 'wallet'
-            && data.depositAmountIqd == 0
-            && data.totalAfterDiscountIqd == 0
-            && ('walletUsedIqd' in data)
-            && data.walletUsedIqd is number
-            && data.walletUsedIqd >= 1
-          )
-          ||
-          (
-            data.paymentMethod == 'asiacell'
-            && data.totalAfterDiscountIqd >= 1
-            && data.depositAmountIqd >= 1
-            && data.depositAmountIqd <= 10000
+            data.depositAmountIqd >= 1000
             && data.depositAmountIqd <= data.totalAfterDiscountIqd
-            && 'asiacellCardNumber' in data
-            && data.asiacellCardNumber is string
-            && data.asiacellCardNumber.size() >= 6
-            && data.asiacellCardNumber.size() <= 40
+            && (data.depositAmountIqd * 10) >= (data.totalAfterDiscountIqd - 10000)
+            && (data.depositAmountIqd * 10) <= (data.totalAfterDiscountIqd + 10000)
           )
-          ||
-          (
-            (data.paymentMethod == 'zain_cash' || data.paymentMethod == 'super_qi')
-            && data.totalAfterDiscountIqd >= 1
-            && data.depositAmountIqd >= 1
-            && data.depositAmountIqd <= data.totalAfterDiscountIqd
-            && 'receiptImageUrl' in data
-            && isValidReceiptUrl(data.receiptImageUrl)
+          || (data.totalAfterDiscountIqd < 1000 && data.depositAmountIqd == data.totalAfterDiscountIqd)
+        )
+        && data.receiptImageUrl is string
+        && data.receiptImageUrl.size() >= 10
+        && data.receiptImageUrl.size() <= 500
+        && (!('receiptImageKey' in data) || (data.receiptImageKey is string && data.receiptImageKey.size() <= 300))
+        && (
+          data.receiptImageUrl.matches('^https://.+$')
+          || (
+            data.receiptImageUrl.matches('^receipt://.+$')
+            && isValidReceiptDocId(data.receiptImageKey)
+            && get(/databases/$(database)/documents/depositReceipts/$(data.receiptImageKey)).data.ownerId == request.auth.uid
           )
-        );
+        )
+      )
+      || (
+        data.paymentMethod == 'wallet'
+        && data.depositPercent == 0
+        && data.depositAmountIqd == 0
+        && data.totalAfterDiscountIqd == 0
+        && data.walletUsedIqd >= 1
+        && !('receiptImageUrl' in data)
+        && !('receiptImageKey' in data)
+      );
     }
 
-    function isValidOrder(data, orderId) {
-      return data.keys().hasAll([
-          'orderId', 'ownerId', 'customerName', 'phone', 'governorate',
-          'district', 'fullAddress', 'items', 'totalCount',
-          'subtotalOriginalIqd', 'totalAfterDiscountIqd', 'totalAfterDiscountUsd',
-          'depositPercent', 'depositAmountIqd', 'paymentMethod',
-          'status', 'createdAt', 'updatedAt'
-        ])
-        && data.keys().hasOnly([
+    function isValidNewCustomerOrder(data, orderId) {
+      return data.keys().hasOnly([
           'orderId', 'ownerId', 'customerName', 'phone', 'instagramAccount', 'governorate',
           'district', 'fullAddress', 'notes', 'items', 'totalCount',
           'subtotalOriginalIqd', 'totalAfterDiscountIqd', 'totalAfterDiscountUsd',
           'shippingFeeIqd', 'firstOrderDiscountPercent', 'firstOrderDiscountIqd',
           'promoCode', 'referralCode', 'referralOwnerId', 'referralDiscountPercent',
           'referralDiscountIqd', 'referralRewardIqd', 'referralCredited',
-          'cashbackAmountIqd', 'cashbackCredited', 'cashbackExpiresAt', 'walletUsedIqd',
-          'depositPercent', 'depositAmountIqd', 'paymentMethod',
-          'receiptImageUrl', 'receiptImageKey', 'asiacellCardNumber', 'adminNotes',
-          'status', 'depositConfirmedAt', 'createdAt', 'updatedAt'
+          'walletUsedIqd', 'depositPercent', 'depositAmountIqd', 'paymentMethod',
+          'receiptImageUrl', 'receiptImageKey', 'status', 'createdAt', 'updatedAt'
         ])
-        && data.orderId is string && data.orderId == orderId
-        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
-        && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120
-        && data.phone is string && data.phone.size() >= 8 && data.phone.size() <= 20
+        && data.orderId == orderId
+        && data.ownerId == request.auth.uid
+        && data.status == 'pending'
+        && data.createdAt == request.time
+        && data.updatedAt == request.time
+        && data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 120
+        && isValidIraqiPhone(data.phone)
         && (!('instagramAccount' in data) || isValidInstagramAccount(data.instagramAccount))
-        && data.governorate is string && data.governorate.size() >= 2 && data.governorate.size() <= 60
-        && data.district is string && data.district.size() >= 1 && data.district.size() <= 120
-        && data.fullAddress is string && data.fullAddress.size() >= 2 && data.fullAddress.size() <= 300
+        && isValidIraqiGovernorate(data.governorate)
+        && data.district is string && data.district.size() >= 2 && data.district.size() <= 120
+        && data.fullAddress is string && data.fullAddress.size() >= 5 && data.fullAddress.size() <= 300
         && (!('notes' in data) || (data.notes is string && data.notes.size() <= 250))
-        && data.items is list && data.items.size() >= 1 && isValidCartItemList(data.items)
-        && data.totalCount is number && data.totalCount >= 1 && data.totalCount <= 500
-        && data.subtotalOriginalIqd is number && data.subtotalOriginalIqd >= 0 && data.subtotalOriginalIqd <= 100000000
-        && data.totalAfterDiscountIqd is number && data.totalAfterDiscountIqd >= 0 && data.totalAfterDiscountIqd <= 100000000
+        && data.items is list && data.items.size() >= 1 && data.items.size() <= 40
+        && isValidCartItem(data.items[0])
+        && data.totalCount is int && data.totalCount >= 5 && data.totalCount <= 500
+        && data.subtotalOriginalIqd is int && data.subtotalOriginalIqd >= 250 && data.subtotalOriginalIqd <= 100000000
+        && data.shippingFeeIqd in [0, 5000]
+        && data.walletUsedIqd is int && data.walletUsedIqd >= 0
+        && data.totalAfterDiscountIqd is int && data.totalAfterDiscountIqd >= 0
+        && (data.totalAfterDiscountIqd + data.walletUsedIqd) <= (data.subtotalOriginalIqd + data.shippingFeeIqd)
         && data.totalAfterDiscountUsd is number && data.totalAfterDiscountUsd >= 0 && data.totalAfterDiscountUsd <= 100000
-        && (!('shippingFeeIqd' in data) || (data.shippingFeeIqd is number && data.shippingFeeIqd >= 0 && data.shippingFeeIqd <= 1000000))
+        && data.get('firstOrderDiscountPercent', 0) == 0
+        && data.get('firstOrderDiscountIqd', 0) == 0
         && (!('promoCode' in data) || !('referralCode' in data))
-        && (!('firstOrderDiscountPercent' in data) || (data.firstOrderDiscountPercent is number && data.firstOrderDiscountPercent >= 0 && data.firstOrderDiscountPercent <= 10))
-        && (!('firstOrderDiscountIqd' in data) || (data.firstOrderDiscountIqd is number && data.firstOrderDiscountIqd >= 0 && data.firstOrderDiscountIqd <= 100000000))
-        && (!('promoCode' in data) || (data.promoCode is string && data.promoCode.size() <= 24))
-        && (!('referralCode' in data) || (data.referralCode is string && data.referralCode.size() <= 24))
-        && (!('referralOwnerId' in data) || (data.referralOwnerId is string && data.referralOwnerId.size() <= 128))
-        && (!('referralDiscountPercent' in data) || (data.referralDiscountPercent is number && data.referralDiscountPercent >= 0 && data.referralDiscountPercent <= 10))
-        && (!('referralDiscountIqd' in data) || (data.referralDiscountIqd is number && data.referralDiscountIqd >= 0 && data.referralDiscountIqd <= 100000000))
-        && (!('referralRewardIqd' in data) || (data.referralRewardIqd is number && data.referralRewardIqd >= 0 && data.referralRewardIqd <= 100000000))
-        && (!('referralCredited' in data) || data.referralCredited is bool)
-        && (!('cashbackAmountIqd' in data) || (data.cashbackAmountIqd is int && data.cashbackAmountIqd >= 0 && data.cashbackAmountIqd <= 5000000))
-        && (!('cashbackCredited' in data) || data.cashbackCredited is bool)
-        && (!('cashbackExpiresAt' in data) || data.cashbackExpiresAt == null || data.cashbackExpiresAt is timestamp)
-        && (!('walletUsedIqd' in data) || (data.walletUsedIqd is number && data.walletUsedIqd >= 0 && data.walletUsedIqd <= 100000000))
-        && (!('receiptImageUrl' in data) || isValidReceiptUrl(data.receiptImageUrl))
-        && (!('receiptImageKey' in data) || (data.receiptImageKey is string && data.receiptImageKey.size() <= 300))
-        && (!('asiacellCardNumber' in data) || (data.asiacellCardNumber is string && data.asiacellCardNumber.size() <= 40))
-        && (!('adminNotes' in data) || (data.adminNotes is string && data.adminNotes.size() <= 400))
-        && data.status is string && data.status in ['pending', 'deposit_verified', 'confirmed', 'shipped', 'delivered', 'cancelled']
-        && (!('depositConfirmedAt' in data) || data.depositConfirmedAt == null || data.depositConfirmedAt is timestamp)
-        && isValidOrderPayment(data)
-        && data.createdAt is timestamp
-        && data.updatedAt is timestamp;
+        && isValidNewOrderPayment(data)
+        && isValidOrderUserChecks(data, orderId)
+        && isValidOrderCouponCreate(data);
     }
 
     function isValidPromoCoupon(data, code) {
@@ -492,161 +452,112 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
-    function isValidUserOrderBatchUpdate(userId) {
-      return isOwner(userId)
-        && isUserNotRestricted(userId)
-        && ('referralCode' in existing())
-        && ('walletBalanceIqd' in existing())
-        && ('firstOrderUsed' in existing())
-        && incoming().referralCode == existing().referralCode
-        && incoming().diff(existing()).affectedKeys().hasOnly([
-          'walletBalanceIqd', 'cashbackBalanceIqd', 'cashbackGrants', 'cashbackMaxExpiresAt',
-          'firstOrderUsed', 'lastWalletOrderId',
-          'lastWalletOrderDeductedIqd', 'lastFirstOrderId',
-          'referralCodeUsed', 'usedReferralCode', 'lastReferralOrderId',
-          'ordersCount',
-          'updatedAt'
+    function isValidUserProfileUpdate(data, prev) {
+      return data.diff(prev).affectedKeys().hasOnly([
+          'displayName', 'photoUrl', 'referralCode', 'walletBalanceIqd',
+          'firstOrderUsed', 'referralCodeUsed', 'ordersCount', 'updatedAt'
         ])
-        && incoming().walletBalanceIqd is int
-        && incoming().walletBalanceIqd <= existing().walletBalanceIqd
-        && incoming().walletBalanceIqd >= 0
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 150
+        && (!('photoUrl' in data) || data.photoUrl == null || (data.photoUrl is string && data.photoUrl.size() <= 1500))
+        && isValidReferralCodeStr(data.referralCode)
+        && (!('referralCode' in prev) || data.referralCode == prev.referralCode)
+        && data.walletBalanceIqd == prev.get('walletBalanceIqd', 0)
+        && data.firstOrderUsed == prev.get('firstOrderUsed', false)
+        && data.get('referralCodeUsed', false) == prev.get('referralCodeUsed', false)
         && (
-          !('cashbackBalanceIqd' in existing())
-            ? (!('cashbackBalanceIqd' in incoming()) || incoming().cashbackBalanceIqd == 0)
-            : (
-              ('cashbackBalanceIqd' in incoming())
-              && incoming().cashbackBalanceIqd is int
-              && incoming().cashbackBalanceIqd >= 0
-              && incoming().cashbackBalanceIqd <= existing().cashbackBalanceIqd
-            )
-        )
+          !('ordersCount' in prev)
+            ? (!('ordersCount' in data) || (data.ordersCount is int && data.ordersCount >= 0 && data.ordersCount <= 1000))
+            : data.get('ordersCount', -1) == prev.ordersCount
+        );
+    }
+
+    function isValidUserOrderReservationUpdate(data, prev) {
+      return isUserDataNotRestricted(prev)
+        && ('referralCode' in prev)
+        && ('walletBalanceIqd' in prev)
+        && ('firstOrderUsed' in prev)
+        && data.diff(prev).affectedKeys().hasOnly([
+          'walletBalanceIqd', 'cashbackBalanceIqd', 'cashbackGrants', 'cashbackMaxExpiresAt',
+          'lastWalletOrderId', 'lastWalletOrderDeductedIqd',
+          'referralCodeUsed', 'usedReferralCode', 'lastReferralOrderId',
+          'ordersCount', 'updatedAt'
+        ])
+        && data.walletBalanceIqd is int
+        && data.walletBalanceIqd >= 0
+        && data.walletBalanceIqd <= prev.walletBalanceIqd
+        && ('lastWalletOrderId' in data)
+        && isValidId(data.lastWalletOrderId)
+        && data.lastWalletOrderId.size() <= 64
+        && data.lastWalletOrderId != prev.get('lastWalletOrderId', '')
+        && ('lastWalletOrderDeductedIqd' in data)
+        && data.lastWalletOrderDeductedIqd is int
+        && data.lastWalletOrderDeductedIqd >= 0
+        && data.lastWalletOrderDeductedIqd <= 50000000
         && (
           (
-            ((!('cashbackBalanceIqd' in existing()) ? 0 : existing().cashbackBalanceIqd) == (!('cashbackBalanceIqd' in incoming()) ? 0 : incoming().cashbackBalanceIqd))
-            && (
-              ((!('cashbackGrants' in existing()) && !('cashbackGrants' in incoming())) || (('cashbackGrants' in existing()) && ('cashbackGrants' in incoming()) && incoming().cashbackGrants == existing().cashbackGrants))
-              || (((!('cashbackBalanceIqd' in incoming()) ? 0 : incoming().cashbackBalanceIqd) == 0) && ('cashbackGrants' in incoming()) && incoming().cashbackGrants.size() == 0)
-            )
-            && (
-              ((!('cashbackMaxExpiresAt' in existing()) && !('cashbackMaxExpiresAt' in incoming())) || (('cashbackMaxExpiresAt' in existing()) && ('cashbackMaxExpiresAt' in incoming()) && incoming().cashbackMaxExpiresAt == existing().cashbackMaxExpiresAt))
-              || (((!('cashbackBalanceIqd' in incoming()) ? 0 : incoming().cashbackBalanceIqd) == 0) && (!('cashbackMaxExpiresAt' in incoming()) || incoming().cashbackMaxExpiresAt == null))
-            )
+            !data.diff(prev).affectedKeys().hasAny(['cashbackBalanceIqd', 'cashbackGrants', 'cashbackMaxExpiresAt'])
+            && data.lastWalletOrderDeductedIqd == (prev.walletBalanceIqd - data.walletBalanceIqd)
           )
           ||
           (
-            ('cashbackBalanceIqd' in existing())
-            && ('cashbackBalanceIqd' in incoming())
-            && incoming().cashbackBalanceIqd < existing().cashbackBalanceIqd
-            && ('cashbackGrants' in incoming())
-            && (!('cashbackGrants' in existing()) || incoming().cashbackGrants.size() <= existing().cashbackGrants.size())
+            prev.get('cashbackBalanceIqd', 0) > 0
+            && data.get('cashbackBalanceIqd', -1) is int
+            && data.cashbackBalanceIqd >= 0
+            && data.cashbackBalanceIqd < prev.cashbackBalanceIqd
+            && ('cashbackGrants' in data) && isValidCashbackGrantsList(data.cashbackGrants)
+            && (!('cashbackGrants' in prev) || data.cashbackGrants.size() <= prev.cashbackGrants.size())
+            && prev.get('cashbackMaxExpiresAt', null) is timestamp
+            && prev.cashbackMaxExpiresAt > request.time
             && (
-              incoming().cashbackBalanceIqd == 0
-                ? (
-                  incoming().cashbackGrants.size() == 0
-                  && (!('cashbackMaxExpiresAt' in incoming()) || incoming().cashbackMaxExpiresAt == null)
-                )
+              data.cashbackBalanceIqd == 0
+                ? (data.cashbackGrants.size() == 0 && data.get('cashbackMaxExpiresAt', null) == null)
                 : (
-                  ('cashbackGrants' in existing())
-                  && incoming().cashbackGrants.size() >= 1
-                  && ('cashbackMaxExpiresAt' in existing())
-                  && existing().cashbackMaxExpiresAt is timestamp
-                  && ('cashbackMaxExpiresAt' in incoming())
-                  && incoming().cashbackMaxExpiresAt is timestamp
-                  && incoming().cashbackMaxExpiresAt <= existing().cashbackMaxExpiresAt
+                  data.cashbackGrants.size() >= 1
+                  && data.get('cashbackMaxExpiresAt', null) is timestamp
+                  && data.cashbackMaxExpiresAt <= prev.cashbackMaxExpiresAt
                 )
             )
+            && data.lastWalletOrderDeductedIqd >= (prev.walletBalanceIqd - data.walletBalanceIqd)
+            && data.lastWalletOrderDeductedIqd <= (
+              (prev.walletBalanceIqd - data.walletBalanceIqd)
+              + (prev.cashbackBalanceIqd - data.cashbackBalanceIqd)
+            )
           )
         )
-        && incoming().firstOrderUsed == existing().firstOrderUsed
-        && ('lastWalletOrderId' in incoming())
-        && isValidId(incoming().lastWalletOrderId)
-        && (!('lastWalletOrderId' in existing()) || incoming().lastWalletOrderId != existing().lastWalletOrderId)
-        && ('lastWalletOrderDeductedIqd' in incoming())
-        && incoming().lastWalletOrderDeductedIqd is int
+        && ('ordersCount' in data)
+        && data.ordersCount is int
+        && data.ordersCount <= 100000
+        && data.ordersCount == (prev.get('ordersCount', 0) + 1)
         && (
-          incoming().lastWalletOrderDeductedIqd == (existing().walletBalanceIqd - incoming().walletBalanceIqd)
+          !data.diff(prev).affectedKeys().hasAny(['referralCodeUsed', 'usedReferralCode', 'lastReferralOrderId'])
           || (
-            ('cashbackBalanceIqd' in existing())
-            && ('cashbackBalanceIqd' in incoming())
-            && incoming().cashbackBalanceIqd < existing().cashbackBalanceIqd
-            && ('cashbackMaxExpiresAt' in existing())
-            && existing().cashbackMaxExpiresAt is timestamp
-            && existing().cashbackMaxExpiresAt > request.time
-            && incoming().lastWalletOrderDeductedIqd >= (existing().walletBalanceIqd - incoming().walletBalanceIqd)
-            && incoming().lastWalletOrderDeductedIqd <= (
-              (existing().walletBalanceIqd - incoming().walletBalanceIqd)
-              + (existing().cashbackBalanceIqd - incoming().cashbackBalanceIqd)
-            )
-          )
-        )
-        && ('ordersCount' in incoming())
-        && incoming().ordersCount is int
-        && (
-          !('ordersCount' in existing())
-            ? incoming().ordersCount == 1
-            : incoming().ordersCount == (existing().ordersCount + 1)
-        )
-        && !exists(/databases/$(database)/documents/orders/$(incoming().lastWalletOrderId))
-        && existsAfter(/databases/$(database)/documents/orders/$(incoming().lastWalletOrderId))
-        && getAfter(/databases/$(database)/documents/orders/$(incoming().lastWalletOrderId)).data.ownerId == userId
-        && getAfter(/databases/$(database)/documents/orders/$(incoming().lastWalletOrderId)).data.walletUsedIqd == incoming().lastWalletOrderDeductedIqd
-        && (
-          (!('lastFirstOrderId' in existing()) && !('lastFirstOrderId' in incoming()))
-          || (('lastFirstOrderId' in existing()) && ('lastFirstOrderId' in incoming()) && incoming().lastFirstOrderId == existing().lastFirstOrderId)
-        )
-        && (
-          (
-            (
-              (!('referralCodeUsed' in existing()) && !('referralCodeUsed' in incoming()))
-              || (('referralCodeUsed' in existing()) && ('referralCodeUsed' in incoming()) && incoming().referralCodeUsed == existing().referralCodeUsed)
-            )
-            && (
-              (!('usedReferralCode' in existing()) && !('usedReferralCode' in incoming()))
-              || (('usedReferralCode' in existing()) && ('usedReferralCode' in incoming()) && incoming().usedReferralCode == existing().usedReferralCode)
-            )
-            && (
-              (!('lastReferralOrderId' in existing()) && !('lastReferralOrderId' in incoming()))
-              || (('lastReferralOrderId' in existing()) && ('lastReferralOrderId' in incoming()) && incoming().lastReferralOrderId == existing().lastReferralOrderId)
-            )
-          )
-          ||
-          (
-            (!('referralCodeUsed' in existing()) || existing().referralCodeUsed == false)
-            && ('referralCodeUsed' in incoming()) && incoming().referralCodeUsed == true
-            && ('usedReferralCode' in incoming()) && isValidReferralCodeStr(incoming().usedReferralCode)
-            && ('lastReferralOrderId' in incoming()) && incoming().lastReferralOrderId == incoming().lastWalletOrderId
-            && existsAfter(/databases/$(database)/documents/orders/$(incoming().lastReferralOrderId))
+            prev.get('referralCodeUsed', false) == false
+            && data.get('referralCodeUsed', false) == true
+            && ('usedReferralCode' in data) && isValidReferralCodeStr(data.usedReferralCode)
+            && data.get('lastReferralOrderId', '') == data.lastWalletOrderId
           )
         );
     }
 
-    function isValidUserCashbackPruneUpdate(userId) {
-      return isOwner(userId)
-        && ('cashbackBalanceIqd' in existing())
-        && existing().cashbackBalanceIqd > 0
-        && ('cashbackBalanceIqd' in incoming())
-        && incoming().cashbackBalanceIqd is int
-        && incoming().cashbackBalanceIqd >= 0
-        && incoming().cashbackBalanceIqd < existing().cashbackBalanceIqd
-        && incoming().diff(existing()).affectedKeys().hasOnly([
+    function isValidUserCashbackPruneUpdate(data, prev) {
+      return data.diff(prev).affectedKeys().hasOnly([
           'cashbackBalanceIqd', 'cashbackGrants', 'cashbackMaxExpiresAt', 'updatedAt'
         ])
-        && ('cashbackGrants' in incoming())
-        && (!('cashbackGrants' in existing()) || incoming().cashbackGrants.size() <= existing().cashbackGrants.size())
+        && prev.get('cashbackBalanceIqd', 0) > 0
+        && data.get('cashbackBalanceIqd', -1) is int
+        && data.cashbackBalanceIqd >= 0
+        && data.cashbackBalanceIqd < prev.cashbackBalanceIqd
+        && ('cashbackGrants' in data) && isValidCashbackGrantsList(data.cashbackGrants)
+        && (!('cashbackGrants' in prev) || data.cashbackGrants.size() <= prev.cashbackGrants.size())
         && (
-          incoming().cashbackBalanceIqd == 0
-            ? (
-              incoming().cashbackGrants.size() == 0
-              && (!('cashbackMaxExpiresAt' in incoming()) || incoming().cashbackMaxExpiresAt == null)
-            )
+          data.cashbackBalanceIqd == 0
+            ? (data.cashbackGrants.size() == 0 && data.get('cashbackMaxExpiresAt', null) == null)
             : (
-              ('cashbackGrants' in existing())
-              && incoming().cashbackGrants.size() >= 1
-              && ('cashbackMaxExpiresAt' in existing())
-              && existing().cashbackMaxExpiresAt is timestamp
-              && ('cashbackMaxExpiresAt' in incoming())
-              && incoming().cashbackMaxExpiresAt is timestamp
-              && incoming().cashbackMaxExpiresAt <= existing().cashbackMaxExpiresAt
+              ('cashbackGrants' in prev)
+              && data.cashbackGrants.size() >= 1
+              && prev.get('cashbackMaxExpiresAt', null) is timestamp
+              && data.get('cashbackMaxExpiresAt', null) is timestamp
+              && data.cashbackMaxExpiresAt <= prev.cashbackMaxExpiresAt
             )
         );
     }
@@ -655,8 +566,7 @@ service cloud.firestore {
       return ord.status == 'shipped'
         || (
           ord.status in ['deposit_verified', 'confirmed']
-          && ('depositConfirmedAt' in ord)
-          && ord.depositConfirmedAt is timestamp
+          && ord.get('depositConfirmedAt', null) is timestamp
           && request.time >= (ord.depositConfirmedAt + duration.value(15, 'd'))
         );
     }
@@ -665,220 +575,185 @@ service cloud.firestore {
       return (ord.paymentMethod == 'wallet' || ord.totalAfterDiscountIqd <= 0)
         ? 0
         : (
-          (ord.totalAfterDiscountIqd + (('walletUsedIqd' in ord) ? ord.walletUsedIqd : 0) - (('shippingFeeIqd' in ord) ? ord.shippingFeeIqd : 0)) < ord.totalAfterDiscountIqd
+          (ord.totalAfterDiscountIqd + ord.get('walletUsedIqd', 0) - ord.get('shippingFeeIqd', 0)) < ord.totalAfterDiscountIqd
             ? (
-              (ord.totalAfterDiscountIqd + (('walletUsedIqd' in ord) ? ord.walletUsedIqd : 0) - (('shippingFeeIqd' in ord) ? ord.shippingFeeIqd : 0)) > 0
-                ? (ord.totalAfterDiscountIqd + (('walletUsedIqd' in ord) ? ord.walletUsedIqd : 0) - (('shippingFeeIqd' in ord) ? ord.shippingFeeIqd : 0))
+              (ord.totalAfterDiscountIqd + ord.get('walletUsedIqd', 0) - ord.get('shippingFeeIqd', 0)) > 0
+                ? (ord.totalAfterDiscountIqd + ord.get('walletUsedIqd', 0) - ord.get('shippingFeeIqd', 0))
                 : 0
             )
             : ord.totalAfterDiscountIqd
         );
     }
 
-    function isValidUserDeliveryCashbackClaimUpdate(userId) {
-      return isOwner(userId)
-        && incoming().diff(existing()).affectedKeys().hasOnly([
+    function isValidUserDeliveryCashbackClaimLoaded(data, prev, userId, ord) {
+      return ord.ownerId == userId
+        && ord.status == 'delivered'
+        && ord.get('cashbackCredited', false) == true
+        && ord.get('cashbackAmountIqd', 0) is int
+        && ord.cashbackAmountIqd >= 1
+        && ord.get('cashbackExpiresAt', null) is timestamp
+        && ord.cashbackExpiresAt > request.time
+        && ord.get('updatedAt', null) is timestamp
+        && request.time <= (ord.updatedAt + duration.value(5, 'm'))
+        && data.cashbackBalanceIqd <= (prev.get('cashbackBalanceIqd', 0) + ord.cashbackAmountIqd);
+    }
+
+    function isValidUserDeliveryCashbackClaimUpdate(data, prev, userId) {
+      return data.diff(prev).affectedKeys().hasOnly([
           'cashbackBalanceIqd', 'cashbackGrants', 'cashbackMaxExpiresAt', 'lastCashbackOrderId', 'updatedAt'
         ])
-        && ('lastCashbackOrderId' in incoming())
-        && isValidId(incoming().lastCashbackOrderId)
-        && (!('lastCashbackOrderId' in existing()) || incoming().lastCashbackOrderId != existing().lastCashbackOrderId)
-        && exists(/databases/$(database)/documents/orders/$(incoming().lastCashbackOrderId))
-        && get(/databases/$(database)/documents/orders/$(incoming().lastCashbackOrderId)).data.ownerId == userId
-        && isOrderEligibleForCustomerDelivery(get(/databases/$(database)/documents/orders/$(incoming().lastCashbackOrderId)).data)
-        && (
-          !('cashbackCredited' in get(/databases/$(database)/documents/orders/$(incoming().lastCashbackOrderId)).data)
-          || get(/databases/$(database)/documents/orders/$(incoming().lastCashbackOrderId)).data.cashbackCredited == false
-        )
-        && getAfter(/databases/$(database)/documents/orders/$(incoming().lastCashbackOrderId)).data.status == 'delivered'
-        && getAfter(/databases/$(database)/documents/orders/$(incoming().lastCashbackOrderId)).data.cashbackCredited == true
-        && ('cashbackBalanceIqd' in incoming())
-        && incoming().cashbackBalanceIqd is int
-        && incoming().cashbackBalanceIqd >= 1
-        && incoming().cashbackBalanceIqd <= (
-          (('cashbackBalanceIqd' in existing()) ? existing().cashbackBalanceIqd : 0)
-          + getAfter(/databases/$(database)/documents/orders/$(incoming().lastCashbackOrderId)).data.cashbackAmountIqd
-        )
-        && ('cashbackGrants' in incoming())
-        && incoming().cashbackGrants.size() >= 1
-        && incoming().cashbackGrants.size() <= 20
-        && ('cashbackMaxExpiresAt' in incoming())
-        && incoming().cashbackMaxExpiresAt is timestamp
-        && incoming().cashbackMaxExpiresAt > request.time
-        && incoming().cashbackMaxExpiresAt <= (request.time + duration.value(15, 'd'));
+        && ('lastCashbackOrderId' in data)
+        && isValidId(data.lastCashbackOrderId)
+        && data.lastCashbackOrderId.size() <= 64
+        && data.lastCashbackOrderId != prev.get('lastCashbackOrderId', '')
+        && data.get('cashbackBalanceIqd', 0) is int
+        && data.cashbackBalanceIqd >= 1
+        && data.cashbackBalanceIqd <= 50000000
+        && ('cashbackGrants' in data) && isValidCashbackGrantsList(data.cashbackGrants)
+        && data.cashbackGrants.size() >= 1
+        && data.get('cashbackMaxExpiresAt', null) is timestamp
+        && data.cashbackMaxExpiresAt > request.time
+        && data.cashbackMaxExpiresAt <= (request.time + duration.value(15, 'd'))
+        && !exists(/databases/$(database)/documents/users/$(userId)/walletLogs/$('CB_' + data.lastCashbackOrderId))
+        && exists(/databases/$(database)/documents/orders/$(data.lastCashbackOrderId))
+        && isValidUserDeliveryCashbackClaimLoaded(
+          data,
+          prev,
+          userId,
+          get(/databases/$(database)/documents/orders/$(data.lastCashbackOrderId)).data
+        );
     }
 
-    function isValidOrderCustomerDeliveryConfirmUpdate(orderId) {
-      return existing().ownerId == request.auth.uid
-        && isOrderEligibleForCustomerDelivery(existing())
-        && incoming().status == 'delivered'
+    function isValidUserSelfUpdate(data, prev, userId) {
+      return isOwner(userId)
+        && data.updatedAt == request.time
+        && (
+          isValidUserOrderReservationUpdate(data, prev)
+          || isValidUserProfileUpdate(data, prev)
+          || isValidUserCashbackPruneUpdate(data, prev)
+          || isValidUserDeliveryCashbackClaimUpdate(data, prev, userId)
+        );
+    }
+
+    function isValidCashbackWalletLogOrder(userId, amountIqd, ord) {
+      return ord.ownerId == userId
+        && ord.status == 'delivered'
+        && ord.get('cashbackCredited', false) == true
+        && ord.get('cashbackAmountIqd', 0) is int
+        && amountIqd == ord.cashbackAmountIqd
+        && ord.get('cashbackExpiresAt', null) is timestamp
+        && ord.cashbackExpiresAt > request.time;
+    }
+
+    function isDeliveredOrderOwnedByCaller(ord) {
+      return ord.ownerId == request.auth.uid && ord.status == 'delivered';
+    }
+
+    function isValidOrderCustomerAddressUpdate(data, prev) {
+      return prev.ownerId == request.auth.uid
+        && prev.status == 'pending'
+        && data.status == 'pending'
+        && data.diff(prev).affectedKeys().hasOnly([
+          'customerName', 'phone', 'instagramAccount', 'governorate', 'district', 'fullAddress', 'notes', 'updatedAt'
+        ])
+        && data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 120
+        && isValidIraqiPhone(data.phone)
+        && (!('instagramAccount' in data) || isValidInstagramAccount(data.instagramAccount))
+        && isValidIraqiGovernorate(data.governorate)
+        && data.district is string && data.district.size() >= 2 && data.district.size() <= 120
+        && data.fullAddress is string && data.fullAddress.size() >= 5 && data.fullAddress.size() <= 300
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 250));
+    }
+
+    function isValidOrderCustomerDeliveryConfirmUpdate(data, prev) {
+      return prev.ownerId == request.auth.uid
+        && isOrderEligibleForCustomerDelivery(prev)
+        && data.status == 'delivered'
         && (
           (
-            ('cashbackCredited' in existing())
-            && existing().cashbackCredited == true
-            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+            (prev.get('cashbackCredited', false) == true || computeOrderCashbackEligibleBase(prev) <= 0)
+            && data.diff(prev).affectedKeys().hasOnly(['status', 'updatedAt'])
           )
           ||
           (
-            (!('cashbackCredited' in existing()) || existing().cashbackCredited == false)
-            && computeOrderCashbackEligibleBase(existing()) <= 0
-            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
-          )
-          ||
-          (
-            (!('cashbackCredited' in existing()) || existing().cashbackCredited == false)
-            && computeOrderCashbackEligibleBase(existing()) > 0
-            && incoming().diff(existing()).affectedKeys().hasOnly([
+            prev.get('cashbackCredited', false) != true
+            && computeOrderCashbackEligibleBase(prev) > 0
+            && data.diff(prev).affectedKeys().hasOnly([
               'status', 'cashbackAmountIqd', 'cashbackCredited', 'cashbackExpiresAt', 'updatedAt'
             ])
-            && ('cashbackCredited' in incoming())
-            && incoming().cashbackCredited == true
-            && ('cashbackAmountIqd' in incoming())
-            && incoming().cashbackAmountIqd is int
-            && incoming().cashbackAmountIqd >= 1
-            && incoming().cashbackAmountIqd <= (computeOrderCashbackEligibleBase(existing()) * 0.02 + 2)
-            && ('cashbackExpiresAt' in incoming())
-            && incoming().cashbackExpiresAt is timestamp
-            && incoming().cashbackExpiresAt > request.time
-            && incoming().cashbackExpiresAt <= (request.time + duration.value(15, 'd'))
-            && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.lastCashbackOrderId == orderId
+            && data.get('cashbackCredited', false) == true
+            && data.get('cashbackAmountIqd', 0) is int
+            && data.cashbackAmountIqd >= 1
+            && (data.cashbackAmountIqd * 50) <= (computeOrderCashbackEligibleBase(prev) + 100)
+            && data.get('cashbackExpiresAt', null) is timestamp
+            && data.cashbackExpiresAt > request.time
+            && data.cashbackExpiresAt <= (request.time + duration.value(15, 'd'))
           )
         );
     }
 
-    function isValidOrderCreateIntegrity(data) {
-      return isValidIraqiPhone(data.phone)
-        && data.customerName.size() >= 2
-        && isValidIraqiGovernorate(data.governorate)
-        && data.district.size() >= 2
-        && data.fullAddress.size() >= 5
-        && data.subtotalOriginalIqd >= 250
-        && ('walletUsedIqd' in data)
-        && data.walletUsedIqd is int
-        && data.walletUsedIqd >= 0
-        && data.totalAfterDiscountIqd <= (data.subtotalOriginalIqd + data.shippingFeeIqd)
-        && (data.totalAfterDiscountIqd + data.walletUsedIqd) <= (data.subtotalOriginalIqd + data.shippingFeeIqd)
-        && (
-          data.paymentMethod == 'wallet'
-            ? (
-              data.depositPercent == 0
-              && data.depositAmountIqd == 0
-              && data.totalAfterDiscountIqd == 0
-              && data.walletUsedIqd >= 1
-            )
-            : (
-              data.depositPercent == 10
-              && data.totalAfterDiscountIqd >= 1
-              && (
-                (data.totalAfterDiscountIqd < 1000 && data.depositAmountIqd == data.totalAfterDiscountIqd)
-                || (
-                  data.depositAmountIqd >= 1000
-                  && data.depositAmountIqd <= data.totalAfterDiscountIqd
-                  && data.depositAmountIqd >= (data.totalAfterDiscountIqd * 0.10 - 1000)
-                  && data.depositAmountIqd <= (data.totalAfterDiscountIqd * 0.10 + 1000)
-                )
-              )
-            )
-        )
-        && (
-          (data.paymentMethod != 'zain_cash' && data.paymentMethod != 'super_qi')
-          || data.receiptImageUrl.matches('^https://.+$')
-          || (
-            ('receiptImageKey' in data)
-            && isValidReceiptDocId(data.receiptImageKey)
-            && exists(/databases/$(database)/documents/depositReceipts/$(data.receiptImageKey))
-            && get(/databases/$(database)/documents/depositReceipts/$(data.receiptImageKey)).data.ownerId == request.auth.uid
-          )
-        );
+    function isValidOrderReferralDocLoaded(data, refDoc) {
+      return refDoc.active == true
+        && refDoc.ownerId == data.referralOwnerId;
     }
 
-    function isValidOrderDeliveryAndDiscountCreate(data, orderId) {
-      return (!('firstOrderDiscountPercent' in data) || data.firstOrderDiscountPercent == 0)
-        && (!('firstOrderDiscountIqd' in data) || data.firstOrderDiscountIqd == 0)
-        && ('shippingFeeIqd' in data)
-        && (data.shippingFeeIqd == 0 || data.shippingFeeIqd == 5000)
-        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-        && (
-          (
-            (
-              !('ordersCount' in get(/databases/$(database)/documents/users/$(request.auth.uid)).data)
-              || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.ordersCount < 3
-            )
-            && data.shippingFeeIqd == 0
-          )
-          ||
-          (
-            ('ordersCount' in get(/databases/$(database)/documents/users/$(request.auth.uid)).data)
-            && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.ordersCount >= 3
-            && data.totalCount > 10
-            && data.shippingFeeIqd == 0
-          )
-          ||
-          (
-            ('ordersCount' in get(/databases/$(database)/documents/users/$(request.auth.uid)).data)
-            && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.ordersCount >= 3
-            && data.totalCount <= 10
-            && data.shippingFeeIqd == 5000
-          )
-        )
-        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.lastWalletOrderId == orderId
-        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.lastWalletOrderDeductedIqd == data.walletUsedIqd
-        && (
-          !('ordersCount' in get(/databases/$(database)/documents/users/$(request.auth.uid)).data)
-            ? getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.ordersCount == 1
-            : getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.ordersCount == (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.ordersCount + 1)
-        );
-    }
-
-    function isValidOrderReferralCreate(data, orderId) {
-      return (
-        !('referralCode' in data)
-        && !('referralOwnerId' in data)
-        && !('referralRewardIqd' in data)
-      )
-      || (
-        ('referralCode' in data)
-        && isValidReferralCodeStr(data.referralCode)
-        && ('referralOwnerId' in data) && isValidId(data.referralOwnerId)
+    function isValidOrderReferralDocCheck(data) {
+      return isValidReferralCodeStr(data.referralCode)
+        && isValidId(data.referralOwnerId)
         && data.referralOwnerId != request.auth.uid
-        && ('referralDiscountPercent' in data) && data.referralDiscountPercent == 3
-        && ('referralRewardIqd' in data)
-        && (
-          (
-            (data.totalAfterDiscountIqd + (('walletUsedIqd' in data) ? data.walletUsedIqd : 0) - (('shippingFeeIqd' in data) ? data.shippingFeeIqd : 0)) < 100000
-            && data.referralRewardIqd == 1500
-          )
-          ||
-          (
-            (data.totalAfterDiscountIqd + (('walletUsedIqd' in data) ? data.walletUsedIqd : 0) - (('shippingFeeIqd' in data) ? data.shippingFeeIqd : 0)) >= 100000
-            && data.referralRewardIqd == 3000
-          )
+        && data.get('referralDiscountPercent', 0) == 3
+        && data.get('referralDiscountIqd', -1) is int
+        && data.referralDiscountIqd >= 0 && data.referralDiscountIqd <= data.subtotalOriginalIqd
+        && data.get('referralCredited', false) == false
+        && data.get('referralRewardIqd', 0) == (
+          (data.totalAfterDiscountIqd + data.walletUsedIqd - data.shippingFeeIqd) < 100000 ? 1500 : 3000
         )
-        && exists(/databases/$(database)/documents/referrals/$(data.referralCode))
-        && get(/databases/$(database)/documents/referrals/$(data.referralCode)).data.active == true
-        && get(/databases/$(database)/documents/referrals/$(data.referralCode)).data.ownerId == data.referralOwnerId
-        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && isValidOrderReferralDocLoaded(data, get(/databases/$(database)/documents/referrals/$(data.referralCode)).data);
+    }
+
+    function isValidOrderUserLoaded(data, orderId, u) {
+      return isUserDataNotRestricted(u)
+        && u.get('lastWalletOrderId', '') == orderId
+        && u.get('lastWalletOrderDeductedIqd', -1) == data.walletUsedIqd
+        && u.ordersCount is int
+        && u.ordersCount >= 1
+        && data.shippingFeeIqd == ((u.ordersCount <= 3 || data.totalCount > 10) ? 0 : 5000)
         && (
-          !('referralCodeUsed' in get(/databases/$(database)/documents/users/$(request.auth.uid)).data)
-          || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.referralCodeUsed == false
-        )
-        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.referralCodeUsed == true
-        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.usedReferralCode == data.referralCode
-        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.lastReferralOrderId == orderId
+          !('referralCode' in data)
+            ? !data.keys().hasAny([
+                'referralOwnerId', 'referralDiscountPercent', 'referralDiscountIqd',
+                'referralRewardIqd', 'referralCredited'
+              ])
+            : (
+              isValidOrderReferralDocCheck(data)
+              && u.get('referralCodeUsed', false) == true
+              && u.get('usedReferralCode', '') == data.referralCode
+              && u.get('lastReferralOrderId', '') == orderId
+            )
+        );
+    }
+
+    function isValidOrderUserChecks(data, orderId) {
+      return isValidOrderUserLoaded(
+        data,
+        orderId,
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data
       );
+    }
+
+    function isValidOrderCouponLoaded(data, couponDoc) {
+      return couponDoc.active == true
+        && (
+          couponDoc.get('minOrderIqd', 0) == 0
+          || data.subtotalOriginalIqd > couponDoc.minOrderIqd
+        );
     }
 
     function isValidOrderCouponCreate(data) {
       return !('promoCode' in data)
         || (
           isValidCouponCode(data.promoCode)
-          && exists(/databases/$(database)/documents/coupons/$(data.promoCode))
-          && get(/databases/$(database)/documents/coupons/$(data.promoCode)).data.active == true
-          && (
-            !('minOrderIqd' in get(/databases/$(database)/documents/coupons/$(data.promoCode)).data)
-            || get(/databases/$(database)/documents/coupons/$(data.promoCode)).data.minOrderIqd == 0
-            || data.subtotalOriginalIqd > get(/databases/$(database)/documents/coupons/$(data.promoCode)).data.minOrderIqd
-          )
+          && isValidOrderCouponLoaded(data, get(/databases/$(database)/documents/coupons/$(data.promoCode)).data)
         );
     }
 
@@ -917,50 +792,7 @@ service cloud.firestore {
         || (
           isValidId(userId)
           && isVerifiedUser()
-          && isValidUserAccount(incoming(), userId)
-          && incoming().uid == existing().uid
-          && incoming().role == existing().role
-          && incoming().createdAt == existing().createdAt
-          && incoming().updatedAt == request.time
-          && (
-            // Action A: Owner updates profile or performs one-time initialization of referral/wallet/firstOrder/ordersCount fields
-            (
-              isOwner(userId)
-              && incoming().diff(existing()).affectedKeys().hasOnly([
-                'displayName', 'photoUrl', 'referralCode', 'walletBalanceIqd', 'firstOrderUsed', 'referralCodeUsed', 'ordersCount', 'updatedAt'
-              ])
-              && (!('referralCode' in existing()) || incoming().referralCode == existing().referralCode)
-              && (
-                !('walletBalanceIqd' in existing())
-                  ? incoming().walletBalanceIqd == 0
-                  : incoming().walletBalanceIqd == existing().walletBalanceIqd
-              )
-              && (
-                !('firstOrderUsed' in existing())
-                  ? incoming().firstOrderUsed == false
-                  : incoming().firstOrderUsed == existing().firstOrderUsed
-              )
-              && (
-                !('referralCodeUsed' in existing())
-                  ? (!('referralCodeUsed' in incoming()) || incoming().referralCodeUsed == false)
-                  : incoming().referralCodeUsed == existing().referralCodeUsed
-              )
-              && (
-                !('ordersCount' in existing())
-                  ? (!('ordersCount' in incoming()) || (incoming().ordersCount is int && incoming().ordersCount >= 0 && incoming().ordersCount <= 1000))
-                  : incoming().ordersCount == existing().ordersCount
-              )
-            )
-            ||
-            // Action B: Owner spends wallet/cashback balance, increments ordersCount, or marks one-time referralCodeUsed atomically with a brand-new order
-            isValidUserOrderBatchUpdate(userId)
-            ||
-            // Action C: Owner automatically prunes expired 14-day cashback grants (strictly decreases cashbackBalanceIqd)
-            isValidUserCashbackPruneUpdate(userId)
-            ||
-            // Action D: Owner claims 2% 14-day cashback atomically upon confirming order delivery (تم التسليم)
-            isValidUserDeliveryCashbackClaimUpdate(userId)
-          )
+          && isValidUserSelfUpdate(request.resource.data, resource.data, userId)
         );
       allow delete: if isAdmin();
 
@@ -1023,15 +855,11 @@ service cloud.firestore {
             && incoming().expiresAt > request.time
             && incoming().expiresAt <= (request.time + duration.value(15, 'd'))
             && exists(/databases/$(database)/documents/orders/$(incoming().orderId))
-            && get(/databases/$(database)/documents/orders/$(incoming().orderId)).data.ownerId == userId
-            && isOrderEligibleForCustomerDelivery(get(/databases/$(database)/documents/orders/$(incoming().orderId)).data)
-            && (
-              !('cashbackCredited' in get(/databases/$(database)/documents/orders/$(incoming().orderId)).data)
-              || get(/databases/$(database)/documents/orders/$(incoming().orderId)).data.cashbackCredited == false
+            && isValidCashbackWalletLogOrder(
+              userId,
+              incoming().amountIqd,
+              get(/databases/$(database)/documents/orders/$(incoming().orderId)).data
             )
-            && getAfter(/databases/$(database)/documents/orders/$(incoming().orderId)).data.status == 'delivered'
-            && getAfter(/databases/$(database)/documents/orders/$(incoming().orderId)).data.cashbackCredited == true
-            && incoming().amountIqd == getAfter(/databases/$(database)/documents/orders/$(incoming().orderId)).data.cashbackAmountIqd
           );
         allow update, delete: if isAdmin();
       }
@@ -1082,46 +910,16 @@ service cloud.firestore {
         || (
           isValidId(orderId)
           && isVerifiedUser()
-          && isUserNotRestricted(request.auth.uid)
-          && incoming().ownerId == request.auth.uid
-          && isValidOrder(incoming(), orderId)
-          && isValidOrderCreateIntegrity(incoming())
-          && isValidOrderDeliveryAndDiscountCreate(incoming(), orderId)
-          && isValidOrderReferralCreate(incoming(), orderId)
-          && isValidOrderCouponCreate(incoming())
-          && incoming().totalCount >= 5
-          && incoming().paymentMethod != 'asiacell'
-          && !('asiacellCardNumber' in incoming())
-          && incoming().status == 'pending'
-          && !('depositConfirmedAt' in incoming())
-          && !('adminNotes' in incoming())
-          && (!('referralCredited' in incoming()) || incoming().referralCredited == false)
-          && (!('cashbackCredited' in incoming()) || incoming().cashbackCredited == false)
-          && !('cashbackExpiresAt' in incoming())
-          && (!('cashbackAmountIqd' in incoming()) || incoming().cashbackAmountIqd == 0)
-          && incoming().createdAt == request.time
-          && incoming().updatedAt == request.time
+          && isValidNewCustomerOrder(request.resource.data, orderId)
         );
       allow update: if isAdmin()
         || (
           isValidId(orderId)
           && isVerifiedUser()
-          && isValidOrder(incoming(), orderId)
-          && incoming().ownerId == existing().ownerId
-          && incoming().orderId == existing().orderId
-          && incoming().createdAt == existing().createdAt
-          && incoming().updatedAt == request.time
+          && request.resource.data.updatedAt == request.time
           && (
-            (
-              existing().ownerId == request.auth.uid
-              && existing().status == 'pending'
-              && incoming().status == 'pending'
-              && incoming().diff(existing()).affectedKeys().hasOnly([
-                'customerName', 'phone', 'instagramAccount', 'governorate', 'district', 'fullAddress', 'notes', 'updatedAt'
-              ])
-            )
-            ||
-            isValidOrderCustomerDeliveryConfirmUpdate(orderId)
+            isValidOrderCustomerAddressUpdate(request.resource.data, resource.data)
+            || isValidOrderCustomerDeliveryConfirmUpdate(request.resource.data, resource.data)
           )
         );
       allow delete: if isAdmin();
@@ -1182,8 +980,7 @@ service cloud.firestore {
           && isValidProductReview(incoming(), reviewId)
           && incoming().createdAt == request.time
           && exists(/databases/$(database)/documents/orders/$(incoming().orderId))
-          && get(/databases/$(database)/documents/orders/$(incoming().orderId)).data.ownerId == request.auth.uid
-          && get(/databases/$(database)/documents/orders/$(incoming().orderId)).data.status == 'delivered'
+          && isDeliveredOrderOwnedByCaller(get(/databases/$(database)/documents/orders/$(incoming().orderId)).data)
         );
       allow update: if isAdmin();
       allow delete: if isAdmin()
@@ -1205,8 +1002,7 @@ service cloud.firestore {
           && isValidReviewImage(incoming(), imageId)
           && incoming().createdAt == request.time
           && exists(/databases/$(database)/documents/orders/$(incoming().orderId))
-          && get(/databases/$(database)/documents/orders/$(incoming().orderId)).data.ownerId == request.auth.uid
-          && get(/databases/$(database)/documents/orders/$(incoming().orderId)).data.status == 'delivered'
+          && isDeliveredOrderOwnedByCaller(get(/databases/$(database)/documents/orders/$(incoming().orderId)).data)
         );
       allow update: if isAdmin();
       allow delete: if isAdmin()

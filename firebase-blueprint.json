@@ -14,11 +14,11 @@
         "displayName": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 100
+          "maxLength": 150
         },
         "photoUrl": {
           "type": ["string", "null"],
-          "maxLength": 1000
+          "maxLength": 1500
         },
         "role": {
           "type": "string",
@@ -62,8 +62,8 @@
           "type": "integer"
         },
         "lastFirstOrderId": {
-          "type": "string",
-          "maxLength": 64
+          "type": ["string", "null"],
+          "maxLength": 128
         },
         "referralCodeUsed": {
           "type": "boolean"
