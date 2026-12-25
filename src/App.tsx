@@ -22,29 +22,29 @@ import { DEFAULT_DEPARTMENTS } from './data/catalog';
 import type { CartProduct } from './types/cart';
 import type {
   ChannelTab,
-  FenderCartItem,
+  VndrCartItem,
   LiveSheinProduct,
-  SharedFenderCartRecord,
+  SharedVndrCartRecord,
 } from './types/store';
-import { FENDER_INSTAGRAM_PROFILE_URL, formatIqd } from './utils/format';
+import { VNDR_INSTAGRAM_PROFILE_URL, formatIqd } from './utils/format';
 import { SplashScreen } from './components/SplashScreen';
 import { ProductCard } from './components/ProductCard';
 import { ProductDetailModal } from './components/ProductDetailModal';
-import { FenderCartDrawer } from './components/FenderCartDrawer';
+import { VndrCartDrawer } from './components/VndrCartDrawer';
 import { SheinLinkModal } from './components/SheinLinkModal';
 import { SharedCartViewer } from './components/SharedCartViewer';
 
-const CART_STORAGE_KEY = 'fender_store_cart_v2';
+const CART_STORAGE_KEY = 'vndr_store_cart_v2';
 const TUTORIAL_VIDEO_URL = '/assets/aistudio/Untitled_design_48b61ad0.mp4';
 
 type SortMode = 'default' | 'price-asc' | 'price-desc' | 'discount';
 
-function loadSavedCart(): FenderCartItem[] {
+function loadSavedCart(): VndrCartItem[] {
   try {
     const raw = window.localStorage.getItem(CART_STORAGE_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as FenderCartItem[]) : [];
+    return Array.isArray(parsed) ? (parsed as VndrCartItem[]) : [];
   } catch {
     return [];
   }
@@ -77,16 +77,16 @@ export default function App() {
   // Modals & Cart
   const [selectedProduct, setSelectedProduct] =
     useState<LiveSheinProduct | null>(null);
-  const [cartItems, setCartItems] = useState<FenderCartItem[]>(loadSavedCart);
+  const [cartItems, setCartItems] = useState<VndrCartItem[]>(loadSavedCart);
   const [importedSheinUrl, setImportedSheinUrl] = useState<string | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
   const [sheinModalOpen, setSheinModalOpen] = useState(false);
   const [showTutorialVideo, setShowTutorialVideo] = useState(false);
   const [addedToast, setAddedToast] = useState<string | null>(null);
 
-  // Shared Fender Cart Viewer (?cart=FN...)
+  // Shared Vndr Cart Viewer (?cart=FN...)
   const [sharedRecord, setSharedRecord] =
-    useState<SharedFenderCartRecord | null>(null);
+    useState<SharedVndrCartRecord | null>(null);
   const [sharedLoading, setSharedLoading] = useState(false);
   const [sharedError, setSharedError] = useState<string | null>(null);
 
@@ -221,7 +221,7 @@ export default function App() {
     products.length,
   ]);
 
-  // Detect shared Fender cart query parameter (?cart=FNXXXXXX)
+  // Detect shared Vndr cart query parameter (?cart=FNXXXXXX)
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const shareId = params.get('cart')?.trim();
@@ -229,13 +229,13 @@ export default function App() {
 
     setSharedLoading(true);
     setSharedError(null);
-    fetch(`/api/fender-cart/${encodeURIComponent(shareId)}`)
+    fetch(`/api/vndr-cart/${encodeURIComponent(shareId)}`)
       .then(async (res) => {
         const data = await res.json();
         if (!res.ok) {
           throw new Error(data.error || 'تعذر تحميل السلة المشاركة.');
         }
-        setSharedRecord(data as SharedFenderCartRecord);
+        setSharedRecord(data as SharedVndrCartRecord);
       })
       .catch((err: unknown) => {
         setSharedError(
@@ -379,7 +379,7 @@ export default function App() {
             : item
         );
       }
-      const nextItem: FenderCartItem = {
+      const nextItem: VndrCartItem = {
         key: itemKey,
         productId: payload.goodsId,
         goodsId: payload.goodsId,
@@ -398,7 +398,7 @@ export default function App() {
       };
       return [nextItem, ...prev];
     });
-    triggerToast(`تمت إضافة "${payload.name.slice(0, 34)}..." إلى سلة فيندر`);
+    triggerToast(`تمت إضافة "${payload.name.slice(0, 34)}..." إلى سلة فندر`);
   };
 
   const handleImportSheinItems = (
@@ -457,8 +457,8 @@ export default function App() {
     setCartItems((prev) => prev.filter((item) => item.key !== key));
   };
 
-  const handleLoadSharedRecordIntoCart = (record: SharedFenderCartRecord) => {
-    const mapped: FenderCartItem[] = record.items.map((item, idx) => ({
+  const handleLoadSharedRecordIntoCart = (record: SharedVndrCartRecord) => {
+    const mapped: VndrCartItem[] = record.items.map((item, idx) => ({
       key: `shared-${record.shareId}-${idx}-${item.sku}`,
       productId: item.sku || `shared-${idx}`,
       sku: item.sku,
@@ -500,7 +500,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F6F6F3] text-[#0D0D0D]">
-      {/* 3.5-Second Fender Store Branded Splash Screen */}
+      {/* 3.5-Second Vndr Store Branded Splash Screen */}
       {showSplash && (
         <SplashScreen durationMs={3500} onFinish={handleSplashFinish} />
       )}
@@ -524,7 +524,7 @@ export default function App() {
               ف
             </span>
             <span className="text-base font-bold tracking-tight text-white">
-              متجر فيندر
+              متجر فندر
             </span>
           </button>
 
@@ -557,7 +557,7 @@ export default function App() {
             </button>
           </nav>
 
-          {/* Zone 3: Single Primary Action (Fender Cart) */}
+          {/* Zone 3: Single Primary Action (Vndr Cart) */}
           <div className="shrink-0">
             <button
               type="button"
@@ -565,7 +565,7 @@ export default function App() {
               className="h-10 px-4 rounded-xl bg-[#FACC15] hover:bg-[#EAB308] text-[#0D0D0D] text-xs sm:text-sm font-bold inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <ShoppingBag className="w-4 h-4 shrink-0" />
-              <span>سلة فيندر</span>
+              <span>سلة فندر</span>
               {totalCartPieces > 0 && (
                 <span className="min-w-5 h-5 px-1.5 rounded-md bg-[#0D0D0D] text-[#FACC15] text-[11px] font-bold inline-flex items-center justify-center tabular-nums">
                   {totalCartPieces}
@@ -904,7 +904,7 @@ export default function App() {
             <span className="w-7 h-7 rounded-lg bg-[#0D0D0D] text-[#FACC15] font-bold text-sm flex items-center justify-center">
               ف
             </span>
-            <span className="font-semibold text-[#0D0D0D]">متجر فيندر</span>
+            <span className="font-semibold text-[#0D0D0D]">متجر فندر</span>
             <span aria-hidden="true">·</span>
             <span>منتجات شي إن الأصلية بالدينار العراقي</span>
           </div>
@@ -925,7 +925,7 @@ export default function App() {
               طريقة الطلب
             </button>
             <a
-              href={FENDER_INSTAGRAM_PROFILE_URL}
+              href={VNDR_INSTAGRAM_PROFILE_URL}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 font-semibold text-[#0D0D0D] hover:underline"
@@ -943,7 +943,7 @@ export default function App() {
       {addedToast && (
         <div
           role="status"
-          className="fixed bottom-4 inset-x-4 sm:inset-x-auto sm:left-6 z-30 max-w-sm bg-[#0D0D0D] text-white border border-white/15 rounded-xl px-4 py-3 flex items-center justify-between gap-3 shadow-xl animate-fender-fade"
+          className="fixed bottom-4 inset-x-4 sm:inset-x-auto sm:left-6 z-30 max-w-sm bg-[#0D0D0D] text-white border border-white/15 rounded-xl px-4 py-3 flex items-center justify-between gap-3 shadow-xl animate-vndr-fade"
         >
           <div className="flex items-center gap-2 min-w-0 text-xs">
             <Check className="w-4 h-4 text-[#FACC15] shrink-0" />
@@ -970,8 +970,8 @@ export default function App() {
         onOpenCart={() => setCartOpen(true)}
       />
 
-      {/* Fender Cart Slide-Over Drawer */}
-      <FenderCartDrawer
+      {/* Vndr Cart Slide-Over Drawer */}
+      <VndrCartDrawer
         open={cartOpen}
         items={cartItems}
         importedSheinUrl={importedSheinUrl}
@@ -989,10 +989,10 @@ export default function App() {
       <SheinLinkModal
         open={sheinModalOpen}
         onClose={() => setSheinModalOpen(false)}
-        onImportToFenderCart={handleImportSheinItems}
+        onImportToVndrCart={handleImportSheinItems}
       />
 
-      {/* Shared Fender Cart Link Viewer (?cart=FN...) */}
+      {/* Shared Vndr Cart Link Viewer (?cart=FN...) */}
       <SharedCartViewer
         record={sharedRecord}
         loading={sharedLoading}

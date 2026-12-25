@@ -190,7 +190,7 @@ export function ProductDetailModal({
       aria-modal="true"
       aria-label={displayName}
       onClick={onClose}
-      className="fixed inset-0 z-40 bg-black/65 backdrop-blur-[2px] flex items-end sm:items-center justify-center sm:p-5 animate-fender-fade"
+      className="fixed inset-0 z-40 bg-black/65 backdrop-blur-[2px] flex items-end sm:items-center justify-center sm:p-5 animate-vndr-fade"
     >
       <div
         onClick={(e) => e.stopPropagation()}
@@ -524,7 +524,7 @@ export function ProductDetailModal({
                 </div>
               </div>
 
-              {/* Desktop Primary Add to Fender Cart CTA */}
+              {/* Desktop Primary Add to Vndr Cart CTA */}
               <div className="hidden sm:flex items-center gap-3 pt-1">
                 <button
                   type="button"
@@ -539,12 +539,12 @@ export function ProductDetailModal({
                   {justAdded ? (
                     <>
                       <Check className="w-4 h-4" />
-                      <span>تمت الإضافة إلى سلة فيندر</span>
+                      <span>تمت الإضافة إلى سلة فندر</span>
                     </>
                   ) : (
                     <>
                       <ShoppingBag className="w-4 h-4" />
-                      <span>إضافة إلى سلة فيندر · {formatIqd(lineIqd)}</span>
+                      <span>إضافة إلى سلة فندر · {formatIqd(lineIqd)}</span>
                     </>
                   )}
                 </button>
@@ -558,7 +558,7 @@ export function ProductDetailModal({
                     }}
                     className="h-12 px-5 rounded-xl border border-[#0D0D0D] bg-white hover:bg-[#F5F5F0] text-[#0D0D0D] text-sm font-bold whitespace-nowrap transition-colors cursor-pointer"
                   >
-                    عرض سلة فيندر
+                    عرض سلة فندر
                   </button>
                 )}
               </div>
@@ -608,7 +608,7 @@ export function ProductDetailModal({
             ) : (
               <>
                 <ShoppingBag className="w-4 h-4 shrink-0" />
-                <span>إضافة إلى سلة فيندر · {formatIqd(lineIqd)}</span>
+                <span>إضافة إلى سلة فندر · {formatIqd(lineIqd)}</span>
               </>
             )}
           </button>

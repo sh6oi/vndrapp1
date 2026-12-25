@@ -1,8 +1,8 @@
 import { IQD_EXCHANGE_RATE, type CartProduct } from '../types/cart';
-import type { FenderCartItem } from '../types/store';
+import type { VndrCartItem } from '../types/store';
 
-export const FENDER_INSTAGRAM_HANDLE = 'vndr1q';
-export const FENDER_INSTAGRAM_PROFILE_URL = 'https://www.instagram.com/vndr1q/';
+export const VNDR_INSTAGRAM_HANDLE = 'vndr1q';
+export const VNDR_INSTAGRAM_PROFILE_URL = 'https://www.instagram.com/vndr1q/';
 
 const usdFormatter = new Intl.NumberFormat('en-US', {
   minimumFractionDigits: 2,
@@ -74,8 +74,8 @@ export interface CartFinancialSummary {
   finalIqd: number;
 }
 
-export function calculateFenderCartSummary(
-  items: FenderCartItem[],
+export function calculateVndrCartSummary(
+  items: VndrCartItem[],
   promoDiscountPercent: number = 0
 ): CartFinancialSummary {
   const totalCount = items.reduce((sum, item) => sum + item.quantity, 0);
@@ -123,8 +123,8 @@ export function calculateFenderCartSummary(
   };
 }
 
-export function buildFenderOrderMessage(params: {
-  items: FenderCartItem[];
+export function buildVndrOrderMessage(params: {
+  items: VndrCartItem[];
   summary: CartFinancialSummary;
   shareUrl: string;
   importedSheinUrl?: string | null;
@@ -133,7 +133,7 @@ export function buildFenderOrderMessage(params: {
   const { items, summary, shareUrl, importedSheinUrl, promoCode } = params;
 
   const lines: string[] = [
-    'مرحباً متجر فيندر، أرغب بتثبيت طلبي التالي:',
+    'مرحباً متجر فندر، أرغب بتثبيت طلبي التالي:',
     '',
   ];
 
@@ -187,14 +187,14 @@ export function buildFenderOrderMessage(params: {
 export function buildInstagramDmUrl(orderMessage: string): string {
   const trimmed = orderMessage.trim();
   if (!trimmed) {
-    return `https://ig.me/m/${FENDER_INSTAGRAM_HANDLE}`;
+    return `https://ig.me/m/${VNDR_INSTAGRAM_HANDLE}`;
   }
   // Keep URL query length safely within mobile deep-link limits (~1400 chars encoded)
   const truncated =
     trimmed.length > 780
       ? `${trimmed.slice(0, 740)}\n...\n(الرسالة الكاملة منسوخة في الحافظة — اضغط لصق)`
       : trimmed;
-  return `https://ig.me/m/${FENDER_INSTAGRAM_HANDLE}?text=${encodeURIComponent(truncated)}`;
+  return `https://ig.me/m/${VNDR_INSTAGRAM_HANDLE}?text=${encodeURIComponent(truncated)}`;
 }
 
 export function buildOrderMessage(

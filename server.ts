@@ -577,7 +577,7 @@ function normalizeProduct(raw: RawSheinProduct, index: number, available: boolea
     goodsId: safeGoodsId || goodsId,
     skuCode,
     name: typeof raw.goods_name === 'string' && raw.goods_name.trim()
-      ? raw.goods_name.trim().replace(/شي\s*[إاأ]ن/gi, 'فندر').replace(/shein/gi, 'FENDER')
+      ? raw.goods_name.trim().replace(/شي\s*[إاأ]ن/gi, 'فندر').replace(/shein/gi, 'VNDR')
       : 'منتج من فندر',
     variant: typeof raw.goodsAttr === 'string' ? raw.goodsAttr.trim() : '',
     image: sanitizeImageUrl(raw.goods_img),
@@ -847,7 +847,7 @@ async function fetchSheinCartData(groupId: string, localCountry: string) {
   };
 }
 
-interface SharedFenderCartItem {
+interface SharedVndrCartItem {
   goodsId: string;
   sku: string;
   name: string;
@@ -860,10 +860,10 @@ interface SharedFenderCartItem {
   source: 'store';
 }
 
-interface SharedFenderCartRecord {
+interface SharedVndrCartRecord {
   shareId: string;
   createdAt: string;
-  items: SharedFenderCartItem[];
+  items: SharedVndrCartItem[];
   promoCode: string | null;
   promoDiscountPercent: number;
   totalCount: number;
@@ -873,8 +873,37 @@ interface SharedFenderCartRecord {
   totalSavingsIqd: number;
 }
 
-const sharedCartStore = new Map<string, SharedFenderCartRecord>();
+const sharedCartStore = new Map<string, SharedVndrCartRecord>();
 const MAX_SHARED_CARTS = 500;
+
+interface PwaAuthHandoffRecord {
+  sessionId: string;
+  claimSecret: string;
+  status: 'pending' | 'ready';
+  idToken?: string;
+  accessToken?: string;
+  createdAt: number;
+}
+
+const pwaAuthHandoffStore = new Map<string, PwaAuthHandoffRecord>();
+const PWA_AUTH_HANDOFF_TTL_MS = 3 * 60 * 1000; // 3 minutes
+const MAX_PWA_AUTH_HANDOFFS = 200;
+
+function pruneExpiredPwaAuthHandoffs(): void {
+  const now = Date.now();
+  for (const [sid, rec] of pwaAuthHandoffStore.entries()) {
+    if (now - rec.createdAt > PWA_AUTH_HANDOFF_TTL_MS) {
+      pwaAuthHandoffStore.delete(sid);
+    }
+  }
+}
+
+function timingSafeSecretEqual(a: string, b: string): boolean {
+  const bufA = Buffer.from(a, 'utf8');
+  const bufB = Buffer.from(b, 'utf8');
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
 
 function generateShareId(): string {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -886,7 +915,7 @@ function generateShareId(): string {
   return out;
 }
 
-function sanitizeSharedCartItem(raw: unknown): SharedFenderCartItem | null {
+function sanitizeSharedCartItem(raw: unknown): SharedVndrCartItem | null {
   if (!raw || typeof raw !== 'object') return null;
   const obj = raw as Record<string, unknown>;
   const name = typeof obj.name === 'string' ? obj.name.trim().slice(0, 180) : '';
@@ -1568,15 +1597,121 @@ async function startServer() {
     }
   });
 
-  app.get('/api/fender/channels', handleChannels);
-  app.get('/api/fender/catalog', handleCatalog);
-  app.get('/api/fender/product/:goodsId/reviews', handleProductPhotoReviews);
-  app.get('/api/fender/product/:goodsId', handleProductDetail);
-  app.get('/api/fender/search', handleSearch);
+  // iOS Home Screen Standalone PWA Google Sign-In Handoff (RAM-only, single-use, 3-minute TTL)
+  const pwaHandoffLimiter = createRateLimiter('pwaHandoff', 60, 60_000);
+  const PWA_TOKEN_ID_RE = /^[A-Za-z0-9_-]{24,96}$/;
+
+  app.post('/api/auth/pwa-handoff/init', pwaHandoffLimiter, (req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
+    pruneExpiredPwaAuthHandoffs();
+
+    const rawSid = typeof req.body?.sessionId === 'string' ? req.body.sessionId.trim() : '';
+    const rawSecret = typeof req.body?.claimSecret === 'string' ? req.body.claimSecret.trim() : '';
+
+    const sessionId = PWA_TOKEN_ID_RE.test(rawSid)
+      ? rawSid
+      : crypto.randomBytes(24).toString('base64url');
+    const claimSecret = PWA_TOKEN_ID_RE.test(rawSecret)
+      ? rawSecret
+      : crypto.randomBytes(24).toString('base64url');
+
+    if (pwaAuthHandoffStore.has(sessionId)) {
+      res.status(409).json({ error: 'جلسة تسجيل الدخول مستخدمة مسبقاً.' });
+      return;
+    }
+
+    if (pwaAuthHandoffStore.size >= MAX_PWA_AUTH_HANDOFFS) {
+      const oldestKey = pwaAuthHandoffStore.keys().next().value;
+      if (oldestKey) pwaAuthHandoffStore.delete(oldestKey);
+    }
+
+    pwaAuthHandoffStore.set(sessionId, {
+      sessionId,
+      claimSecret,
+      status: 'pending',
+      createdAt: Date.now(),
+    });
+
+    res.json({ ok: true, sessionId, claimSecret, expiresInSec: 180 });
+  });
+
+  app.post('/api/auth/pwa-handoff/complete', pwaHandoffLimiter, (req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
+    pruneExpiredPwaAuthHandoffs();
+
+    const sessionId = typeof req.body?.sessionId === 'string' ? req.body.sessionId.trim() : '';
+    const idToken = typeof req.body?.idToken === 'string' ? req.body.idToken.trim() : '';
+    const accessToken = typeof req.body?.accessToken === 'string' ? req.body.accessToken.trim() : '';
+
+    if (!PWA_TOKEN_ID_RE.test(sessionId)) {
+      res.status(400).json({ error: 'معرف الجلسة غير صالح.' });
+      return;
+    }
+    if ((!idToken && !accessToken) || idToken.length > 4096 || accessToken.length > 4096) {
+      res.status(400).json({ error: 'بيانات توثيق Google غير مكتملة.' });
+      return;
+    }
+
+    const record = pwaAuthHandoffStore.get(sessionId);
+    if (!record || Date.now() - record.createdAt > PWA_AUTH_HANDOFF_TTL_MS) {
+      pwaAuthHandoffStore.delete(sessionId);
+      res.status(404).json({ error: 'انتهت صلاحية جلسة تسجيل الدخول. يرجى المحاولة مجدداً من التطبيق.' });
+      return;
+    }
+
+    record.status = 'ready';
+    record.idToken = idToken || undefined;
+    record.accessToken = accessToken || undefined;
+    res.json({ ok: true });
+  });
+
+  app.post('/api/auth/pwa-handoff/claim', pwaHandoffLimiter, (req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
+    pruneExpiredPwaAuthHandoffs();
+
+    const sessionId = typeof req.body?.sessionId === 'string' ? req.body.sessionId.trim() : '';
+    const claimSecret = typeof req.body?.claimSecret === 'string' ? req.body.claimSecret.trim() : '';
+
+    if (!PWA_TOKEN_ID_RE.test(sessionId) || !PWA_TOKEN_ID_RE.test(claimSecret)) {
+      res.status(400).json({ status: 'invalid' });
+      return;
+    }
+
+    const record = pwaAuthHandoffStore.get(sessionId);
+    if (!record || Date.now() - record.createdAt > PWA_AUTH_HANDOFF_TTL_MS) {
+      pwaAuthHandoffStore.delete(sessionId);
+      res.status(404).json({ status: 'expired' });
+      return;
+    }
+
+    if (!timingSafeSecretEqual(record.claimSecret, claimSecret)) {
+      res.status(403).json({ status: 'forbidden' });
+      return;
+    }
+
+    if (record.status !== 'ready') {
+      res.json({ status: 'pending' });
+      return;
+    }
+
+    const payload = {
+      status: 'ready',
+      idToken: record.idToken || '',
+      accessToken: record.accessToken || '',
+    };
+    pwaAuthHandoffStore.delete(sessionId);
+    res.json(payload);
+  });
+
+  app.get('/api/vndr/channels', handleChannels);
+  app.get('/api/vndr/catalog', handleCatalog);
+  app.get('/api/vndr/product/:goodsId/reviews', handleProductPhotoReviews);
+  app.get('/api/vndr/product/:goodsId', handleProductDetail);
+  app.get('/api/vndr/search', handleSearch);
 
   const visualSearchLimiter = createRateLimiter('visualSearch', 18, 60_000);
 
-  app.post('/api/fender/visual-search', visualSearchLimiter, async (req: Request, res: Response) => {
+  app.post('/api/vndr/visual-search', visualSearchLimiter, async (req: Request, res: Response) => {
     res.setHeader('Cache-Control', 'no-store');
     try {
       await new Promise<void>((resolve, reject) => {
@@ -1881,7 +2016,7 @@ async function startServer() {
 
   const stockSyncLimiter = createRateLimiter('stockSync', 150, 60_000);
 
-  app.post('/api/fender/stock/sync', stockSyncLimiter, async (req: Request, res: Response) => {
+  app.post('/api/vndr/stock/sync', stockSyncLimiter, async (req: Request, res: Response) => {
     res.setHeader('Cache-Control', 'private, no-store');
     const rawIds = Array.isArray(req.body?.goodsIds) ? req.body.goodsIds : [];
     const forceFresh = req.body?.force === true;
@@ -1906,7 +2041,7 @@ async function startServer() {
     }
   });
 
-  app.post('/api/fender/verify-prices', sensitiveApiLimiter, async (req: Request, res: Response) => {
+  app.post('/api/vndr/verify-prices', sensitiveApiLimiter, async (req: Request, res: Response) => {
     res.setHeader('Cache-Control', 'no-store');
     const caller = await requireVerifiedFirebaseUser(req);
     if (!caller) {
@@ -2131,14 +2266,14 @@ async function startServer() {
     }
   });
 
-  app.post('/api/fender-cart/share', sensitiveApiLimiter, (req: Request, res: Response) => {
+  app.post('/api/vndr-cart/share', sensitiveApiLimiter, (req: Request, res: Response) => {
     const rawItems: unknown[] = Array.isArray(req.body?.items)
       ? req.body.items
       : [];
-    const items: SharedFenderCartItem[] = rawItems
+    const items: SharedVndrCartItem[] = rawItems
       .slice(0, 40)
       .map((entry) => sanitizeSharedCartItem(entry))
-      .filter((item): item is SharedFenderCartItem => item !== null);
+      .filter((item): item is SharedVndrCartItem => item !== null);
 
     if (items.length === 0) {
       res.status(400).json({ error: 'السلة فارغة ولا يمكن إنشاء رابط مشاركة.' });
@@ -2175,7 +2310,7 @@ async function startServer() {
       if (oldestKey) sharedCartStore.delete(oldestKey);
     }
 
-    const record: SharedFenderCartRecord = {
+    const record: SharedVndrCartRecord = {
       shareId,
       createdAt: new Date().toISOString(),
       items,
@@ -2192,7 +2327,7 @@ async function startServer() {
     res.json({ shareId, record });
   });
 
-  app.get('/api/fender-cart/:shareId', (req: Request, res: Response) => {
+  app.get('/api/vndr-cart/:shareId', (req: Request, res: Response) => {
     const shareId = String(req.params.shareId || '').trim().toUpperCase();
     if (!/^FN[A-Z0-9]{4,12}$/.test(shareId)) {
       res.status(400).json({ error: 'معرف السلة غير صالح.' });

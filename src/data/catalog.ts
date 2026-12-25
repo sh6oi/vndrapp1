@@ -10,7 +10,7 @@ export const DEFAULT_DEPARTMENTS: ChannelTab[] = [
 ];
 
 export const PROMO_CODES: Record<string, { percent: number; label: string }> = {
-  FENDER10: { percent: 10, label: 'خصم إضافي 10% من متجر فيندر' },
-  FENDER5: { percent: 5, label: 'خصم إضافي 5% للعملاء' },
+  VNDR10: { percent: 10, label: 'خصم إضافي 10% من متجر فندر' },
+  VNDR5: { percent: 5, label: 'خصم إضافي 5% للعملاء' },
   VIP15: { percent: 15, label: 'خصم VIP بقيمة 15%' },
 };

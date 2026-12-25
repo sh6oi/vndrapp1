@@ -19,7 +19,7 @@
   }
 }
 
-@keyframes fenderProgress {
+@keyframes vndrProgress {
   0% {
     transform: scaleX(0);
   }
@@ -28,7 +28,7 @@
   }
 }
 
-@keyframes fenderRise {
+@keyframes vndrRise {
   0% {
     opacity: 0;
     transform: translateY(14px) scale(0.96);
@@ -39,7 +39,7 @@
   }
 }
 
-@keyframes fenderFadeIn {
+@keyframes vndrFadeIn {
   0% {
     opacity: 0;
   }
@@ -48,17 +48,17 @@
   }
 }
 
-.animate-fender-progress {
+.animate-vndr-progress {
   transform-origin: right center;
-  animation: fenderProgress 3.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: vndrProgress 3.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-.animate-fender-rise {
-  animation: fenderRise 0.7s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+.animate-vndr-rise {
+  animation: vndrRise 0.7s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-.animate-fender-fade {
-  animation: fenderFadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+.animate-vndr-fade {
+  animation: vndrFadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -66,9 +66,9 @@
     scroll-behavior: auto;
   }
 
-  .animate-fender-progress,
-  .animate-fender-rise,
-  .animate-fender-fade {
+  .animate-vndr-progress,
+  .animate-vndr-rise,
+  .animate-vndr-fade {
     animation: none !important;
     transform: none !important;
     opacity: 1 !important;

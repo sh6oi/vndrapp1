@@ -14,7 +14,7 @@ const REAL_PRICE_TTL_MS = 30 * 60 * 1000;
 const REALTIME_STOCK_CACHE_TTL_MS = 15 * 1000; // 15s near-real-time live stock cache
 const STOCK_SYNC_INTERVAL_MS = 20 * 1000; // Automatic background stock verification every 20 seconds
 const CACHE_SWEEP_INTERVAL_MS = 5 * 60 * 1000; // Auto-purge expired RAM cache entries every 5 minutes
-const STOCK_CACHE_FILE = '/tmp/fender_stock_sync_v1.json';
+const STOCK_CACHE_FILE = '/tmp/vndr_stock_sync_v1.json';
 const MAX_PAGE_CACHE = 260;
 const MAX_DETAIL_CACHE = 220;
 const MAX_REALTIME_STOCK_CACHE = 1_500;
@@ -1446,7 +1446,7 @@ const KNOWN_CATALOG_BRANDS: string[] = [
 ];
 
 const IGNORED_BRAND_TOKENS = new Set([
-  'FENDER',
+  'VNDR',
   'SHEIN',
   'LED',
   'USB',
@@ -1657,7 +1657,7 @@ async function normalizeRawCatalogItemsWithRealPrices(
     if (!rawName) continue;
     const name = rawName
       .replace(/شي\s*[إاأ]ن/gi, 'فندر')
-      .replace(/shein/gi, 'FENDER');
+      .replace(/shein/gi, 'VNDR');
 
     const skuCode = String(raw.fromSkuCode ?? raw.sku_code ?? '').trim();
     const mallCode = String(raw.mall_code ?? '1').trim() || '1';
@@ -1709,7 +1709,7 @@ async function normalizeRawCatalogItemsWithRealPrices(
           ? raw.cate_name
               .trim()
               .replace(/شي\s*[إاأ]ن/gi, 'فندر')
-              .replace(/shein/gi, 'FENDER')
+              .replace(/shein/gi, 'VNDR')
           : 'فندر',
       subBrand: extractBrandFromRawProduct(raw, name),
       image,
@@ -1887,70 +1887,31 @@ function diversifyPriceAscItems(items: LiveSheinCatalogItem[]): LiveSheinCatalog
     if (it.inStock === false) outOfStock.push(it);
     else inStock.push(it);
   }
-  outOfStock.sort((a, b) => getEffectiveSortPriceUsd(a) - getEffectiveSortPriceUsd(b));
-  if (inStock.length <= 2) {
-    inStock.sort((a, b) => getEffectiveSortPriceUsd(a) - getEffectiveSortPriceUsd(b));
-    return [...inStock, ...outOfStock];
-  }
 
-  // Decide diversity bucket key: department hint when multiple departments exist, otherwise product categoryName
-  const deptSet = new Set<string>();
-  for (const it of inStock) {
-    if (it.channelHint && it.channelHint !== 'all') deptSet.add(it.channelHint);
-  }
-  const useDeptBuckets = deptSet.size >= 2;
+  const safePrice = (it: LiveSheinCatalogItem): number => {
+    const p = getEffectiveItemPriceUsd(it);
+    return Number.isFinite(p) && p > 0 ? p : Number.POSITIVE_INFINITY;
+  };
 
-  const bucketMap = new Map<string, LiveSheinCatalogItem[]>();
-  for (const it of inStock) {
-    const rawKey = useDeptBuckets
-      ? it.channelHint && it.channelHint !== 'all'
-        ? it.channelHint
-        : (it.categoryName || 'other').trim().toLowerCase()
-      : (it.categoryName || 'other').trim().toLowerCase();
-    const key = rawKey || 'other';
-    const arr = bucketMap.get(key);
-    if (arr) arr.push(it);
-    else bucketMap.set(key, [it]);
-  }
-
-  // If everything landed in 1 bucket, fall back to clean highest-price ascending sort
-  if (bucketMap.size <= 1) {
-    inStock.sort((a, b) => getEffectiveSortPriceUsd(a) - getEffectiveSortPriceUsd(b));
-    return [...inStock, ...outOfStock];
-  }
-
-  const buckets = Array.from(bucketMap.values());
-  for (const b of buckets) {
-    b.sort((a, bItem) => getEffectiveSortPriceUsd(a) - getEffectiveSortPriceUsd(bItem));
-  }
-
-  // Round-robin across buckets, ordering each round by each bucket's cheapest remaining highest-option price
-  const interleaved: LiveSheinCatalogItem[] = [];
-  const indices = new Array<number>(buckets.length).fill(0);
-  let remaining = inStock.length;
-
-  while (remaining > 0) {
-    const activeRound: { bucketIdx: number; nextPrice: number }[] = [];
-    for (let bi = 0; bi < buckets.length; bi++) {
-      const idx = indices[bi];
-      if (idx < buckets[bi].length) {
-        activeRound.push({
-          bucketIdx: bi,
-          nextPrice: getEffectiveSortPriceUsd(buckets[bi][idx]),
-        });
-      }
+  const compareAttractiveAsc = (a: LiveSheinCatalogItem, b: LiveSheinCatalogItem): number => {
+    const pa = safePrice(a);
+    const pb = safePrice(b);
+    // Strict ascending by displayed price; within identical price band ($0.12), surface highest discount & rating first
+    if (Math.abs(pa - pb) > 0.12) {
+      return pa - pb;
     }
-    if (activeRound.length === 0) break;
-    activeRound.sort((a, b) => a.nextPrice - b.nextPrice);
-    for (const entry of activeRound) {
-      const bi = entry.bucketIdx;
-      interleaved.push(buckets[bi][indices[bi]]);
-      indices[bi] += 1;
-      remaining -= 1;
-    }
-  }
+    const discDiff = (b.discountPercent || 0) - (a.discountPercent || 0);
+    if (discDiff !== 0) return discDiff;
+    const rateDiff = (b.rating || 0) - (a.rating || 0);
+    if (Math.abs(rateDiff) > 0.05) return rateDiff;
+    const revDiff = (b.reviewCount || 0) - (a.reviewCount || 0);
+    if (revDiff !== 0) return revDiff;
+    return pa - pb;
+  };
 
-  return [...interleaved, ...outOfStock];
+  inStock.sort(compareAttractiveAsc);
+  outOfStock.sort(compareAttractiveAsc);
+  return [...inStock, ...outOfStock];
 }
 
 function getRawDisplayPrice(raw: Record<string, unknown>): number {
@@ -2736,7 +2697,7 @@ export async function fetchSheinProductDetail(
     'منتج من فندر';
   const name = rawDetailName
     .replace(/شي\s*[إاأ]ن/gi, 'فندر')
-    .replace(/shein/gi, 'FENDER');
+    .replace(/shein/gi, 'VNDR');
   const sku = String(sProd.goods_sn ?? rProd.goods_sn ?? '').trim();
   const spu = String(sProd.goods_spu ?? rProd.goods_spu ?? sInfo.goods_spu ?? rInfo.goods_spu ?? '').trim();
   const mallCode =
@@ -2745,7 +2706,7 @@ export async function fetchSheinProductDetail(
     (typeof sProd.cate_name === 'string' && sProd.cate_name.trim()) || 'فندر';
   const categoryName = rawCategoryName
     .replace(/شي\s*[إاأ]ن/gi, 'فندر')
-    .replace(/shein/gi, 'FENDER');
+    .replace(/shein/gi, 'VNDR');
 
   const storeInfo = (rInfo.storeInfo || sInfo.storeInfo || {}) as Record<
     string,
@@ -2754,9 +2715,9 @@ export async function fetchSheinProductDetail(
   const rawStoreName =
     (typeof storeInfo.storeName === 'string' && storeInfo.storeName.trim()) ||
     (typeof storeInfo.title === 'string' && storeInfo.title.trim()) ||
-    'FENDER';
+    'VNDR';
   const storeName = /shein|شي\s*[إاأ]ن/i.test(rawStoreName)
-    ? 'FENDER'
+    ? 'VNDR'
     : rawStoreName;
 
   // Raw reference price from detail API (used only for size-tier ratio scaling if sizes vary)

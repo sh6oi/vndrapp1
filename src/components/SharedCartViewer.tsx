@@ -1,13 +1,13 @@
 import { ShoppingBag, X } from 'lucide-react';
-import type { SharedFenderCartRecord } from '../types/store';
+import type { SharedVndrCartRecord } from '../types/store';
 import { formatIqd, formatUsd, toIqd } from '../utils/format';
 
 interface SharedCartViewerProps {
-  record: SharedFenderCartRecord | null;
+  record: SharedVndrCartRecord | null;
   loading: boolean;
   error: string | null;
   onClose: () => void;
-  onLoadIntoCart: (record: SharedFenderCartRecord) => void;
+  onLoadIntoCart: (record: SharedVndrCartRecord) => void;
 }
 
 export function SharedCartViewer({
@@ -25,7 +25,7 @@ export function SharedCartViewer({
       aria-modal="true"
       aria-label="عرض السلة المشاركة"
       onClick={onClose}
-      className="fixed inset-0 z-50 bg-black/70 backdrop-blur-[2px] flex items-center justify-center p-4 animate-fender-fade"
+      className="fixed inset-0 z-50 bg-black/70 backdrop-blur-[2px] flex items-center justify-center p-4 animate-vndr-fade"
     >
       <div
         onClick={(e) => e.stopPropagation()}
@@ -34,7 +34,7 @@ export function SharedCartViewer({
         <div className="px-5 py-4 bg-[#0D0D0D] text-white flex items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-bold">
-              {record ? `سلة فيندر رقم ${record.shareId}` : 'سلة فيندر المشاركة'}
+              {record ? `سلة فندر رقم ${record.shareId}` : 'سلة فندر المشاركة'}
             </h2>
             {record && (
               <p className="text-xs text-[#B8B8B0] mt-0.5 tabular-nums">
@@ -137,7 +137,7 @@ export function SharedCartViewer({
                   className="flex-1 h-11 px-4 rounded-xl bg-[#FACC15] hover:bg-[#EAB308] text-[#0D0D0D] text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <ShoppingBag className="w-4 h-4" />
-                  <span>فتح في سلة فيندر</span>
+                  <span>فتح في سلة فندر</span>
                 </button>
                 <button
                   type="button"

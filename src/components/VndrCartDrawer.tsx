@@ -14,21 +14,21 @@ import {
   X,
 } from 'lucide-react';
 import { PROMO_CODES } from '../data/catalog';
-import type { FenderCartItem } from '../types/store';
+import type { VndrCartItem } from '../types/store';
 import {
-  FENDER_INSTAGRAM_PROFILE_URL,
-  buildFenderOrderMessage,
+  VNDR_INSTAGRAM_PROFILE_URL,
+  buildVndrOrderMessage,
   buildInstagramDmUrl,
-  calculateFenderCartSummary,
+  calculateVndrCartSummary,
   copyTextToClipboard,
   formatIqd,
   formatUsd,
   toIqd,
 } from '../utils/format';
 
-interface FenderCartDrawerProps {
+interface VndrCartDrawerProps {
   open: boolean;
-  items: FenderCartItem[];
+  items: VndrCartItem[];
   importedSheinUrl: string | null;
   onClose: () => void;
   onUpdateQty: (key: string, delta: number) => void;
@@ -37,7 +37,7 @@ interface FenderCartDrawerProps {
   onOpenSheinImporter: () => void;
 }
 
-export function FenderCartDrawer({
+export function VndrCartDrawer({
   open,
   items,
   importedSheinUrl,
@@ -46,7 +46,7 @@ export function FenderCartDrawer({
   onRemoveItem,
   onClearCart,
   onOpenSheinImporter,
-}: FenderCartDrawerProps) {
+}: VndrCartDrawerProps) {
   const [promoInput, setPromoInput] = useState('');
   const [appliedPromo, setAppliedPromo] = useState<string | null>(null);
   const [promoError, setPromoError] = useState<string | null>(null);
@@ -59,7 +59,7 @@ export function FenderCartDrawer({
   const promoPercent = appliedPromo ? PROMO_CODES[appliedPromo]?.percent ?? 0 : 0;
 
   const summary = useMemo(
-    () => calculateFenderCartSummary(items, promoPercent),
+    () => calculateVndrCartSummary(items, promoPercent),
     [items, promoPercent]
   );
 
@@ -77,7 +77,7 @@ export function FenderCartDrawer({
     };
   }, [open, onClose]);
 
-  // Automatically generate a live shareable Fender Cart link whenever cart updates while open
+  // Automatically generate a live shareable Vndr Cart link whenever cart updates while open
   useEffect(() => {
     if (!open || items.length === 0) {
       setShareUrl('');
@@ -88,7 +88,7 @@ export function FenderCartDrawer({
     const timer = window.setTimeout(async () => {
       setSharingLink(true);
       try {
-        const res = await fetch('/api/fender-cart/share', {
+        const res = await fetch('/api/vndr-cart/share', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -133,7 +133,7 @@ export function FenderCartDrawer({
 
   const orderMessage = useMemo(() => {
     if (items.length === 0) return '';
-    return buildFenderOrderMessage({
+    return buildVndrOrderMessage({
       items,
       summary,
       shareUrl: effectiveShareUrl,
@@ -158,7 +158,7 @@ export function FenderCartDrawer({
       setPromoError(null);
       setPromoInput('');
     } else {
-      setPromoError('الكود غير صحيح. يمكنك تجربة FENDER10 للحصول على خصم إضافي 10%.');
+      setPromoError('الكود غير صحيح. يمكنك تجربة VNDR10 للحصول على خصم إضافي 10%.');
     }
   };
 
@@ -183,9 +183,9 @@ export function FenderCartDrawer({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="سلة فيندر"
+      aria-label="سلة فندر"
       onClick={onClose}
-      className="fixed inset-0 z-40 bg-black/60 backdrop-blur-[2px] flex justify-end animate-fender-fade"
+      className="fixed inset-0 z-40 bg-black/60 backdrop-blur-[2px] flex justify-end animate-vndr-fade"
     >
       <div
         onClick={(e) => e.stopPropagation()}
@@ -195,7 +195,7 @@ export function FenderCartDrawer({
         <div className="px-5 py-4 bg-[#0D0D0D] text-white flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
             <ShoppingBag className="w-5 h-5 text-[#FACC15] shrink-0" />
-            <h2 className="text-base font-bold truncate">سلة فيندر</h2>
+            <h2 className="text-base font-bold truncate">سلة فندر</h2>
             <span className="text-xs text-[#B8B8B0] tabular-nums whitespace-nowrap">
               ({summary.totalCount}{' '}
               {summary.totalCount === 1 ? 'قطعة' : 'قطع'})
@@ -234,7 +234,7 @@ export function FenderCartDrawer({
               <ShoppingBag className="w-7 h-7 text-[#8A8A82]" />
             </div>
             <h3 className="text-base font-bold text-[#0D0D0D]">
-              سلة فيندر فارغة حالياً
+              سلة فندر فارغة حالياً
             </h3>
             <p className="mt-2 text-xs sm:text-sm text-[#5E5E58] max-w-xs leading-relaxed">
               تصفح آلاف منتجات شي إن واختر اللون والقياس لإضافتها، أو استورد سلتك
@@ -387,12 +387,12 @@ export function FenderCartDrawer({
                     <button
                       type="button"
                       onClick={() => {
-                        setAppliedPromo('FENDER10');
+                        setAppliedPromo('VNDR10');
                         setPromoError(null);
                       }}
                       className="text-[#0D0D0D] font-semibold underline decoration-[#EAB308] underline-offset-4 hover:text-[#444440] cursor-pointer"
                     >
-                      تطبيق FENDER10 (-10%)
+                      تطبيق VNDR10 (-10%)
                     </button>
                   )}
                 </div>
@@ -421,7 +421,7 @@ export function FenderCartDrawer({
                         setPromoInput(e.target.value);
                         setPromoError(null);
                       }}
-                      placeholder="أدخل كود الخصم (مثال: FENDER10)"
+                      placeholder="أدخل كود الخصم (مثال: VNDR10)"
                       dir="ltr"
                       className="flex-1 h-10 px-3 bg-[#F7F7F4] border border-[#D8D8D0] rounded-xl text-xs text-[#0D0D0D] placeholder:text-[#96968E] focus:outline-none focus:border-[#0D0D0D] text-left font-latin uppercase"
                     />
@@ -569,7 +569,7 @@ export function FenderCartDrawer({
                       {copiedMessage ? 'تم النسخ مجدداً' : 'نسخ الرسالة مجدداً'}
                     </button>
                     <a
-                      href={FENDER_INSTAGRAM_PROFILE_URL}
+                      href={VNDR_INSTAGRAM_PROFILE_URL}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="font-semibold underline underline-offset-4 text-[#0D0D0D]"
@@ -594,7 +594,7 @@ export function FenderCartDrawer({
                 <span>مراسلتنا لتثبيت الطلب</span>
               </a>
               <p className="text-[11px] text-center text-[#6B6B64]">
-                يأخذك مباشرةً إلى إنستغرام متجر فيندر (
+                يأخذك مباشرةً إلى إنستغرام متجر فندر (
                 <span dir="ltr" className="font-latin font-semibold text-[#0D0D0D]">
                   @vndr1q
                 </span>

@@ -34,21 +34,21 @@ export function SplashScreen({
   return (
     <div
       role="status"
-      aria-label="جاري فتح متجر فيندر"
+      aria-label="جاري فتح متجر فندر"
       className={`fixed inset-0 z-50 bg-[#0D0D0D] text-white flex flex-col items-center justify-between px-6 py-10 transition-opacity duration-300 ${
         exiting ? 'opacity-0 pointer-events-none' : 'opacity-100'
       }`}
     >
       {/* Top quiet hairline brand marker */}
       <div className="w-full max-w-md flex items-center justify-between text-xs text-[#9A9A92]">
-        <span className="font-latin tracking-[0.22em] font-semibold">FENDER</span>
+        <span className="font-latin tracking-[0.22em] font-semibold">VNDR</span>
         <span dir="ltr" className="font-latin text-[#D4D4CE]">
           @vndr1q
         </span>
       </div>
 
       {/* Centered Emblem & Wordmark */}
-      <div className="flex flex-col items-center text-center animate-fender-rise">
+      <div className="flex flex-col items-center text-center animate-vndr-rise">
         <div className="relative w-24 h-24 sm:w-28 sm:h-28 rounded-2xl bg-[#FACC15] text-[#0D0D0D] flex items-center justify-center shadow-[0_20px_60px_rgba(250,204,21,0.18)]">
           <svg
             viewBox="0 0 80 80"
@@ -81,10 +81,10 @@ export function SplashScreen({
         </div>
 
         <h1 className="mt-7 text-3xl sm:text-4xl font-bold tracking-tight text-white">
-          متجر فيندر
+          متجر فندر
         </h1>
         <p className="mt-2 font-latin text-xs sm:text-sm tracking-[0.28em] text-[#FACC15] font-semibold">
-          FENDER STORE
+          VNDR STORE
         </p>
         <p className="mt-4 text-sm text-[#B8B8B0] max-w-xs leading-relaxed">
           تصفح آلاف منتجات شي إن بأسعار دقيقة بالدينار العراقي
@@ -92,7 +92,7 @@ export function SplashScreen({
 
         {/* Smooth 3.5s Gold Progress Hairline */}
         <div className="mt-8 w-52 sm:w-64 h-[3px] bg-white/15 rounded-full overflow-hidden">
-          <div className="h-full w-full bg-[#FACC15] animate-fender-progress" />
+          <div className="h-full w-full bg-[#FACC15] animate-vndr-progress" />
         </div>
       </div>
 

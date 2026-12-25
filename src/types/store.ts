@@ -55,7 +55,7 @@ export interface SheinProductDetail {
   productUrl: string;
 }
 
-export interface FenderCartItem {
+export interface VndrCartItem {
   key: string;
   productId: string;
   sku: string;
@@ -73,7 +73,7 @@ export interface FenderCartItem {
   productUrl?: string | null;
 }
 
-export interface SharedFenderCartItem {
+export interface SharedVndrCartItem {
   sku: string;
   name: string;
   colorName: string;
@@ -85,10 +85,10 @@ export interface SharedFenderCartItem {
   source: 'store' | 'shein-link';
 }
 
-export interface SharedFenderCartRecord {
+export interface SharedVndrCartRecord {
   shareId: string;
   createdAt: string;
-  items: SharedFenderCartItem[];
+  items: SharedVndrCartItem[];
   importedSheinUrl: string | null;
   promoCode: string | null;
   promoDiscountPercent: number;

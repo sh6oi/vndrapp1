@@ -14,7 +14,7 @@ import {
   type SheinCartResponse,
 } from '../types/cart';
 import {
-  FENDER_INSTAGRAM_PROFILE_URL,
+  VNDR_INSTAGRAM_PROFILE_URL,
   buildInstagramDmUrl,
   buildOrderMessage,
   copyTextToClipboard,
@@ -32,13 +32,13 @@ const SAMPLE_CART_URL =
 interface SheinLinkModalProps {
   open: boolean;
   onClose: () => void;
-  onImportToFenderCart: (items: CartProduct[], sourceUrl: string) => void;
+  onImportToVndrCart: (items: CartProduct[], sourceUrl: string) => void;
 }
 
 export function SheinLinkModal({
   open,
   onClose,
-  onImportToFenderCart,
+  onImportToVndrCart,
 }: SheinLinkModalProps) {
   const [urlInput, setUrlInput] = useState('');
   const [loadedUrl, setLoadedUrl] = useState('');
@@ -169,7 +169,7 @@ export function SheinLinkModal({
       aria-modal="true"
       aria-label="حاسبة رابط سلة شي إن"
       onClick={onClose}
-      className="fixed inset-0 z-40 bg-black/65 backdrop-blur-[2px] flex items-end sm:items-center justify-center sm:p-5 animate-fender-fade"
+      className="fixed inset-0 z-40 bg-black/65 backdrop-blur-[2px] flex items-end sm:items-center justify-center sm:p-5 animate-vndr-fade"
     >
       <div
         onClick={(e) => e.stopPropagation()}
@@ -299,13 +299,13 @@ export function SheinLinkModal({
                     <button
                       type="button"
                       onClick={() => {
-                        onImportToFenderCart(items, loadedUrl || urlInput);
+                        onImportToVndrCart(items, loadedUrl || urlInput);
                         onClose();
                       }}
                       className="h-11 px-4 rounded-xl bg-[#FACC15] hover:bg-[#EAB308] text-[#0D0D0D] text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"
                     >
                       <ShoppingBag className="w-4 h-4 shrink-0" />
-                      <span>نقل إلى سلة فيندر</span>
+                      <span>نقل إلى سلة فندر</span>
                     </button>
 
                     <a
@@ -343,7 +343,7 @@ export function SheinLinkModal({
                     )}
                   </button>
                   <a
-                    href={FENDER_INSTAGRAM_PROFILE_URL}
+                    href={VNDR_INSTAGRAM_PROFILE_URL}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-[#5E5E58] hover:text-[#0D0D0D] font-latin"
