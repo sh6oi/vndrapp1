@@ -480,6 +480,42 @@ function isOrderEligibleForCustomerDelivery(ord: Record<string, unknown>, nowMs:
   return false;
 }
 
+function sanitizeHttpsUrlServer(raw: unknown, maxLen = 500): string {
+  if (typeof raw !== 'string') return '';
+  let candidate = raw.trim();
+  if (!candidate || candidate.length > maxLen) return '';
+  if (candidate.startsWith('//')) candidate = `https:${candidate}`;
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.protocol !== 'https:') return '';
+    if (parsed.username || parsed.password) return '';
+    const host = parsed.hostname.toLowerCase();
+    if (
+      !host ||
+      host === 'localhost' ||
+      host === '127.0.0.1' ||
+      host === '[::1]' ||
+      host === '0.0.0.0' ||
+      /^(10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host)
+    ) {
+      return '';
+    }
+    return parsed.href.slice(0, maxLen);
+  } catch {
+    return '';
+  }
+}
+
+function sanitizeColorSwatchServer(raw: unknown, maxLen = 500): string {
+  if (typeof raw !== 'string') return '';
+  const s = raw.trim();
+  if (!s || s.length > maxLen) return '';
+  if (/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(s)) {
+    return s;
+  }
+  return sanitizeHttpsUrlServer(s, maxLen);
+}
+
 function isValidReceiptProofUrlServer(url: string): { valid: boolean; receiptKey: string } {
   const clean = String(url || '').trim();
   if (!clean || clean.length < 10 || clean.length > 500) {
@@ -494,8 +530,7 @@ function isValidReceiptProofUrlServer(url: string): { valid: boolean; receiptKey
   }
   if (
     /^https:\/\/firebasestorage\.googleapis\.com\/v0\/b\/gen-lang-client-0516637607\b/i.test(clean) ||
-    /^https:\/\/storage\.googleapis\.com\/gen-lang-client-0516637607\b/i.test(clean) ||
-    /^https:\/\/.+\.r2\.dev\/.+$/i.test(clean)
+    /^https:\/\/storage\.googleapis\.com\/gen-lang-client-0516637607\b/i.test(clean)
   ) {
     return { valid: true, receiptKey: '' };
   }
@@ -883,10 +918,7 @@ export function registerWalletAndOrderRoutes(app: Express, deps: WalletAndOrderD
         ? req.body.displayName.trim().slice(0, 150)
         : '';
     const safeDisplayName = rawDisplayName || caller.email.split('@')[0] || 'عميل فندر';
-    const rawPhotoUrl =
-      typeof req.body?.photoUrl === 'string'
-        ? req.body.photoUrl.trim().slice(0, 1500)
-        : '';
+    const rawPhotoUrl = sanitizeHttpsUrlServer(req.body?.photoUrl, 1500);
 
     try {
       const result = await adminDb.runTransaction(async (tx) => {
@@ -1182,10 +1214,10 @@ export function registerWalletAndOrderRoutes(app: Express, deps: WalletAndOrderD
         name: brandCleanServer(it.name || 'منتج فندر').slice(0, 220) || 'منتج فندر',
         subBrand: brandCleanServer(it.subBrand || 'VNDR').slice(0, 64) || 'VNDR',
         colorName: String(it.colorName || '').trim().slice(0, 80),
-        colorSwatch: String(it.colorSwatch || '').trim().slice(0, 500),
+        colorSwatch: sanitizeColorSwatchServer(it.colorSwatch, 500),
         size: String(it.size || '').trim().slice(0, 48),
         quantity: qty,
-        image: String(it.image || '').trim().slice(0, 500),
+        image: sanitizeHttpsUrlServer(it.image, 500),
         categoryName: String(it.categoryName || '').trim().slice(0, 80),
         isCustom: Boolean(it.isCustom) || !SHEIN_NUMERIC_ID_RE.test(goodsId),
       });
@@ -1208,9 +1240,15 @@ export function registerWalletAndOrderRoutes(app: Express, deps: WalletAndOrderD
       return;
     }
 
-    const requestedPaymentMethod = String(body.paymentMethod || 'zain_cash').trim();
-    if (!['zain_cash', 'super_qi', 'wallet'].includes(requestedPaymentMethod)) {
-      res.status(400).json({ error: 'وسيلة الدفع المختارة غير مدعومة.' });
+    const requestedPaymentMethod = String(body.paymentMethod || 'super_qi').trim();
+    if (requestedPaymentMethod === 'zain_cash') {
+      res.status(400).json({
+        error: 'تم إيقاف الدفع عبر زين كاش للطلبات الجديدة؛ يرجى التحويل عبر سوبر كي (الرافدين) أو استخدام رصيد المحفظة.',
+      });
+      return;
+    }
+    if (!['super_qi', 'wallet'].includes(requestedPaymentMethod)) {
+      res.status(400).json({ error: 'وسيلة الدفع المختارة غير مدعومة حالياً.' });
       return;
     }
     const rawReceiptUrl = typeof body.receiptImageUrl === 'string' ? body.receiptImageUrl.trim().slice(0, 500) : '';
@@ -1575,6 +1613,12 @@ export function registerWalletAndOrderRoutes(app: Express, deps: WalletAndOrderD
                 userMessage: 'تعذر التحقق من صورة إيصال التحويل المحفوظة. يرجى إعادة رفع صورة الإيصال والمحاولة مجدداً.',
               });
             }
+            if (rcSnap.data()?.usedByOrderId) {
+              throw Object.assign(new Error('RECEIPT_ALREADY_USED'), {
+                status: 400,
+                userMessage: 'تم استخدام صورة إيصال التحويل هذه في طلب سابق. يرجى رفع إيصال التحويل الجديد لهذا الطلب.',
+              });
+            }
           }
         }
 
@@ -1652,6 +1696,18 @@ export function registerWalletAndOrderRoutes(app: Express, deps: WalletAndOrderD
         // --- ALL WRITES SECOND ---
         tx.set(adminDb.collection('orders').doc(orderId), orderPayload);
         tx.update(userRef, userPatch);
+        if (
+          finalPaymentMethod !== 'wallet' &&
+          rawReceiptUrl.startsWith('receipt://') &&
+          effectiveReceiptKey &&
+          rcSnap &&
+          rcSnap.exists
+        ) {
+          tx.update(adminDb.collection('depositReceipts').doc(effectiveReceiptKey), {
+            usedByOrderId: orderId,
+            usedAt: nowTs,
+          });
+        }
 
         if (walletUsedIqd > 0) {
           const dedLogId = 'DED_' + orderId;

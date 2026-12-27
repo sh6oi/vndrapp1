@@ -29,7 +29,9 @@ export const PRICING_CONFIG = {
   },
   PROMO_COMPARE_AT: {
     ENABLED: true,
-    MIN_MULTIPLIER: 2.35,
+    MIN_DISCOUNT_PERCENT: 15,
+    MAX_DISCOUNT_PERCENT: 62,
+    MIN_MULTIPLIER: 1.18,
     MAX_MULTIPLIER: 2.65,
     ROUND_STEP_IQD: 250,
   },
@@ -117,6 +119,11 @@ function hashProductKeyRatio(key: string): number {
     h ^= input.charCodeAt(i);
     h = Math.imul(h, 16777619);
   }
+  h ^= h >>> 16;
+  h = Math.imul(h, 0x85ebca6b);
+  h ^= h >>> 13;
+  h = Math.imul(h, 0xc2b2ae35);
+  h ^= h >>> 16;
   return ((h >>> 0) % 10001) / 10000;
 }
 
@@ -150,9 +157,23 @@ export function calculateCompareAtPrice(
 
   const minMul = PRICING_CONFIG.PROMO_COMPARE_AT.MIN_MULTIPLIER;
   const maxMul = PRICING_CONFIG.PROMO_COMPARE_AT.MAX_MULTIPLIER;
+  const minDisc = Number(PRICING_CONFIG.PROMO_COMPARE_AT.MIN_DISCOUNT_PERCENT);
+  const maxDisc = Number(PRICING_CONFIG.PROMO_COMPARE_AT.MAX_DISCOUNT_PERCENT);
   const key = String(productKeyOrGoodsId ?? '').trim() || String(sale);
   const ratio = hashProductKeyRatio(key);
-  const multiplier = minMul + ratio * Math.max(0, maxMul - minMul);
+  let multiplier: number;
+  if (
+    Number.isFinite(minDisc) &&
+    Number.isFinite(maxDisc) &&
+    minDisc > 0 &&
+    maxDisc > minDisc &&
+    maxDisc < 95
+  ) {
+    const targetDiscountPct = minDisc + ratio * (maxDisc - minDisc);
+    multiplier = 1 / (1 - targetDiscountPct / 100);
+  } else {
+    multiplier = minMul + ratio * Math.max(0, maxMul - minMul);
+  }
   const promoOrig = roundUpToIqdStep(sale * multiplier, step);
 
   const finalOrig = Math.max(promoOrig, validRealOrig);

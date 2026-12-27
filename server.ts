@@ -1168,6 +1168,7 @@ async function startServer() {
     if (
       lower.includes('..') ||
       lower.startsWith('/server') ||
+      lower.startsWith('/shared/') ||
       lower.startsWith('/data/') ||
       lower.startsWith('/skills/') ||
       lower.startsWith('/.') ||
@@ -1212,9 +1213,10 @@ async function startServer() {
 
     const originalUrl = req.originalUrl || '';
     if (
-      (!originalUrl.startsWith('/__/auth') && !originalUrl.startsWith('/__/firebase')) ||
+      !/^\/__\/(?:auth|firebase)(?:\/|\?|$)/.test(originalUrl) ||
       originalUrl.includes('..') ||
-      originalUrl.includes('\\')
+      originalUrl.includes('\\') ||
+      /[\r\n\0]/.test(originalUrl)
     ) {
       res.status(400).send('Bad Request');
       return;
@@ -1396,7 +1398,7 @@ async function startServer() {
     const sort =
       typeof req.query.sort === 'string' && req.query.sort.trim()
         ? req.query.sort.trim().slice(0, 24)
-        : 'price-asc';
+        : 'smart';
     const page = Number.parseInt(String(req.query.page ?? '1'), 10) || 1;
 
     try {
@@ -1447,10 +1449,15 @@ async function startServer() {
 
     try {
       const data = await fetchSheinProductPhotoReviews(goodsId, siblingIds);
-      res.setHeader('Cache-Control', 'public, max-age=600, stale-while-revalidate=1200');
+      if (Array.isArray(data.reviews) && data.reviews.length > 0) {
+        res.setHeader('Cache-Control', 'public, max-age=600, stale-while-revalidate=1200');
+      } else {
+        res.setHeader('Cache-Control', 'no-store');
+      }
       res.json(data);
     } catch {
-      res.json({ reviews: [], totalPhotos: 0 });
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({ reviews: [], totalPhotos: 0, transientError: true });
     }
   };
 
@@ -1460,7 +1467,7 @@ async function startServer() {
     const sort =
       typeof req.query.sort === 'string' && req.query.sort.trim()
         ? req.query.sort.trim().slice(0, 24)
-        : 'price-asc';
+        : 'smart';
     const pageRaw = Number(req.query.page || 1);
     const page =
       Number.isFinite(pageRaw) && pageRaw >= 1
@@ -1699,7 +1706,7 @@ async function startServer() {
 
   // iOS Home Screen Standalone PWA Google Sign-In Handoff (RAM-only, single-use, 3-minute TTL)
   const pwaHandoffLimiter = createRateLimiter('pwaHandoff', 60, 60_000);
-  const PWA_TOKEN_ID_RE = /^[A-Za-z0-9_-]{24,96}$/;
+  const PWA_TOKEN_ID_RE = /^[A-Za-z0-9_-]{32,96}$/;
 
   app.post('/api/auth/pwa-handoff/init', pwaHandoffLimiter, (req: Request, res: Response) => {
     res.setHeader('Cache-Control', 'no-store');
@@ -1735,9 +1742,15 @@ async function startServer() {
     res.json({ ok: true, sessionId, claimSecret, expiresInSec: 180 });
   });
 
-  app.post('/api/auth/pwa-handoff/complete', pwaHandoffLimiter, (req: Request, res: Response) => {
+  app.post('/api/auth/pwa-handoff/complete', pwaHandoffLimiter, async (req: Request, res: Response) => {
     res.setHeader('Cache-Control', 'no-store');
     pruneExpiredPwaAuthHandoffs();
+
+    const verifiedUser = await requireVerifiedFirebaseUser(req);
+    if (!verifiedUser) {
+      res.status(401).json({ error: 'يرجى إكمال تسجيل الدخول بحساب Google الموثّق أولاً.' });
+      return;
+    }
 
     const sessionId = typeof req.body?.sessionId === 'string' ? req.body.sessionId.trim() : '';
     const idToken = typeof req.body?.idToken === 'string' ? req.body.idToken.trim() : '';
@@ -1756,6 +1769,10 @@ async function startServer() {
     if (!record || Date.now() - record.createdAt > PWA_AUTH_HANDOFF_TTL_MS) {
       pwaAuthHandoffStore.delete(sessionId);
       res.status(404).json({ error: 'انتهت صلاحية جلسة تسجيل الدخول. يرجى المحاولة مجدداً من التطبيق.' });
+      return;
+    }
+    if (record.status !== 'pending') {
+      res.status(409).json({ error: 'تم إكمال جلسة تسجيل الدخول مسبقاً.' });
       return;
     }
 
@@ -2486,8 +2503,7 @@ async function startServer() {
           });
           goodsId = extractGoodsIdFromText(hop.finalUrl.toString());
           if (!goodsId) {
-            const html = await hop.response.text();
-            goodsId = extractGoodsIdFromText(html.slice(0, 60000));
+            goodsId = extractGoodsIdFromText((hop.text || '').slice(0, 60000));
           }
         }
       }
@@ -2557,10 +2573,11 @@ async function startServer() {
       return;
     }
 
-    const promoCode =
-      typeof req.body?.promoCode === 'string' && req.body.promoCode.trim()
+    const rawPromo =
+      typeof req.body?.promoCode === 'string'
         ? req.body.promoCode.trim().toUpperCase().slice(0, 24)
-        : null;
+        : '';
+    const promoCode = /^[A-Z0-9_-]{3,24}$/.test(rawPromo) ? rawPromo : null;
     const promoDiscountPercent = 0;
 
     const totalCount = items.reduce((sum, item) => sum + item.quantity, 0);
@@ -2745,11 +2762,11 @@ async function startServer() {
       try {
         await Promise.allSettled([
           fetchSheinTrendTabs(),
-          fetchSheinCatalogPage({ channel: 'all', sort: 'price-asc', page: 1 }),
+          fetchSheinCatalogPage({ channel: 'all', sort: 'smart', page: 1 }),
         ]);
         for (const topCh of ['electronics', 'women', 'home']) {
           await new Promise((r) => setTimeout(r, 1_100));
-          await fetchSheinCatalogPage({ channel: topCh, sort: 'price-asc', page: 1 }).catch(() => null);
+          await fetchSheinCatalogPage({ channel: topCh, sort: 'smart', page: 1 }).catch(() => null);
         }
       } catch {
         // ignore startup warm-up error

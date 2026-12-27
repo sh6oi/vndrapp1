@@ -5,6 +5,7 @@ import {
   calculateDiscountInfo,
   convertCurrencyAmountToUsd,
 } from '../shared/pricingConfig.ts';
+import { sortBySmartFeedScore } from '../shared/smartRanking.ts';
 
 export const SHEIN_IQD_RATE = PRICING_CONFIG.USD_TO_IQD;
 export const SHEIN_USD_MULTIPLIER = 1;
@@ -48,6 +49,7 @@ export interface SheinBrandConfig {
 }
 
 export type CatalogSortMode =
+  | 'smart'
   | 'price-asc'
   | 'price-desc'
   | 'default'
@@ -59,6 +61,7 @@ export type CatalogSortMode =
 export function normalizeCatalogSortMode(raw?: string): CatalogSortMode {
   const clean = String(raw || '').trim().toLowerCase();
   if (
+    clean === 'smart' ||
     clean === 'price-asc' ||
     clean === 'price-desc' ||
     clean === 'default' ||
@@ -69,7 +72,7 @@ export function normalizeCatalogSortMode(raw?: string): CatalogSortMode {
   ) {
     return clean;
   }
-  return 'price-asc';
+  return 'smart';
 }
 
 function mapSortModeToSheinParam(sortMode: CatalogSortMode): string {
@@ -84,6 +87,7 @@ function mapSortModeToSheinParam(sortMode: CatalogSortMode): string {
       return '7';
     case 'newest':
       return '9';
+    case 'smart':
     case 'discount':
     case 'default':
     default:
@@ -569,6 +573,11 @@ export interface LiveSheinCatalogItem {
   channelHint?: string;
   inStock?: boolean;
   stockCount?: number;
+  hasPhotoReview?: boolean;
+  isBestSeller?: boolean;
+  salesCount?: number;
+  sizeCount?: number;
+  availableSizeRatio?: number;
 }
 
 export interface LiveSheinColorVariant {
@@ -870,7 +879,17 @@ try {
           if (stEntry && (!stEntry.inStock || (typeof stEntry.stockCount === 'number' && stEntry.stockCount < MIN_REQUIRED_STOCK))) {
             continue;
           }
-          liveProductIndex.set(item.goodsId, item);
+          const refreshedDisc = calculateDiscountInfo(
+            Number(item.priceUsd),
+            item.originalPriceUsd ?? null,
+            item.goodsId
+          );
+          liveProductIndex.set(item.goodsId, {
+            ...item,
+            priceIqd: refreshedDisc.priceIqd,
+            originalPriceIqd: refreshedDisc.originalPriceIqd,
+            discountPercent: refreshedDisc.discountPercent,
+          });
           trackedStockGoodsIds.add(item.goodsId);
         }
       }
@@ -1994,6 +2013,9 @@ async function normalizeRawCatalogItemsWithRealPrices(
     rawDiscountNum: number;
     isMultiPrice: boolean;
     rawDisplayUsd: number;
+    hasPhotoReview?: boolean;
+    isBestSeller?: boolean;
+    salesCount?: number;
   }[] = [];
 
   const seenIds = new Set<string>();
@@ -2060,6 +2082,33 @@ async function normalizeRawCatalogItemsWithRealPrices(
       raw.isSkcMultiPrice === 1 ||
       raw.isSkcMultiPrice === true;
 
+    const salesRaw =
+      raw.sales_num ?? raw.sold_num ?? raw.sale_num ?? raw.order_num ?? 0;
+    const salesCount = Number.parseInt(String(salesRaw).replace(/[^\d]/g, ''), 10);
+    const labelStr = JSON.stringify(
+      raw.goods_label ?? raw.label_info ?? raw.product_label ?? raw.tag ?? ''
+    ).toLowerCase();
+    const isBestSeller =
+      raw.is_hot === 1 ||
+      raw.is_hot === '1' ||
+      raw.is_hot === true ||
+      raw.is_best_seller === 1 ||
+      raw.is_best_seller === true ||
+      raw.hot_flag === 1 ||
+      raw.hot_flag === '1' ||
+      /bestseller|best.?seller|hot|trend|الأكثر|ترند|رائج/.test(labelStr) ||
+      String(channelHint || '').startsWith('trend-');
+    const cachedPhoto = photoReviewsCache.get(goodsId);
+    const hasPhotoReview = Boolean(
+      (cachedPhoto && cachedPhoto.value && cachedPhoto.value.totalPhotos > 0) ||
+        raw.is_picture === 1 ||
+        raw.is_picture === '1' ||
+        raw.has_review_img === 1 ||
+        raw.has_review_img === true ||
+        (Array.isArray(raw.comment_image) && raw.comment_image.length > 0) ||
+        (Array.isArray(raw.comment_image_list) && raw.comment_image_list.length > 0)
+    );
+
     preFiltered.push({
       goodsId,
       sku: String(raw.goods_sn ?? raw.spu ?? '').trim(),
@@ -2081,6 +2130,9 @@ async function normalizeRawCatalogItemsWithRealPrices(
       rawDiscountNum,
       isMultiPrice,
       rawDisplayUsd: getRawDisplayPrice(raw),
+      hasPhotoReview,
+      isBestSeller,
+      salesCount: Number.isFinite(salesCount) && salesCount > 0 ? salesCount : undefined,
     });
   }
 
@@ -2137,6 +2189,9 @@ async function normalizeRawCatalogItemsWithRealPrices(
       reviewCount: p.reviewCount,
       channelHint,
       inStock: getSyncedStockStatus(p.goodsId),
+      ...(p.hasPhotoReview ? { hasPhotoReview: true } : {}),
+      ...(p.isBestSeller ? { isBestSeller: true } : {}),
+      ...(p.salesCount ? { salesCount: p.salesCount } : {}),
     });
   }
 
@@ -2311,7 +2366,9 @@ function sortCatalogItems(
   const copy = [...items];
   const stockRank = (it: LiveSheinCatalogItem) => (it.inStock === false ? 1 : 0);
 
-  if (sortMode === 'price-asc') {
+  if (sortMode === 'smart') {
+    return sortBySmartFeedScore(copy, { minStockThreshold: MIN_REQUIRED_STOCK });
+  } else if (sortMode === 'price-asc') {
     return diversifyPriceAscItems(copy);
   } else if (sortMode === 'price-desc') {
     copy.sort((a, b) => {
@@ -2964,10 +3021,10 @@ async function computeSheinCatalogPage(params: {
           72
         );
       } else if (channelConfig.id === 'all') {
-        if (sortMode !== 'default') {
+        if (sortMode !== 'default' && sortMode !== 'smart') {
           result = await fetchAllChannelSortedPage(safePage, sortMode);
         } else {
-          // 'default' = توصيات فندر: endless curated mix across general flow & all departments
+          // 'smart' / 'default': endless curated mix across general flow & all departments
           const extraAllChannelIds = [
             'electronics',
             'toys',
@@ -3267,7 +3324,7 @@ export async function prewarmCoreChannels(): Promise<void> {
       const batch = channelIds.slice(i, i + 3);
       await Promise.allSettled(
         batch.map((ch) =>
-          fetchSheinCatalogPage({ channel: ch, sort: 'price-asc', page: 1 }).catch(() => null)
+          fetchSheinCatalogPage({ channel: ch, sort: 'smart', page: 1 }).catch(() => null)
         )
       );
       await new Promise((r) => setTimeout(r, 350));
@@ -3331,7 +3388,24 @@ export async function fetchSheinProductDetail(
     .replace(/شي\s*[إاأ]ن/gi, 'فندر')
     .replace(/shein/gi, 'VNDR');
   const sku = String(sProd.goods_sn ?? rProd.goods_sn ?? '').trim();
-  const spu = String(sProd.goods_spu ?? rProd.goods_spu ?? sInfo.goods_spu ?? rInfo.goods_spu ?? '').trim();
+  const rCommentObj = (rInfo.comment || {}) as Record<string, unknown>;
+  const rCommentList = Array.isArray(rCommentObj.product_comments)
+    ? rCommentObj.product_comments
+    : Array.isArray(rCommentObj.store_product_comments)
+      ? rCommentObj.store_product_comments
+      : [];
+  const firstCommentSpu =
+    rCommentList.length > 0 && rCommentList[0] && typeof rCommentList[0] === 'object'
+      ? String((rCommentList[0] as Record<string, unknown>).spu ?? '').trim()
+      : '';
+  const spu = String(
+    sProd.goods_spu ??
+      rProd.goods_spu ??
+      sInfo.goods_spu ??
+      rInfo.goods_spu ??
+      firstCommentSpu ??
+      ''
+  ).trim();
   const mallCode =
     String(sProd.mall_code ?? rProd.mall_code ?? '1').trim() || '1';
   const rawCategoryName =
@@ -3891,35 +3965,17 @@ export async function fetchSheinProductDetail(
       const entry = pool[ci];
       if (!entry || typeof entry !== 'object') continue;
       const rev = entry as Record<string, unknown>;
-      const rawImages = Array.isArray(rev.comment_image) ? rev.comment_image : [];
-      if (rawImages.length === 0) continue;
-
-      const cleanImages: { thumb: string; full: string }[] = [];
-      const seenImgUrls = new Set<string>();
-      for (const imgEntry of rawImages) {
-        if (!imgEntry || typeof imgEntry !== 'object') continue;
-        const im = imgEntry as Record<string, unknown>;
-        const thumbUrl = sanitizeSheinReviewImageUrl(
-          im.member_image_middle || im.member_image_original || im.member_image_small
-        );
-        const fullUrl =
-          sanitizeSheinReviewImageUrl(im.member_image_original || im.member_image_middle) ||
-          thumbUrl;
-        if (!thumbUrl || seenImgUrls.has(thumbUrl)) continue;
-        seenImgUrls.add(thumbUrl);
-        cleanImages.push({ thumb: thumbUrl, full: fullUrl });
-        if (cleanImages.length >= 6) break;
-      }
-
+      const cleanImages = extractCleanReviewImages(rev);
       if (cleanImages.length === 0) continue;
 
-      const revId = String(rev.comment_id ?? '').trim() || `rev-${photoReviews.length}-${ci}`;
-      const primaryImgKey = cleanImages[0].thumb;
+      const revId =
+        String(rev.comment_id ?? rev.id ?? '').trim() || `rev-${photoReviews.length}-${ci}`;
+      const primaryImgKey = cleanImages[0].thumb.replace(/^https?:\/\/[^/]+/i, '');
       if (seenReviewIds.has(revId) || seenPrimaryImgUrls.has(primaryImgKey)) continue;
       seenReviewIds.add(revId);
       seenPrimaryImgUrls.add(primaryImgKey);
 
-      const parsedStars = Number.parseInt(String(rev.comment_rank ?? '5'), 10);
+      const parsedStars = Number.parseInt(String(rev.comment_rank ?? rev.rank ?? rev.rating ?? '5'), 10);
       const stars = Number.isFinite(parsedStars)
         ? Math.max(1, Math.min(5, parsedStars))
         : 5;
@@ -4077,18 +4133,93 @@ function formatExternalReviewDateAr(rev: Record<string, unknown>): string | unde
   return undefined;
 }
 
+function extractCleanReviewImages(
+  rev: Record<string, unknown>
+): { thumb: string; full: string }[] {
+  const candidateArrays = [
+    rev.comment_image,
+    rev.comment_image_list,
+    rev.comment_images,
+    rev.member_image_list,
+    rev.comment_pic_list,
+    rev.pic_list,
+    rev.pic_urls,
+    rev.images,
+  ];
+  const rawImages: unknown[] = [];
+  for (const arr of candidateArrays) {
+    if (Array.isArray(arr) && arr.length > 0) {
+      rawImages.push(...arr);
+    }
+  }
+  if (rawImages.length === 0) return [];
+
+  const cleanImages: { thumb: string; full: string }[] = [];
+  const seenLocal = new Set<string>();
+  for (const imgEntry of rawImages) {
+    let thumbUrl = '';
+    let fullUrl = '';
+    if (typeof imgEntry === 'string') {
+      thumbUrl = sanitizeSheinReviewImageUrl(imgEntry);
+      fullUrl = thumbUrl;
+    } else if (imgEntry && typeof imgEntry === 'object') {
+      const im = imgEntry as Record<string, unknown>;
+      thumbUrl = sanitizeSheinReviewImageUrl(
+        im.member_image_middle ||
+          im.member_image_original ||
+          im.member_image_small ||
+          im.member_image_thumb ||
+          im.pic_url ||
+          im.middle_url ||
+          im.thumb_url ||
+          im.small_url ||
+          im.image_url ||
+          im.img_url ||
+          im.url ||
+          im.src
+      );
+      fullUrl =
+        sanitizeSheinReviewImageUrl(
+          im.member_image_original ||
+            im.origin_image ||
+            im.origin_url ||
+            im.big_url ||
+            im.member_image_middle ||
+            im.pic_url ||
+            im.image_url ||
+            im.img_url ||
+            im.url
+        ) || thumbUrl;
+    }
+    if (!thumbUrl) continue;
+    const dedupeKey = thumbUrl.replace(/^https?:\/\/[^/]+/i, '');
+    if (seenLocal.has(dedupeKey)) continue;
+    seenLocal.add(dedupeKey);
+    cleanImages.push({ thumb: thumbUrl, full: fullUrl });
+    if (cleanImages.length >= 6) break;
+  }
+  return cleanImages;
+}
+
 /**
- * Dedicated fast cached photo-review aggregator that gathers a large volume (up to 80 reviews / 150+ photos)
- * of real customer review photos across regional storefronts and sibling color variants without blocking
- * initial product modal opening. Strictly stars + photos only (zero comment text, zero source mentions).
+ * Dedicated cached photo-review aggregator using a tiered, WAF-safe strategy:
+ * - Discovers the real product SPU dynamically when missing.
+ * - Queries proven high-yield global storefronts (ca, cl, pe, br, au, za, ph, th, us, jp, kr, tr, ar, uk)
+ *   plus dedicated is_picture=1 review endpoint (with goods_spu/spu and SPU-only fallback).
+ * - Never poisons long-term cache with empty results caused by timeouts or transient errors.
  */
 export async function fetchSheinProductPhotoReviews(
   goodsId: string,
   extraSiblingIds?: string[]
-): Promise<{ reviews: LiveSheinPhotoReview[]; totalPhotos: number }> {
+): Promise<{
+  reviews: LiveSheinPhotoReview[];
+  totalPhotos: number;
+  confirmedEmpty?: boolean;
+  transientError?: boolean;
+}> {
   const cleanId = goodsId.trim();
   if (!/^\d{4,20}$/.test(cleanId)) {
-    return { reviews: [], totalPhotos: 0 };
+    return { reviews: [], totalPhotos: 0, confirmedEmpty: true };
   }
 
   const cached = photoReviewsCache.get(cleanId);
@@ -4101,62 +4232,47 @@ export async function fetchSheinProductPhotoReviews(
     return existingInflight;
   }
 
-  const task = (async (): Promise<{ reviews: LiveSheinPhotoReview[]; totalPhotos: number }> => {
-    const session = await getSheinUaeSession();
+  const task = (async (): Promise<{
+    reviews: LiveSheinPhotoReview[];
+    totalPhotos: number;
+    confirmedEmpty?: boolean;
+    transientError?: boolean;
+  }> => {
+    const REVIEW_REQ_TIMEOUT_MS = 6000;
     const MAX_PHOTO_REVIEWS = 80;
+    let session: SheinSession;
+    try {
+      session = await getSheinKuwaitSession();
+    } catch {
+      return { reviews: [], totalPhotos: 0, transientError: true };
+    }
+
     const collected: LiveSheinPhotoReview[] = [];
     const seenReviewIds = new Set<string>();
     const seenImgSignatures = new Set<string>();
+    let transientErrors = 0;
+    let successfulResponses = 0;
+    let discoveredSpu = String(detailCache.get(cleanId)?.value?.spu || '').trim();
+
+    const recordSpuFromComments = (pool: unknown[]) => {
+      if (discoveredSpu) return;
+      for (const entry of pool) {
+        if (!entry || typeof entry !== 'object') continue;
+        const candidate = String((entry as Record<string, unknown>).spu ?? '').trim();
+        if (candidate && /^[A-Za-z0-9_-]{4,40}$/.test(candidate)) {
+          discoveredSpu = candidate;
+          return;
+        }
+      }
+    };
 
     const ingestPool = (pool: unknown[]) => {
+      recordSpuFromComments(pool);
       for (let ci = 0; ci < pool.length && collected.length < MAX_PHOTO_REVIEWS; ci++) {
         const entry = pool[ci];
         if (!entry || typeof entry !== 'object') continue;
         const rev = entry as Record<string, unknown>;
-        const rawImages = Array.isArray(rev.comment_image)
-          ? rev.comment_image
-          : Array.isArray(rev.comment_images)
-            ? rev.comment_images
-            : Array.isArray(rev.images)
-              ? rev.images
-              : Array.isArray(rev.pic_list)
-                ? rev.pic_list
-                : [];
-        if (rawImages.length === 0) continue;
-
-        const cleanImages: { thumb: string; full: string }[] = [];
-        const seenLocal = new Set<string>();
-        for (const imgEntry of rawImages) {
-          let thumbUrl = '';
-          let fullUrl = '';
-          if (typeof imgEntry === 'string') {
-            thumbUrl = sanitizeSheinReviewImageUrl(imgEntry);
-            fullUrl = thumbUrl;
-          } else if (imgEntry && typeof imgEntry === 'object') {
-            const im = imgEntry as Record<string, unknown>;
-            thumbUrl = sanitizeSheinReviewImageUrl(
-              im.member_image_middle ||
-                im.member_image_original ||
-                im.member_image_small ||
-                im.image_url ||
-                im.img_url ||
-                im.url ||
-                im.src
-            );
-            fullUrl =
-              sanitizeSheinReviewImageUrl(
-                im.member_image_original ||
-                  im.member_image_middle ||
-                  im.origin_image ||
-                  im.image_url ||
-                  im.url
-              ) || thumbUrl;
-          }
-          if (!thumbUrl || seenLocal.has(thumbUrl)) continue;
-          seenLocal.add(thumbUrl);
-          cleanImages.push({ thumb: thumbUrl, full: fullUrl });
-          if (cleanImages.length >= 6) break;
-        }
+        const cleanImages = extractCleanReviewImages(rev);
         if (cleanImages.length === 0) continue;
 
         const revId =
@@ -4166,7 +4282,10 @@ export async function fetchSheinProductPhotoReviews(
         seenReviewIds.add(revId);
         seenImgSignatures.add(sig);
 
-        const parsedStars = Number.parseInt(String(rev.comment_rank ?? rev.rank ?? rev.rating ?? '5'), 10);
+        const parsedStars = Number.parseInt(
+          String(rev.comment_rank ?? rev.rank ?? rev.rating ?? '5'),
+          10
+        );
         const stars = Number.isFinite(parsedStars)
           ? Math.max(1, Math.min(5, parsedStars))
           : 5;
@@ -4181,6 +4300,73 @@ export async function fetchSheinProductPhotoReviews(
       }
     };
 
+    const fetchWithOneRetry = async (
+      url: string,
+      referer: string,
+      timeoutMs = REVIEW_REQ_TIMEOUT_MS
+    ): Promise<Record<string, unknown> | null> => {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const ctrl = new AbortController();
+        const tmr = setTimeout(() => ctrl.abort(), timeoutMs);
+        try {
+          const res = await fetch(url, {
+            method: 'GET',
+            headers: {
+              'User-Agent': MOBILE_UA,
+              Accept: 'application/json, text/plain, */*',
+              'x-requested-with': 'XMLHttpRequest',
+              Referer: referer,
+              Cookie: session.cookieHeader,
+            },
+            signal: ctrl.signal,
+          });
+          if (res.status === 403 || res.status === 429) {
+            transientErrors++;
+            if (res.status === 403 || res.status === 429) markSheinWafBlock(res.status);
+            return null;
+          }
+          if (!res.ok) {
+            if (attempt === 0) continue;
+            transientErrors++;
+            return null;
+          }
+          const rawText = await res.text();
+          const trimmed = rawText.trim();
+          if (!trimmed || trimmed.startsWith('<')) {
+            transientErrors++;
+            return null;
+          }
+          const json = JSON.parse(trimmed) as Record<string, unknown>;
+          return json;
+        } catch {
+          if (attempt === 0) {
+            await new Promise((r) => setTimeout(r, 180));
+            continue;
+          }
+          transientErrors++;
+          return null;
+        } finally {
+          clearTimeout(tmr);
+        }
+      }
+      return null;
+    };
+
+    const extractCommentArrays = (json: Record<string, unknown>): unknown[] => {
+      const info = (json.info || {}) as Record<string, unknown>;
+      const combined: unknown[] = [];
+      for (const key of ['comment_info', 'comments', 'product_comments', 'store_product_comments']) {
+        const arr = info[key];
+        if (Array.isArray(arr)) combined.push(...arr);
+      }
+      const cObj = (info.comment || {}) as Record<string, unknown>;
+      for (const key of ['comment_info', 'comments', 'product_comments', 'store_product_comments']) {
+        const arr = cObj[key];
+        if (Array.isArray(arr)) combined.push(...arr);
+      }
+      return combined;
+    };
+
     const fetchDedicatedPhotoComments = async (
       targetGid: string,
       targetSpu: string,
@@ -4188,41 +4374,27 @@ export async function fetchSheinProductPhotoReviews(
       lang: string,
       page = 1
     ): Promise<unknown[]> => {
-      const ctrl = new AbortController();
-      const tmr = setTimeout(() => ctrl.abort(), 3600);
-      try {
-        const spuPart = targetSpu ? `&goods_spu=${encodeURIComponent(targetSpu)}` : '';
-        const url = `https://m.shein.com/${site}/bff-api/product/get_goods_review_detail?_ver=1.1.8&_lang=${lang}&goods_id=${encodeURIComponent(targetGid)}${spuPart}&page=${page}&limit=20&is_picture=1&sort=time`;
-        const res = await fetch(url, {
-          method: 'GET',
-          headers: {
-            'User-Agent': MOBILE_UA,
-            Accept: 'application/json, text/plain, */*',
-            'x-requested-with': 'XMLHttpRequest',
-            Cookie: session.cookieHeader,
-          },
-          signal: ctrl.signal,
-        });
-        if (!res.ok) {
-          if (res.status === 403 || res.status === 429) markSheinWafBlock(res.status);
-          return [];
-        }
-        const json = parseJsonResponseSafely<Record<string, unknown>>(await res.text(), res.status);
-        const info = (json.info || {}) as Record<string, unknown>;
-        const combined: unknown[] = [];
-        if (Array.isArray(info.comment_info)) combined.push(...info.comment_info);
-        if (Array.isArray(info.comments)) combined.push(...info.comments);
-        if (Array.isArray(info.product_comments)) combined.push(...info.product_comments);
-        if (Array.isArray(info.store_product_comments)) combined.push(...info.store_product_comments);
-        const cObj = (info.comment || {}) as Record<string, unknown>;
-        if (Array.isArray(cObj.product_comments)) combined.push(...cObj.product_comments);
-        if (Array.isArray(cObj.store_product_comments)) combined.push(...cObj.store_product_comments);
-        return combined;
-      } catch {
-        return [];
-      } finally {
-        clearTimeout(tmr);
+      const spuPart = targetSpu
+        ? `&goods_spu=${encodeURIComponent(targetSpu)}&spu=${encodeURIComponent(targetSpu)}`
+        : '';
+      const gidPart = targetGid ? `&goods_id=${encodeURIComponent(targetGid)}` : '';
+      if (!gidPart && !spuPart) return [];
+      const url = `https://m.shein.com/${site}/bff-api/product/get_goods_review_detail?_ver=1.1.8&_lang=${lang}${gidPart}${spuPart}&page=${page}&limit=20&is_picture=1&sort=time`;
+      const ref = targetGid
+        ? `https://m.shein.com/${site}/product-p-${targetGid}.html`
+        : `https://m.shein.com/${site}/`;
+      const json = await fetchWithOneRetry(url, ref, REVIEW_REQ_TIMEOUT_MS);
+      if (!json) return [];
+      const code = String(json.code ?? '');
+      // code 836000 is a soft endpoint gate — treat as non-fatal empty rather than poisoning global WAF cooldown
+      if (code === '0') {
+        successfulResponses++;
+        return extractCommentArrays(json);
       }
+      if (code === '836000' || code === '200301' || code === '836100') {
+        return [];
+      }
+      return extractCommentArrays(json);
     };
 
     const fetchLocaleComments = async (
@@ -4230,43 +4402,33 @@ export async function fetchSheinProductPhotoReviews(
       site: string,
       lang: string
     ): Promise<unknown[]> => {
-      const ctrl = new AbortController();
-      const tmr = setTimeout(() => ctrl.abort(), 3200);
-      try {
-        const res = await fetch(
-          `https://m.shein.com/${site}/bff-api/product/get_goods_detail_realtime_data?_ver=1.1.8&_lang=${lang}&goods_id=${encodeURIComponent(targetGid)}`,
-          {
-            method: 'GET',
-            headers: {
-              'User-Agent': MOBILE_UA,
-              Accept: 'application/json, text/plain, */*',
-              'x-requested-with': 'XMLHttpRequest',
-              Cookie: session.cookieHeader,
-            },
-            signal: ctrl.signal,
-          }
-        );
-        if (!res.ok) {
-          if (res.status === 403 || res.status === 429) markSheinWafBlock(res.status);
-          return [];
-        }
-        const json = parseJsonResponseSafely<Record<string, unknown>>(await res.text(), res.status);
+      const url = `https://m.shein.com/${site}/bff-api/product/get_goods_detail_realtime_data?_ver=1.1.8&_lang=${lang}&goods_id=${encodeURIComponent(targetGid)}`;
+      const json = await fetchWithOneRetry(
+        url,
+        `https://m.shein.com/${site}/product-p-${targetGid}.html`,
+        REVIEW_REQ_TIMEOUT_MS
+      );
+      if (!json) return [];
+      const code = String(json.code ?? '');
+      if (code === '0') {
+        successfulResponses++;
         const info = (json.info || {}) as Record<string, unknown>;
+        const prodInfo = (info.productInfo || {}) as Record<string, unknown>;
         const cObj = (info.comment || {}) as Record<string, unknown>;
+        if (!discoveredSpu && typeof prodInfo.goods_spu === 'string' && prodInfo.goods_spu.trim()) {
+          discoveredSpu = prodInfo.goods_spu.trim();
+        }
         const combined: unknown[] = [];
         if (Array.isArray(cObj.product_comments)) combined.push(...cObj.product_comments);
         if (Array.isArray(cObj.store_product_comments)) combined.push(...cObj.store_product_comments);
+        recordSpuFromComments(combined);
         return combined;
-      } catch {
-        return [];
-      } finally {
-        clearTimeout(tmr);
       }
+      return [];
     };
 
     // Seed with any already-parsed reviews from detailCache
     const cachedDet = detailCache.get(cleanId)?.value;
-    const productSpu = String(cachedDet?.spu || '').trim();
     if (cachedDet && Array.isArray(cachedDet.photoReviews)) {
       for (const rv of cachedDet.photoReviews) {
         if (!rv || !Array.isArray(rv.images) || rv.images.length === 0) continue;
@@ -4293,101 +4455,123 @@ export async function fetchSheinProductPhotoReviews(
     if (cachedDet && Array.isArray(cachedDet.colors)) {
       addSibs(cachedDet.colors.map((c) => c.goodsId));
     }
-    const siblingIds = Array.from(siblingSet).slice(0, 16);
+    const siblingIds = Array.from(siblingSet).slice(0, 8);
 
-    // 1) Primary dedicated is_picture=1 photo review endpoints across major global sites (supports SPU + paginated buyer photos)
-    const photoReviewLocales: [string, string][] = [
+    // Tier 1: Proven live, photo-rich global storefronts (avoids blocked European/regional bursts)
+    const primaryLocales: [string, string][] = [
       ['ar', 'ar'],
       ['us', 'en'],
-      ['uk', 'en'],
-      ['fr', 'fr'],
-      ['es', 'es'],
-      ['de', 'de'],
-      ['br', 'pt-br'],
-      ['mx', 'es'],
-      ['sa', 'ar'],
-      ['it', 'it'],
-    ];
-
-    const tasks: Promise<unknown[]>[] = [];
-    for (const [site, lang] of photoReviewLocales) {
-      tasks.push(fetchDedicatedPhotoComments(cleanId, productSpu, site, lang, 1));
-    }
-    tasks.push(fetchDedicatedPhotoComments(cleanId, productSpu, 'ar', 'ar', 2));
-    tasks.push(fetchDedicatedPhotoComments(cleanId, productSpu, 'us', 'en', 2));
-
-    // 2) Realtime detail comments across regional storefronts
-    const locales: [string, string][] = [
-      ['ar', 'ar'],
-      ['us', 'en'],
-      ['uk', 'en'],
-      ['fr', 'fr'],
-      ['es', 'es'],
-      ['de', 'de'],
-      ['pt', 'pt-br'],
-      ['it', 'it'],
-      ['tr', 'tr'],
-      ['ru', 'ru'],
-      ['pl', 'pl'],
-      ['nl', 'nl'],
-      ['mx', 'es'],
-      ['br', 'pt-br'],
-      ['au', 'en'],
       ['ca', 'en'],
-      ['jp', 'ja'],
-      ['kr', 'ko'],
-      ['se', 'sv'],
-      ['sa', 'ar'],
-      ['eur', 'en'],
-      ['roe', 'en'],
-    ];
-    for (const [site, lang] of locales) {
-      tasks.push(fetchLocaleComments(cleanId, site, lang));
-    }
-
-    // 3) Pull photo reviews from sibling color variants using both dedicated is_picture=1 & realtime endpoints
-    const sibLocales: [string, string][] = [
-      ['ar', 'ar'],
-      ['us', 'en'],
-      ['fr', 'fr'],
-      ['es', 'es'],
-      ['de', 'de'],
       ['br', 'pt-br'],
+      ['cl', 'es'],
+      ['pe', 'es'],
+      ['au', 'en'],
+      ['za', 'en'],
     ];
-    for (const sid of siblingIds) {
-      tasks.push(fetchDedicatedPhotoComments(sid, productSpu, 'ar', 'ar', 1));
-      tasks.push(fetchDedicatedPhotoComments(sid, productSpu, 'us', 'en', 1));
-      for (const [site, lang] of sibLocales) {
-        tasks.push(fetchLocaleComments(sid, site, lang));
-      }
-    }
-
-    const results = await Promise.allSettled(tasks);
-    for (const r of results) {
+    const wave1Results = await Promise.allSettled([
+      ...primaryLocales.map(([site, lang]) => fetchLocaleComments(cleanId, site, lang)),
+      fetchDedicatedPhotoComments(cleanId, discoveredSpu, 'ar', 'ar', 1),
+      fetchDedicatedPhotoComments(cleanId, discoveredSpu, 'us', 'en', 1),
+    ]);
+    for (const r of wave1Results) {
       if (r.status === 'fulfilled' && r.value.length > 0) {
         ingestPool(r.value);
       }
-      if (collected.length >= MAX_PHOTO_REVIEWS) break;
+    }
+
+    // Tier 2: Secondary global sites + SPU-only is_picture=1 fallback if still below target volume
+    if (collected.length < 18) {
+      const secondaryLocales: [string, string][] = [
+        ['ph', 'en'],
+        ['th', 'th'],
+        ['jp', 'ja'],
+        ['kr', 'ko'],
+        ['tr', 'tr'],
+        ['uk', 'en'],
+      ];
+      const wave2Tasks: Promise<unknown[]>[] = secondaryLocales.map(([site, lang]) =>
+        fetchLocaleComments(cleanId, site, lang)
+      );
+      if (discoveredSpu) {
+        wave2Tasks.push(fetchDedicatedPhotoComments('', discoveredSpu, 'ar', 'ar', 1));
+        wave2Tasks.push(fetchDedicatedPhotoComments('', discoveredSpu, 'us', 'en', 1));
+      }
+      const wave2Results = await Promise.allSettled(wave2Tasks);
+      for (const r of wave2Results) {
+        if (r.status === 'fulfilled' && r.value.length > 0) {
+          ingestPool(r.value);
+        }
+      }
+    }
+
+    // Tier 3: Sibling color variants on highest-yield storefronts (only when needed, calm batch)
+    if (siblingIds.length > 0 && collected.length < 24) {
+      const sibTopLocales: [string, string][] =
+        collected.length === 0
+          ? [
+              ['ca', 'en'],
+              ['br', 'pt-br'],
+              ['cl', 'es'],
+              ['us', 'en'],
+              ['ar', 'ar'],
+            ]
+          : [
+              ['ca', 'en'],
+              ['br', 'pt-br'],
+              ['us', 'en'],
+            ];
+      const sibTargets = siblingIds.slice(0, collected.length === 0 ? 6 : 4);
+      const wave3Tasks: Promise<unknown[]>[] = [];
+      for (const sid of sibTargets) {
+        for (const [site, lang] of sibTopLocales) {
+          wave3Tasks.push(fetchLocaleComments(sid, site, lang));
+        }
+      }
+      const wave3Results = await Promise.allSettled(wave3Tasks);
+      for (const r of wave3Results) {
+        if (r.status === 'fulfilled' && r.value.length > 0) {
+          ingestPool(r.value);
+        }
+        if (collected.length >= MAX_PHOTO_REVIEWS) break;
+      }
     }
 
     // Prioritize reviews with more photos so the richest visual cards appear first
     collected.sort((a, b) => b.images.length - a.images.length);
 
     const totalPhotos = collected.reduce((sum, rv) => sum + rv.images.length, 0);
-    const payload = { reviews: collected, totalPhotos };
-    // Cache populated results for 20 min, empty results for 60s only so retries recover quickly
-    setBoundedCacheEntry(
-      photoReviewsCache,
-      cleanId,
-      payload,
-      collected.length > 0 ? PHOTO_REVIEWS_CACHE_TTL_MS : 60 * 1000,
-      MAX_PHOTO_REVIEWS_CACHE
-    );
+    const hasTransient = collected.length === 0 && (transientErrors > 0 || successfulResponses === 0);
+    const confirmedEmpty = collected.length === 0 && !hasTransient && successfulResponses > 0;
+    const payload = {
+      reviews: collected,
+      totalPhotos,
+      ...(confirmedEmpty ? { confirmedEmpty: true } : {}),
+      ...(hasTransient ? { transientError: true } : {}),
+    };
+
+    // Long-cache ONLY populated results (20 min). Never cache transient empty failures.
+    // Genuinely empty confirmed results get a brief 90s cache so new items recover quickly.
+    if (collected.length > 0) {
+      setBoundedCacheEntry(
+        photoReviewsCache,
+        cleanId,
+        payload,
+        PHOTO_REVIEWS_CACHE_TTL_MS,
+        MAX_PHOTO_REVIEWS_CACHE
+      );
+    } else if (confirmedEmpty) {
+      setBoundedCacheEntry(photoReviewsCache, cleanId, payload, 90 * 1000, MAX_PHOTO_REVIEWS_CACHE);
+    }
 
     // Also refresh cached detail entry in RAM so future opens get all photos instantly
     const currentDet = detailCache.get(cleanId);
-    if (currentDet && collected.length > (currentDet.value.photoReviews?.length || 0)) {
-      currentDet.value.photoReviews = collected;
+    if (currentDet) {
+      if (discoveredSpu && !currentDet.value.spu) {
+        currentDet.value.spu = discoveredSpu;
+      }
+      if (collected.length > (currentDet.value.photoReviews?.length || 0)) {
+        currentDet.value.photoReviews = collected;
+      }
     }
 
     return payload;

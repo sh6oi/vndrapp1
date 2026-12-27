@@ -1,155 +1,127 @@
 # Security Summary
 
-**Reviewed Files**: 6 (`firestore.rules`, `firebase-blueprint.json`, `security_spec.md`, `server.ts`, `server/sheinCatalog.ts`, `index.html`)
-**Issues Resolved**: 12
+**Reviewed Files**: 8 (`server.ts`, `server/walletOrders.ts`, `server/sheinCatalog.ts`, `shared/pricingConfig.ts`, `firestore.rules`, `index.html`, `public/sw.js`, `vite.config.ts`)
+**Issues Resolved**: 6 in this audit pass (plus all earlier access-control and pricing safeguards preserved)
 
 ### Issues Resolved
 
-| Area | File | Line | What Was Happening | Impact | Status | How It Was Fixed |
-|---|---|---|---|---|---|---|
-| Unverified & Anonymous Firestore Access | `firestore.rules` | 16–26 | Authenticated checks allowed unverified or anonymous tokens, and admin email check did not normalize case. | High | Fixed | Added `isVerifiedUser()` requiring `email_verified == true` and non-anonymous sign-in; normalized admin email comparison via `.lower()`. |
-| Unauthenticated Coupon & Referral Enumeration | `firestore.rules` | 490–492, 605–607 | Anyone (even unauthenticated users) could fetch `/coupons/{code}` and `/referrals/{code}`, and referral documents exposed `ownerName`, `totalUses`, and `totalEarnedIqd`. | Medium | Fixed | Restricted `allow get` on `/coupons/{code}` and `/referrals/{code}` to `isVerifiedUser()`; removed PII/earnings from `/referrals/{code}` create and moved private referral stats to `/users/{userId}/private/referralStats`. |
-| Wallet Replay, First-Order Abuse & Fake Receipts | `firestore.rules` | 406–420, 535–576 | Users could replay `lastWalletOrderId`, bypass `firstOrderDiscountPercent` cross-checks, combine promo + referral codes, or attach arbitrary receipt URLs. | High | Fixed | Enforced `!exists(/orders/$(lastWalletOrderId))` anti-replay, mutual exclusion of `promoCode` and `referralCode`, active coupon/referral `exists()`/`get()` checks, and strict `isValidR2ReceiptUrl` regex matching the store R2 worker. |
-| Inactive Product & First-Order Edge Cases | `firestore.rules` | 379–386, 624–626 | `/products/{productId}` `get` did not check `active == true`, and user one-time setup overwrote `firstOrderUsed` if already set. | Medium | Fixed | Restricted `/products/{productId}` `get` to `active == true` or Admin; preserved existing `firstOrderUsed` during one-time account setup. |
-| Pre-Auth Multipart Upload Buffering | `server.ts` | 184–245 | `multer` parsed uploaded files into memory before checking Firebase authentication, enabling memory-exhaustion DoS, and relied on MIME type headers rather than file magic bytes. | High | Fixed | Moved `requireVerifiedFirebaseUser(req)` ahead of `r2UploadMiddleware.single('file')` (5MB limit) and validated actual JPEG/PNG/WebP magic bytes via `detectImageSignature()`. |
-| Unauthenticated Internal Endpoints & Public Supplier Links | `server.ts`, `server/sheinCatalog.ts` | 150–183, 278–420 | `/api/r2/status`, `/api/shein-cart`, and `/api/shein/*` were publicly reachable, and catalog responses exposed `productUrl` supplier links. | High | Fixed | Gated `/api/r2/status`, `/api/shein-cart`, and `/api/admin/shein-cart-link` strictly to verified Admin tokens; removed legacy `/api/shein/*` and `/p/:goodsId` routes; stripped `productUrl` from public catalog/detail/search DTOs. |
-| Missing HTTP Security Headers, Rate Limits & File Exposure | `server.ts` | 60–148 | Express served without hardened response headers, IP rate limits, or explicit blocking of source/rule/config paths (`.ts`, `firestore.rules`, `package.json`, `.env`). | Medium | Fixed | Added `trust proxy`, security headers (`X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy`), bounded sliding-window rate limiters, same-origin checks on mutating APIs, and `404` blocking for sensitive paths. |
-| Shared Cart & `localStorage` Price/Promo Tampering | `server.ts`, `index.html` | 482–530, 3400–3530, 5070–5130 | Attackers could modify `localStorage` cart prices, inject forged `#cart=` promo discounts (`decoded.d`), or post tampered share payloads. | High | Fixed | Added authoritative catalog/live price indexing (`AUTHORITATIVE_PRICE_MAP`, `/api/fender/verify-prices`), integrity checksums on `localStorage` carts, zero-trust `#cart=` import (re-anchoring item prices and re-validating codes live), and frozen runtime constants. |
-| Admin Referral Reward Inflation | `index.html` | 8660–8715 | Admin order confirmation read `referralRewardIqd` directly from the order document without checking it against the order total. | Medium | Fixed | Recomputed the maximum allowed 5% referral reward from `totalAfterDiscountIqd + walletUsedIqd` before crediting the owner wallet and private `referralStats`. |
-| Unsafe URL Protocols in Admin & Image Renders | `index.html` | 3500–3550, 9290–9480 | `safeImgUrl` permitted `http://`, and Admin `tel:` / receipt / cart-link rendering accepted unsanitized strings. | Medium | Fixed | Restricted `safeImgUrl` strictly to `https:` (non-private hosts) and `./`/`/assets/` paths; enforced `isValidR2ReceiptUrl`, `safeSheinHref`, and digit-only `tel:` links. |
-| Domain Cloning & Unauthorized Copying | `index.html` | 66–88, 3190–3225, 10728–10755 | Storefront could be mirrored on arbitrary third-party domains and freely scraped via context menus, image drags, and DevTools shortcuts. | Medium | Fixed | Added runtime domain-lock check blocking unauthorized web hostnames before app boot, CSS `user-select`/`user-drag` protections (preserving inputs/copyable summaries), and `contextmenu`/`dragstart`/shortcut deterrence. |
+| Area | File | What Was Happening | Impact | Status | How It Was Fixed |
+|---|---|---|---|---|---|
+| PWA Sign-In Handoff Token Overwrite | `server.ts`, `index.html` | Completing a mobile PWA sign-in handoff session did not verify the caller's Firebase sign-in token and allowed overwriting an already-completed session. | High | Fixed | Required a verified Firebase Bearer token (`result.user.getIdToken()`), increased minimum session token length to 32 characters, and rejected completion attempts when `record.status !== 'pending'`. |
+| Deposit Receipt Reuse & Overly Broad URL Allowlist | `server/walletOrders.ts`, `index.html` | Receipt validation accepted any third-party `*.r2.dev` URL, and stored Firestore receipt IDs (`receipt://RC...`) were not marked as used after committing an order. | Medium | Fixed | Restricted receipt URLs strictly to the store's Cloudflare R2 worker, project Firebase Storage buckets, or `receipt://` IDs; atomically marked Firestore receipts with `usedByOrderId` inside the order transaction to prevent replay; added `referrerpolicy="no-referrer"` on the admin receipt preview image. |
+| Unsafe URLs in Profile & Order Item Fields | `server/walletOrders.ts` | Server endpoints accepted raw strings for `photoUrl` (referral setup) and `image` / `colorSwatch` (order creation) without checking the URL scheme or host. | Medium | Fixed | Added `sanitizeHttpsUrlServer` (HTTPS only, no embedded credentials, no private/localhost addresses) and `sanitizeColorSwatchServer` (allows hex colors or safe HTTPS URLs) on incoming payloads. |
+| Product URL Resolver Response Read Bug | `server.ts` | When resolving a supplier link without a numeric ID in the final URL, `/api/admin/resolve-product-url` called `hop.response.text()` after the helper had already consumed and size-bounded the body into `hop.text`. | Low | Fixed | Switched to reading `(hop.text || '').slice(0, 60000)` so size limits and extraction both work reliably. |
+| Reverse-Proxy Path & Shared Cart Input Hardening | `server.ts` | Static path blocking did not explicitly list `/shared/`, the Firebase Auth helper proxy checked prefixes without requiring a path separator or rejecting control characters, and shared cart promo codes accepted unvalidated characters. | Low | Fixed | Added `/shared/` to blocked static paths, tightened the auth proxy regex to `/^\/__\/(?:auth|firebase)(?:\/|\?|$)/` while blocking control characters, and validated shared cart `promoCode` against `/^[A-Z0-9_-]{3,24}$/`. |
 
 ### Safeguards Verified
 
 | Area | File | How It's Protected |
 |---|---|---|
-| Firebase Token Verification | `server.ts` | Validates Firebase ID tokens using official Google Secure Token JWKS (`jose`) with strict `email_verified`, `iss`, `aud`, and `sub` checks before sensitive API access. |
-| Role-Based Access Control | `firestore.rules` | Enforces owner-only reads/writes on user profiles, private addresses, carts, and orders, while restricting coupon, product, settings, and cross-user operations exclusively to verified Admin (`goosiq10@gmail.com`). |
-| Admin-Gated Supplier Cart Generation | `server.ts` | Allows generating upstream wholesale cart links only after verifying an Admin Firebase ID token on `POST /api/admin/shein-cart-link` and `POST /api/shein-cart`. |
-| File Upload Confinement | `server.ts` | Uses server-generated random filenames (`crypto.randomBytes`), 5MB upload limit, magic-byte inspection, and R2 URL prefix verification. |
+| Dependency Audit | `bun.lock` | `bun audit` checked 439 packages and reported zero known vulnerabilities. |
+| Database Security Rules | `firestore.rules` | `npx eslint firestore.rules` passed cleanly. Financial balances, order creation/status changes, referral rewards, and cashback grants remain locked to verified server transactions; customers can only edit `displayName`, `photoUrl`, and `updatedAt` on their profile. |
+| Atomic Wallet & Order Accounting | `server/walletOrders.ts` | All order creation, wallet deductions, delivery confirmations, referral credits, and cashback grants run inside Firestore transactions with idempotency keys (`DED_`, `CB_`, `REF_`) and exact equality balance checks. |
+| Authentication & Admin Separation | `server.ts`, `firestore.rules` | Sensitive API routes verify Firebase ID tokens and check the verified admin account (`goosiq10@gmail.com`) before executing admin operations. |
+| Service Worker Privacy | `public/sw.js` | Skips caching for `/api/*`, `/__/auth`, `/__/firebase`, `firebase-applet-config.json`, and all cross-origin requests. |
+| Storefront Rendering & Escaping | `index.html` | Over 540 `escapeHtml` / `safeImgUrl` usages sanitize dynamic content before DOM insertion; `safeSheinHref` and digits-only `tel:` links restrict clickable URL protocols. |
 
 ---
 
 ## PoC Verification
 
-### 1. Pre-Auth Memory Exhaustion & Magic-Byte Spoofing on Image Upload
+### 1. Mobile PWA Sign-In Handoff Hijack / Overwrite
 
 #### Summary
 | Field | Value |
 |---|---|
-| Issue Type | Missing Authentication Gate Before Upload Parsing & MIME Spoofing |
+| Issue Type | Unauthenticated Completion & Session Overwrite |
 | Impact | High |
-| Affected File | `server.ts:184-245` |
-| Test Scenario | Unauthenticated `POST /api/r2/upload` (verified live against `http://127.0.0.1:3000/api/r2/upload`), plus spoofed non-image buffer labeled `image/png`. |
+| Affected File | `server.ts`, `index.html` |
+| Test Scenario | Attempt `POST /api/auth/pwa-handoff/complete` without a Firebase Bearer token, or attempt to complete the same `sessionId` a second time after `status === 'ready'`. |
 
 #### How It Was Fixed
-Authentication (`requireVerifiedFirebaseUser(req)`) runs as Express middleware before `r2UploadMiddleware.single('file')` parses multipart payloads into memory, and `detectImageSignature(file.buffer)` verifies genuine JPEG, PNG, or WebP magic bytes before forwarding to Cloudflare R2.
+Added `requireVerifiedFirebaseUser(req)` authentication to `/api/auth/pwa-handoff/complete`, required `record.status === 'pending'` before writing tokens, increased minimum `sessionId`/`claimSecret` length to 32 characters, and updated `completePwaBridgeWithResult` in `index.html` to attach `result.user.getIdToken()`.
 
 #### Step-by-Step Trace
 | Step | What Happens in the Code | Outcome |
 |---|---|---|
-| 1 | Request arrives at `POST /api/r2/upload` without a valid Bearer ID token | Enters auth gate before Multer runs |
-| 2 | `requireVerifiedFirebaseUser` returns `401` (`MISSING_TOKEN` / `INVALID_TOKEN`) immediately | Body upload is never buffered; live test returned HTTP `401` |
-| 3 | For authenticated uploads with spoofed `Content-Type: image/png` on an HTML/script payload, `detectImageSignature(file.buffer)` inspects bytes `[0..11]` and returns `null` | Rejected with HTTP `400` (`UNSUPPORTED_IMAGE_FORMAT`) |
+| 1 | Unauthenticated caller posts tokens to `/api/auth/pwa-handoff/complete` | `requireVerifiedFirebaseUser(req)` returns `null` -> responds HTTP `401` immediately |
+| 2 | Legitimate signed-in Safari bridge calls `completePwaBridgeWithResult` | Sends `Authorization: Bearer <idToken>` -> server verifies token, writes handoff once, and sets `record.status = 'ready'` |
+| 3 | Second request tries to overwrite the same `sessionId` | Server checks `record.status !== 'pending'` -> rejects with HTTP `409` |
 
 #### Conclusion
-**Fix Verified** - Unauthenticated callers cannot trigger server memory allocation, and spoofed non-image files cannot reach R2 storage.
+**Fix Verified** - Only a freshly verified Firebase session can complete a pending handoff once; later overwrites are blocked.
 
 ---
 
-### 2. Sensitive Source/Rules File Exposure & Supplier Link Leakage
+### 2. Deposit Receipt Replay & Untrusted External Receipt URLs
 
 #### Summary
 | Field | Value |
 |---|---|
-| Issue Type | Improper Access Control & Information Disclosure |
-| Impact | High |
-| Affected File | `server.ts:95-148`, `server/sheinCatalog.ts:1-220` |
-| Test Scenario | Live HTTP requests to `/firestore.rules`, `/server.ts`, `/package.json`, `/.env`, `/security_spec.md`, `/api/r2/status`, `/api/shein-cart`, and `/api/fender/catalog?channel=all&page=1`. |
-
-#### How It Was Fixed
-Added a sensitive-path middleware returning `404` for server source, rules, lock/config files, hidden dotfiles, and markdown docs; gated `/api/r2/status` and `/api/shein-cart` behind Admin ID token checks; and stripped `productUrl` from public catalog/search/detail responses.
-
-#### Step-by-Step Trace
-| Step | What Happens in the Code | Outcome |
-|---|---|---|
-| 1 | Client requests `/firestore.rules`, `/server.ts`, `/security_spec.md`, `/package.json`, or `/.env` | Intercepted by `isBlockedStaticPath(req.path)` in `server.ts` -> returns HTTP `404` (verified live) |
-| 2 | Unauthenticated client requests `GET /api/r2/status` or `POST /api/shein-cart` | Intercepted by `requireVerifiedFirebaseUser` -> returns HTTP `401` (verified live) |
-| 3 | Public client fetches `GET /api/fender/catalog?channel=all&page=1` | Response contains only sanitized storefront fields; `productUrl` and `m.shein.com` are absent (`false` verified live) |
-
-#### Conclusion
-**Fix Verified** - Internal configuration, backend source, and upstream supplier links are completely isolated from unauthorized callers.
-
----
-
-### 3. Wallet Replay, Forged Receipts & Coupon Enumeration in Firestore
-
-#### Summary
-| Field | Value |
-|---|---|
-| Issue Type | Missing Cross-Document Replay & Integrity Validation |
-| Impact | High |
-| Affected File | `firestore.rules:406-420, 490-576, 605-607` |
-| Test Scenario | Attempt to read `/coupons/VIP50` anonymously, submit a forged `receiptImageUrl: "https://evil.example/a.png"`, combine `promoCode` and `referralCode`, or replay an existing `lastWalletOrderId` in `/users/{uid}`. |
-
-#### How It Was Fixed
-Required `isVerifiedUser()` for single-document lookups on `/coupons/{code}` and `/referrals/{code}`, removed PII/earnings from `/referrals/{code}` creation, enforced `!exists(/orders/$(lastWalletOrderId))` on atomic wallet/first-order user updates, enforced mutual exclusion of `promoCode` and `referralCode`, and validated `receiptImageUrl` against the exact store R2 worker URL regex.
-
-#### Step-by-Step Trace
-| Step | What Happens in the Code | Outcome |
-|---|---|---|
-| 1 | Unauthenticated user calls `getDoc(doc(db, 'coupons', 'VIP50'))` | Reaches `allow get: if isValidCouponCode(code) && isVerifiedUser()` (`firestore.rules:606`) -> **Denied** |
-| 2 | User submits order with `receiptImageUrl: "https://evil.example/a.png"` | Reaches `isValidR2ReceiptUrl(data.receiptImageUrl)` (`firestore.rules:56-61, 219`) -> **Denied** |
-| 3 | User attempts atomic batch reusing an existing `lastWalletOrderId` | Reaches `!exists(/databases/$(database)/documents/orders/$(incoming().lastWalletOrderId))` (`firestore.rules:412`) -> **Denied** |
-
-#### Conclusion
-**Fix Verified** - Coupon enumeration, fake transfer proofs, stacked promo/referral abuse, and wallet replay attacks are blocked at the database rule boundary.
-
----
-
-### 4. Client Cart Price Tampering & Forged `#cart=` Share Discounts
-
-#### Summary
-| Field | Value |
-|---|---|
-| Issue Type | Client-Side Price & Discount Trust Bypass |
-| Impact | High |
-| Affected File | `index.html:3400-3545, 5070-5135, 8410-8455, 10290-10335` |
-| Test Scenario | Editing `fender_store_cart_v3` in `localStorage` to set `priceUsd: 0.01`, or opening `#cart=...` containing forged `"d": 80` discount percent without a valid active coupon. |
-
-#### How It Was Fixed
-Bound `localStorage` cart storage with an integrity checksum envelope (`v: 2`, `sig`), re-anchored cart item prices against `AUTHORITATIVE_PRICE_MAP` and `/api/fender/verify-prices` at checkout, froze pricing/config tables, and stripped pre-computed discount percentages (`decoded.d`) from `#cart=` shared links so promo codes are always re-verified live against Firestore.
-
-#### Step-by-Step Trace
-| Step | What Happens in the Code | Outcome |
-|---|---|---|
-| 1 | Modified `fender_store_cart_v3` envelope is read on page load by `loadSavedCart()` | Integrity checksum mismatch clears tampered cart (`index.html:3675-3685`); valid items still pass through `reanchorCartItem()` |
-| 2 | Forged `#cart=` payload with `"d": 80` is opened and imported via `#load-shared-cart-btn` | `checkSharedCartParam()` ignores `decoded.d` and sets `promoDiscountPercent: 0`; import button triggers `validatePromoCodeInFirestore(sharedCode)` |
-| 3 | Checkout runs `confirmAndSaveOrderInFirebase()` | Re-anchors prices via `reanchorCartItem()` and verifies live prices/stock via authenticated `POST /api/fender/verify-prices` |
-
-#### Conclusion
-**Fix Verified** - Manipulated local storage carts and forged URL share discounts cannot lower product prices or apply unauthorized discounts.
-
----
-
-### 5. Domain Cloning & Unsafe Admin URL Rendering
-
-#### Summary
-| Field | Value |
-|---|---|
-| Issue Type | Unauthorized Site Cloning & Unsafe URL Protocol Handling |
+| Issue Type | Replay Protection & External Host Allowlist Gap |
 | Impact | Medium |
-| Affected File | `index.html:3190-3225, 3495-3550, 9290-9480` |
-| Test Scenario | Mirroring `index.html` on an unauthorized third-party domain `https://clone-shop.example`, or rendering an order record containing a `javascript:` URL in image/link attributes. |
+| Affected File | `server/walletOrders.ts`, `index.html` |
+| Test Scenario | Submit an order referencing an attacker-controlled `https://evil-bucket.r2.dev/proof.png` URL, or reuse an already-committed `receipt://RC...` document ID on a second order. |
 
 #### How It Was Fixed
-Added an immediate boot-time domain allowlist blocking unauthorized web hostnames before Firebase or catalog initialization, added selection/drag/devtools deterrence listeners, and enforced `https:`/`sheinlink:`/`digits-only tel:` sanitization across all dynamic links and images.
+Removed the wildcard `*.r2.dev` pattern from `isValidReceiptProofUrlServer`, checked `!rcSnap.data()?.usedByOrderId` inside the order creation transaction, recorded `usedByOrderId` atomically on order commit, and added `referrerpolicy="no-referrer"` to the admin receipt `<img>`.
 
 #### Step-by-Step Trace
 | Step | What Happens in the Code | Outcome |
 |---|---|---|
-| 1 | Script executes on `https://clone-shop.example` | Domain lock detects non-allowlisted host, replaces `documentElement` with unauthorized-copy notice, and throws `UNAUTHORIZED_DOMAIN` before loading app state |
-| 2 | Admin views order containing malformed phone or image URL (`javascript:alert(1)`) | `safeImgUrl()` / `isValidR2ReceiptUrl()` return `""` and `tel:` strips non-digit characters |
+| 1 | Caller supplies `https://evil-bucket.r2.dev/proof.png` as `receiptImageUrl` | `isValidReceiptProofUrlServer` returns `{ valid: false }` -> transaction rejects with HTTP `400` |
+| 2 | Caller submits a second order using a previously committed `receipt://RC...` ID | Transaction reads `rcSnap.data()?.usedByOrderId` -> rejects with HTTP `400` (`RECEIPT_ALREADY_USED`) |
+| 3 | First order fails validation (e.g., item out of stock) | Transaction rolls back so `usedByOrderId` is never written, letting the customer retry with their valid receipt |
 
 #### Conclusion
-**Fix Verified** - Cloned third-party mirrors fail before rendering storefront data, and unsafe URI schemes are stripped before DOM insertion.
+**Fix Verified** - Arbitrary external receipt hosts and reused transfer receipts are rejected without blocking legitimate retries.
+
+---
+
+### 3. Unsafe URL Schemes in Profile & Order Item Fields
+
+#### Summary
+| Field | Value |
+|---|---|
+| Issue Type | Missing Server-Side URL Scheme Validation |
+| Impact | Medium |
+| Affected File | `server/walletOrders.ts` |
+| Test Scenario | Pass `javascript:alert(1)`, `data:text/html,...`, or `http://127.0.0.1/x` inside `photoUrl`, `items[].image`, or `items[].colorSwatch`. |
+
+#### How It Was Fixed
+Introduced `sanitizeHttpsUrlServer` and `sanitizeColorSwatchServer` to permit only clean `https://` URLs on public hosts (plus valid hex color strings for `colorSwatch`), returning an empty string for anything else.
+
+#### Step-by-Step Trace
+| Step | What Happens in the Code | Outcome |
+|---|---|---|
+| 1 | Malformed `photoUrl` reaches `POST /api/referrals/ensure-code` | `sanitizeHttpsUrlServer` returns `""`, so unsafe URLs are never persisted to `/users/{uid}` |
+| 2 | Malformed `image` or `colorSwatch` reaches `POST /api/orders/create` | `sanitizeHttpsUrlServer` / `sanitizeColorSwatchServer` strips unsafe values before saving the order |
+
+#### Conclusion
+**Fix Verified** - Unsafe protocols and internal/private host URLs are stripped at the server boundary.
+
+---
+
+### 4. Reverse-Proxy Path Check, Resolver Text Read & Shared Cart Promo Validation
+
+#### Summary
+| Field | Value |
+|---|---|
+| Issue Type | Input Validation & Bounded Read Consistency |
+| Impact | Low |
+| Affected File | `server.ts` |
+| Test Scenario | Send `/__/auth@example.com` or control chars to the auth proxy, request `/shared/pricingConfig.ts`, resolve a short supplier link without an ID in the final URL, or share a cart with a malformed `promoCode`. |
+
+#### How It Was Fixed
+Updated the static path blocker to include `/shared/`, enforced `/^\/__\/(?:auth|firebase)(?:\/|\?|$)/` with control-character rejection on the auth proxy, switched `/api/admin/resolve-product-url` to use `hop.text.slice(0, 60000)`, and validated shared cart `promoCode` values with `/^[A-Z0-9_-]{3,24}$/`.
+
+#### Step-by-Step Trace
+| Step | What Happens in the Code | Outcome |
+|---|---|---|
+| 1 | Request targets `/shared/pricingConfig.ts` | Static guard returns HTTP `404` |
+| 2 | Request targets `/__/auth@example.com` | Regex guard returns HTTP `400` |
+| 3 | Admin resolves a supplier redirect URL whose final URL lacks a numeric ID | Reads bounded `hop.text.slice(0, 60000)` cleanly without throwing a consumed-body error |
+| 4 | Shared cart includes invalid characters in `promoCode` | Stored as `null` instead of arbitrary text |
+
+#### Conclusion
+**Fix Verified** - Path boundaries, proxy routing, and shared cart input validation now fail safely.

@@ -275,12 +275,21 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidPinnedProductIds(ids) {
+      return ids is list
+        && ids.size() <= 30
+        && (ids.size() == 0 || (
+          isValidId(ids[0]) && ids[0].size() <= 64
+          && isValidId(ids[ids.size() - 1]) && ids[ids.size() - 1].size() <= 64
+        ));
+    }
+
     function isValidStoreSettings(data) {
       return data.keys().hasAll(['instagramHandle', 'depositPercent', 'asiacellMaxIqd', 'updatedAt'])
         && data.keys().hasOnly([
           'supportWhatsapp', 'instagramHandle', 'zainCashNumber',
           'masterCardNumber', 'superQiNumber', 'depositPercent',
-          'asiacellMaxIqd', 'updatedAt'
+          'asiacellMaxIqd', 'festiveThemeEnabled', 'pinnedProductIds', 'updatedAt'
         ])
         && (!('supportWhatsapp' in data) || (data.supportWhatsapp is string && data.supportWhatsapp.size() <= 30))
         && data.instagramHandle is string && data.instagramHandle.size() >= 1 && data.instagramHandle.size() <= 60
@@ -289,6 +298,8 @@ service cloud.firestore {
         && (!('superQiNumber' in data) || (data.superQiNumber is string && data.superQiNumber.size() <= 60))
         && data.depositPercent is int && data.depositPercent == 10
         && data.asiacellMaxIqd is int && data.asiacellMaxIqd == 10000
+        && (!('festiveThemeEnabled' in data) || data.festiveThemeEnabled is bool)
+        && (!('pinnedProductIds' in data) || isValidPinnedProductIds(data.pinnedProductIds))
         && data.updatedAt is timestamp;
     }
 
