@@ -8877,7 +8877,7 @@
             <span>
               <span class="holiday-greeting-accent">أعياد الكرسمس ورأس السنة 2027</span>
               <span aria-hidden="true"> · </span>
-              توصيل مجاني لأول 3 طلبات (5 قطع بقيمة 25,000 د.ع فأكثر)، وبعدها من 10 قطع بقيمة 75,000 د.ع فأكثر
+              توصيل مجاني لأول 3 طلبات
             </span>
           </div>
           <button type="button" id="holiday-ribbon-close" class="holiday-greeting-close" aria-label="إغلاق شريط التهنئة">
@@ -11286,12 +11286,8 @@
               requiredSubtotalIqd: requiredSubtotalIqd,
               missingItems: 0,
               missingAmountIqd: 0,
-              label: isFirstThreeTier
-                ? 'مجاني (0 د.ع) — الطلب ' + (prior + 1) + ' من أول 3 طلبات'
-                : 'مجاني (0 د.ع) — 10 منتجات فأكثر وبقيمة 75,000 د.ع فأكثر',
-              shortLabel: isFirstThreeTier
-                ? 'مجاني (ضمن أول 3 طلبات)'
-                : 'مجاني (10+ قطع و75k+)',
+              label: 'تم تفعيل التوصيل المجاني ✓',
+              shortLabel: 'مجاني (0 د.ع)',
             };
           }
           return {
@@ -15732,11 +15728,11 @@
                 ? '<span style="font-size:11px;font-weight:700;color:#166534;">محفوظ · قابل للتعديل دائماً</span>'
                 : '<span style="font-size:11px;font-weight:600;color:#854d0e;">مطلوب للتوصيل</span>') +
               '</div>' +
-              '<div class="alert-success" style="font-size:12px;">🚚 التوصيل مجاني لأول 3 طلبات (' +
+              '<div class="alert-success" style="font-size:12px;">🚚 ' +
               (getRemainingFreeDeliveryOrders() > 0
-                ? 'متبقي لك ' + getRemainingFreeDeliveryOrders() + ' طلبات مجانية بشرط 5 قطع بقيمة 25,000 د.ع فأكثر'
-                : 'استنفدت أول 3 طلبات مجانية') +
-              ')، وبعدها مجاني من 10 قطع وبقيمة 75,000 د.ع فأكثر (وإلا 5,000 د.ع لجميع المحافظات)!</div>' +
+                ? 'التوصيل مجاني لأول 3 طلبات — متبقي لك ' + getRemainingFreeDeliveryOrders() + ' طلبات مجانية.'
+                : 'أجور التوصيل 5,000 د.ع لجميع المحافظات — يمكنك معرفة شرط التوصيل المجاني داخل السلة.') +
+              '</div>' +
               (state.deliverySaveSuccess
                 ? '<div role="status" class="alert-success">' +
                   escapeHtml(state.deliverySaveSuccess) +
@@ -15794,7 +15790,7 @@
             var refShareMsg =
               'استخدم كود الدعوة الخاص بي (' +
               myRefCode +
-              ') في متجر فندر واحصل على خصم 3% على أي طلب مع توصيل مجاني لأول 3 طلبات (5 قطع بقيمة 25,000 د.ع فأكثر)!';
+              ') في متجر فندر واحصل على خصم 3% على أي طلب مع توصيل مجاني لأول 3 طلبات!';
             var waShareHref =
               'https://wa.me/?text=' + encodeURIComponent(refShareMsg + '\n' + window.location.href.split('?')[0].split('#')[0]);
             var remainingFreeDel = getRemainingFreeDeliveryOrders();
@@ -15899,8 +15895,8 @@
               (remainingFreeDel > 0 ? '#166534' : '#5e5e58') +
               ';">' +
               (remainingFreeDel > 0
-                ? '🚚 <strong>التوصيل المجاني متاح لك:</strong> متبقي لك <strong>' + remainingFreeDel + '</strong> من أول 3 طلبات بتوصيل مجاني (0 د.ع) بشرط 5 قطع فأكثر وبقيمة لا تقل عن 25,000 د.ع، وبعدها مجاني من 10 قطع وبقيمة 75,000 د.ع فأكثر.'
-                : '🚚 <strong>أجور التوصيل:</strong> 5,000 د.ع لجميع محافظات العراق — ويصبح التوصيل مجانياً (0 د.ع) تلقائياً عند شراء 10 منتجات فأكثر وبقيمة لا تقل عن 75,000 د.ع!') +
+                ? '🚚 <strong>التوصيل المجاني متاح لك:</strong> متبقي لك <strong>' + remainingFreeDel + '</strong> من أول 3 طلبات بتوصيل مجاني لجميع محافظات العراق.'
+                : '🚚 <strong>أجور التوصيل:</strong> 5,000 د.ع لجميع محافظات العراق، ويظهر شرط التوصيل المجاني تلقائياً داخل السلة.') +
               '</div></div>' +
               (Array.isArray(state.walletLogs) && state.walletLogs.length > 0
                 ? '<div class="cart-card" style="padding:16px;display:flex;flex-direction:column;gap:10px;">' +
@@ -15997,7 +15993,7 @@
                 '<div style="color:#8a8a82;margin-bottom:8px;">' +
                 icon('package', 28) +
                 '</div><h3 style="margin:0;font-size:15px;font-weight:700;">لا توجد طلبات مسجلة بعد</h3>' +
-                '<p style="margin:6px 0 0;font-size:12.5px;color:#66665f;">عند تثبيت أي طلب من سلة فندر سيظهر هنا مع تفاصيل العربون والعنوان والحالة (توصيل مجاني لأول 3 طلبات من 5 قطع بقيمة 25,000 د.ع فأكثر، وبعدها من 10 قطع بقيمة 75,000 د.ع فأكثر).</p></div>';
+                '<p style="margin:6px 0 0;font-size:12.5px;color:#66665f;">عند تثبيت أي طلب من سلة فندر سيظهر هنا مع تفاصيل العربون والعنوان والحالة.</p></div>';
             } else {
               var ordersTopAlertHtml = '';
               if (pendingDeliveryList.length > 0) {
@@ -17043,7 +17039,7 @@
           {
             eyebrow: 'موسم أعياد الكرسمس ورأس السنة 2027 · توصيل مجاني لأول 3 طلبات',
             title: 'هدايا وعروض الكرسمس ورأس السنة بأقل الأسعار في العراق',
-            sub: 'توصيل مجاني لأول 3 طلبات من 5 قطع وبقيمة 25,000 د.ع فأكثر، وبعدها من 10 قطع وبقيمة 75,000 د.ع فأكثر (وإلا 5,000 د.ع لجميع المحافظات) · العربون 10% فقط.',
+            sub: 'توصيل مجاني لأول 3 طلبات لجميع محافظات العراق · العربون 10% فقط والباقي عند الاستلام.',
             ctaText: 'تسوق عروض الأعياد',
             ctaAttr: 'data-hero-action="catalog"',
             ghostText: 'تحديد محافظتي وعنواني',
@@ -21489,7 +21485,7 @@
                 '</div>'
               : '') +
             '<div class="detail-assure-row">' +
-            '<span class="detail-assure-item">' + icon('truck', 14) + '<span>توصيل مجاني لأول 3 طلبات (5 قطع بقيمة 25,000 د.ع فأكثر)، وبعدها من 10 قطع بقيمة 75,000 د.ع فأكثر</span></span>' +
+            '<span class="detail-assure-item">' + icon('truck', 14) + '<span>توصيل مجاني لأول 3 طلبات</span></span>' +
             '<span class="detail-assure-item" style="color:#52524b;">' + icon('shield', 14) + '<span>تعويض خلال 48 ساعة عند التلف</span></span>' +
             '</div></div>' +
             (state.detailError
@@ -21741,7 +21737,7 @@
               '<div style="width:64px;height:64px;border-radius:16px;background:#fff;border:1px solid #e5e5df;display:flex;align-items:center;justify-content:center;margin-bottom:16px;color:#8a8a82;">' +
               icon('bag', 28) +
               '</div><h3 style="margin:0;font-size:16px;font-weight:700;">سلة فندر فارغة حالياً</h3>' +
-              '<p style="margin:8px 0 24px;font-size:13px;color:#5e5e58;max-width:300px;line-height:1.6;">تصفح أقسام متجر فندر المتنوعة واختر منتجاتك لإضافتها إلى السلة. توصيل مجاني لأول 3 طلبات من 5 قطع بقيمة 25,000 د.ع فأكثر، وبعدها من 10 قطع بقيمة 75,000 د.ع فأكثر.</p>' +
+              '<p style="margin:8px 0 24px;font-size:13px;color:#5e5e58;max-width:300px;line-height:1.6;">تصفح أقسام متجر فندر المتنوعة واختر منتجاتك لإضافتها إلى السلة، واستفد من التوصيل المجاني لأول 3 طلبات.</p>' +
               '<div style="display:flex;flex-direction:column;gap:10px;width:100%;max-width:280px;">' +
               '<button type="button" id="empty-cart-browse-btn" class="primary-cta">تصفح المنتجات</button>' +
               (!state.authUser
@@ -21771,7 +21767,7 @@
               icon('mapPin', 18) +
               '</span><div style="min-width:0;">' +
               '<div style="font-size:13px;font-weight:700;">عنوان التوصيل داخل العراق</div>' +
-              '<div style="font-size:11.5px;color:#5e5e58;">سجّل دخولك لتحديد المحافظة والعنوان والاستفادة من التوصيل المجاني لأول 3 طلبات (5 قطع وبقيمة 25,000 د.ع فأكثر)</div>' +
+              '<div style="font-size:11.5px;color:#5e5e58;">سجّل دخولك لتحديد المحافظة والعنوان والاستفادة من التوصيل المجاني لأول 3 طلبات</div>' +
               '</div></div>' +
               '<button type="button" id="cart-open-auth-btn" style="height:36px;padding:0 12px;border-radius:10px;border:1px solid #0d0d0d;background:#fff;color:#0d0d0d;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;flex-shrink:0;">تسجيل الدخول</button></div>';
           } else if (!state.deliveryProfile || !normalizeCustomerInstagram(state.deliveryProfile.instagramAccount)) {
@@ -22047,8 +22043,8 @@
               icon('truck', 18) +
               '</span>' +
               '<div style="min-width:0;flex:1;">' +
-              '<div class="fdr-ship-title">التوصيل مجاني لهذا الطلب (0 د.ع)</div>' +
-              '<div class="fdr-ship-sub">هدية أول 3 طلبات — حققت شرط 5 قطع فأكثر وبقيمة 25,000 د.ع فأكثر</div>' +
+              '<div class="fdr-ship-title">تم تفعيل التوصيل المجاني ✓</div>' +
+              '<div class="fdr-ship-sub">هدية أول 3 طلبات (0 د.ع)</div>' +
               '</div></div>' +
               '<div class="fdr-ship-track"><div class="fdr-ship-fill" style="width:100%;"></div></div>' +
               '</div>';
@@ -22060,8 +22056,8 @@
               icon('truck', 18) +
               '</span>' +
               '<div style="min-width:0;flex:1;">' +
-              '<div class="fdr-ship-title">التوصيل مجاني لهذا الطلب (0 د.ع)</div>' +
-              '<div class="fdr-ship-sub">تم تفعيل التوصيل المجاني لوصولك إلى 10 منتجات فأكثر وبقيمة 75,000 د.ع فأكثر</div>' +
+              '<div class="fdr-ship-title">تم تفعيل التوصيل المجاني ✓</div>' +
+              '<div class="fdr-ship-sub">التوصيل مجاني لهذا الطلب (0 د.ع)</div>' +
               '</div></div>' +
               '<div class="fdr-ship-track"><div class="fdr-ship-fill" style="width:100%;"></div></div>' +
               '</div>';
@@ -22081,9 +22077,9 @@
               '</span>' +
               '<div style="min-width:0;flex:1;">' +
               '<div class="fdr-ship-title">أجور التوصيل 5,000 د.ع — التوصيل المجاني قريب</div>' +
-              '<div class="fdr-ship-sub">لأول 3 طلبات: أضف ' +
+              '<div class="fdr-ship-sub">للحصول على توصيل مجاني: 5 قطع فأكثر بقيمة لا تقل عن 25,000 د.ع — تبقّى لك ' +
               firstParts.join(' و ') +
-              ' لإكمال 5 قطع وبقيمة 25,000 د.ع فأكثر والحصول على توصيل مجاني (0 د.ع).</div>' +
+              '.</div>' +
               '</div></div>' +
               '<div class="fdr-ship-track"><div class="fdr-ship-fill" style="width:' +
               shipProgressPct +
@@ -22101,7 +22097,7 @@
           } else {
             var retParts = [];
             if (missItems > 0) {
-              retParts.push('<strong style="color:#0f172a;">' + missItems + (missItems === 1 ? ' منتج' : ' منتجات') + '</strong>');
+              retParts.push('<strong style="color:#0f172a;">' + missItems + (missItems === 1 ? ' قطعة' : ' قطع') + '</strong>');
             }
             if (missAmountIqd > 0) {
               retParts.push('<strong style="color:#0f172a;" class="tabular-nums">' + escapeHtml(formatIqd(missAmountIqd)) + '</strong>');
@@ -22114,7 +22110,7 @@
               '</span>' +
               '<div style="min-width:0;flex:1;">' +
               '<div class="fdr-ship-title">أجور التوصيل 5,000 د.ع لجميع المحافظات</div>' +
-              '<div class="fdr-ship-sub">للحصول على توصيل مجاني: 10 منتجات فأكثر وبقيمة لا تقل عن 75,000 د.ع — تبقّى لك ' +
+              '<div class="fdr-ship-sub">للحصول على توصيل مجاني: 10 قطع فأكثر بقيمة لا تقل عن 75,000 د.ع — تبقّى لك ' +
               retParts.join(' و ') +
               '.</div>' +
               '</div></div>' +
@@ -22125,7 +22121,7 @@
               summary.totalCount +
               ' / ' +
               reqItems +
-              ' منتج</span><strong style="color:#0f172a;">' +
+              ' قطع</span><strong style="color:#0f172a;">' +
               escapeHtml(formatIqd(summary.saleSubtotalIqd)) +
               ' / ' +
               escapeHtml(formatIqd(reqAmountIqd)) +
@@ -23256,7 +23252,7 @@
           var visualStatNum = '3 طلبات';
           var visualStatUnit = 'توصيل مجاني لباب بيتك';
           var visualKicker = 'متجر فندر · العراق';
-          var visualCaption = 'سجّل الآن واستمتع بتوصيل مجاني لأول 3 طلبات من 5 قطع بقيمة 25,000 د.ع فأكثر';
+          var visualCaption = 'سجّل الآن واستمتع بتوصيل مجاني لأول 3 طلبات لجميع محافظات العراق';
 
           if (offerKey === 'share_referral') {
             visualImg = referralImg;
@@ -23266,19 +23262,19 @@
             visualCaption = 'خصم 3% لصديقك على أي مبلغ طلب — وتربح 1,500 د.ع (أقل من 100 ألف) أو 3,000 د.ع (100 ألف فأكثر) بعد تم التسليم';
           } else if (offerKey === 'free_shipping') {
             visualImg = shippingImg;
-            visualStatNum = remainingFreeDel > 0 ? '25k+' : '75k+';
-            visualStatUnit = remainingFreeDel > 0 ? 'مجاني من 5 قطع (أول 3 طلبات)' : 'مجاني من 10 قطع فأكثر';
+            visualStatNum = remainingFreeDel > 0 ? remainingFreeDel + ' طلبات' : '5,000 د.ع';
+            visualStatUnit = remainingFreeDel > 0 ? 'توصيل مجاني متاح لك' : 'توصيل لجميع المحافظات';
             visualKicker = 'لجميع محافظات العراق الـ 18';
             visualCaption =
               remainingFreeDel > 0
-                ? 'متبقي لك ' + remainingFreeDel + ' طلبات بتوصيل مجاني (5 قطع بقيمة 25,000 د.ع فأكثر)، وبعدها من 10 قطع بقيمة 75,000 د.ع فأكثر'
-                : 'للحصول على توصيل مجاني: 10 منتجات فأكثر وبقيمة لا تقل عن 75,000 د.ع (وإلا 5,000 د.ع)';
+                ? 'توصيل مجاني لأول 3 طلبات · التفاصيل تظهر داخل السلة'
+                : 'التوصيل مجاني عند استيفاء شرط الطلب داخل السلة';
           } else if (offerKey === 'order_now') {
             visualImg = editorialImg;
             visualStatNum = '25%';
             visualStatUnit = 'خصم على جميع الملابس';
             visualKicker = 'عروض فندر الحصرية';
-            visualCaption = 'توصيل مجاني لأول 3 طلبات من 5 قطع بقيمة 25,000 د.ع فأكثر، وبعدها من 10 قطع بقيمة 75,000 د.ع فأكثر';
+            visualCaption = 'توصيل مجاني لأول 3 طلبات لجميع محافظات العراق · العربون 10% فقط';
           }
 
           var visualHtml =
@@ -23306,7 +23302,7 @@
               '<div>' +
               '<div class="welcome-kicker-line"><span class="welcome-kicker-bar"></span><span>مزايا الأعضاء الجدد · متجر فندر</span></div>' +
               '<h2 class="welcome-title">سجّل الآن واحصل على توصيل مجاني لأول 3 طلبات</h2>' +
-              '<p class="welcome-sub">أنشئ حسابك بضغطة زر عبر Google لتستمتع بتوصيل مجاني (0 د.ع) لأول 3 طلبات من 5 قطع بقيمة 25,000 د.ع فأكثر، وبعدها من 10 قطع بقيمة 75,000 د.ع فأكثر (وإلا 5,000 د.ع).</p>' +
+              '<p class="welcome-sub">أنشئ حسابك بضغطة زر عبر Google لتستمتع بتوصيل مجاني لأول 3 طلبات لجميع محافظات العراق · العربون 10% فقط والباقي عند الاستلام.</p>' +
               '</div>' +
               '<div class="welcome-metrics-strip">' +
               '<div class="welcome-metric-box is-dark">' +
@@ -23337,7 +23333,7 @@
             var waMsg =
               'استخدم كود الدعوة الخاص بي (' +
               myRefCode +
-              ') في متجر فندر واحصل على خصم 3% على أي طلب مع توصيل مجاني لأول 3 طلبات (5 قطع بقيمة 25,000 د.ع فأكثر)!';
+              ') في متجر فندر واحصل على خصم 3% على أي طلب مع توصيل مجاني لأول 3 طلبات!';
             var waHref =
               'https://wa.me/?text=' + encodeURIComponent(waMsg + '\n' + window.location.href.split('?')[0].split('#')[0]);
             bodyHtml =
@@ -23383,20 +23379,20 @@
               '<div class="welcome-kicker-line"><span class="welcome-kicker-bar"></span><span>سياسة التوصيل · متجر فندر</span></div>' +
               '<h2 class="welcome-title">' +
               (remainingFreeDel > 0
-                ? 'توصيل مجاني لأول 3 طلبات (5 قطع بقيمة 25,000 د.ع+)'
-                : 'توصيل مجاني من 10 قطع بقيمة 75,000 د.ع فأكثر') +
+                ? 'توصيل مجاني لأول 3 طلبات لجميع المحافظات'
+                : 'توصيل سريع لجميع محافظات العراق الـ 18') +
               '</h2>' +
               '<p class="welcome-sub">' +
               (remainingFreeDel > 0
                 ? (savedGov
-                    ? 'عنوانك المحفوظ في محافظة <strong>' + escapeHtml(savedGov) + '</strong> مؤهل لتوصيل مجاني (متبقي لك <strong>' + remainingFreeDel + '</strong> من أول 3 طلبات بشرط 5 قطع بقيمة 25,000 د.ع فأكثر).'
-                    : 'متبقي لك <strong>' + remainingFreeDel + '</strong> من أول 3 طلبات بتوصيل مجاني (0 د.ع) من 5 قطع بقيمة 25,000 د.ع فأكثر، وبعدها من 10 قطع بقيمة 75,000 د.ع فأكثر.')
-                : 'للحصول على توصيل مجاني (0 د.ع) لجميع محافظات العراق الـ 18: <strong>10 منتجات فأكثر وبقيمة لا تقل عن 75,000 د.ع</strong> (وإلا أجور التوصيل 5,000 د.ع).') +
+                    ? 'عنوانك المحفوظ في محافظة <strong>' + escapeHtml(savedGov) + '</strong> مؤهل للتوصيل المجاني (متبقي لك <strong>' + remainingFreeDel + '</strong> من أول 3 طلبات).'
+                    : 'متبقي لك <strong>' + remainingFreeDel + '</strong> من أول 3 طلبات بتوصيل مجاني لجميع محافظات العراق — وتظهر الشروط داخل السلة.')
+                : 'أجور التوصيل 5,000 د.ع لجميع محافظات العراق الـ 18، مع إمكانية التوصيل المجاني وفق الشرط الظاهر داخل السلة.') +
               '</p></div>' +
               '<div class="welcome-metrics-strip">' +
               '<div class="welcome-metric-box is-dark">' +
-              '<span class="welcome-metric-val tabular-nums">' + (remainingFreeDel > 0 ? '25,000 د.ع+' : '75,000 د.ع+') + '</span>' +
-              '<span class="welcome-metric-lbl">' + (remainingFreeDel > 0 ? '5 قطع · متبقي ' + remainingFreeDel + ' طلبات' : '10 منتجات فأكثر للتوصيل المجاني') + '</span>' +
+              '<span class="welcome-metric-val tabular-nums">' + (remainingFreeDel > 0 ? remainingFreeDel + ' طلبات' : '18 محافظة') + '</span>' +
+              '<span class="welcome-metric-lbl">' + (remainingFreeDel > 0 ? 'توصيل مجاني متاح لك' : 'توصيل لباب البيت') + '</span>' +
               '</div>' +
               '<div class="welcome-metric-box">' +
               '<span class="welcome-metric-val tabular-nums">' + escapeHtml(formatIqd(walletBal)) + '</span>' +
@@ -23446,7 +23442,7 @@
               '<div>' +
               '<div class="welcome-kicker-line"><span class="welcome-kicker-bar"></span><span>مختارات متجر فندر المتجددة · بالأسعار الأصلية</span></div>' +
               '<h2 class="welcome-title">تشكيلات جديدة بالأسعار الأصلية وأقل التكاليف</h2>' +
-              '<p class="welcome-sub">توصيل مجاني لأول 3 طلبات من 5 قطع بقيمة 25,000 د.ع فأكثر، وبعدها من 10 قطع بقيمة 75,000 د.ع فأكثر — وشارك كودك (' + escapeHtml(myRefCode) + ') لربح 1,500 إلى 3,000 د.ع عن كل صديق بعد تم التسليم.</p></div>' +
+              '<p class="welcome-sub">توصيل مجاني لأول 3 طلبات لجميع محافظات العراق — وشارك كودك (' + escapeHtml(myRefCode) + ') لربح 1,500 إلى 3,000 د.ع عن كل صديق بعد تم التسليم.</p></div>' +
               picksHtml +
               '<div class="welcome-actions">' +
               '<button type="button" data-welcome-action="' + (state.cartItems.length > 0 ? 'cart' : 'catalog') + '" class="primary-cta" style="flex:1;height:46px;">' +
