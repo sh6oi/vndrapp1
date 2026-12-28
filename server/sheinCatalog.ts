@@ -27,7 +27,7 @@ const CLIENT_ACTIVITY_WINDOW_MS = 90 * 1000;
 const WAF_COOLDOWN_MS = 90 * 1000;
 const CACHE_SWEEP_INTERVAL_MS = 5 * 60 * 1000; // Auto-purge expired RAM cache entries every 5 minutes
 const STOCK_CACHE_FILE = '/tmp/vndr_stock_sync_v3.json';
-const CATALOG_INDEX_FILE = '/tmp/vndr_catalog_index_kw_v2.json';
+const CATALOG_INDEX_FILE = '/tmp/vndr_catalog_index_kw_v3_m15.json';
 const MAX_PAGE_CACHE = 500;
 const MAX_DETAIL_CACHE = 320;
 const MAX_REALTIME_STOCK_CACHE = 4_000;
@@ -209,6 +209,29 @@ export const CORE_SHEIN_CHANNELS: SheinChannelConfig[] = [
       { id: 'cleaning', label: 'أدوات تنظيف حديثة', keyword: 'ممسحة فرشاة تنظيف منزل' },
       { id: 'plants', label: 'نباتات صناعية وفازات', keyword: 'نبات صناعي مزهرية ديكور' },
       { id: 'laundry', label: 'مستلزمات غسيل وتجفيف', keyword: 'سلة غسيل شماعات ملابس' },
+    ],
+  },
+  {
+    id: 'home_decor',
+    label: 'الديكور والأثاث المنزلي',
+    kind: 'channel',
+    keywordsPool: [
+      'ديكور منزلي أثاث صغير',
+      'home decor wall art cushion',
+      'مصابيح إضاءة ديكور لوحات جدارية',
+      'أغطية وسائد مفروشات ديكور',
+      'منظمات منزلية رفوف تخزين خشبية',
+      'small furniture racks lamp lighting',
+    ],
+    subcategories: [
+      { id: 'hd_wall_art', label: 'لوحات وفن جداري', keyword: 'لوحات جدارية ديكور حائط wall art' },
+      { id: 'hd_lighting', label: 'مصابيح وإضاءة ديكور', keyword: 'مصباح طاولة إضاءة ديكور lamps lighting' },
+      { id: 'hd_cushions', label: 'أغطية وسائد ومفارش', keyword: 'أغطية وسائد كوشنز مفارش cushion covers' },
+      { id: 'hd_organizers', label: 'منظمات منزلية وأرفف', keyword: 'منظمات منزلية صناديق تخزين home organizers' },
+      { id: 'hd_furniture', label: 'أثاث صغير ورفوف', keyword: 'رف تخزين طاولة صغيرة أثاث منزلي small furniture rack' },
+      { id: 'hd_vases', label: 'فازات ونباتات زينة', keyword: 'فازة مزهرية نباتات صناعية ديكور' },
+      { id: 'hd_mirrors', label: 'مرايا وتحف ديكورية', keyword: 'مرآة ديكور تحف زينة منزلية' },
+      { id: 'hd_candles', label: 'شموع ومعطرات منزل', keyword: 'شموع ديكور حامل شموع معطر منزل' },
     ],
   },
   {
@@ -2759,12 +2782,12 @@ async function fetchKeywordCategoryPage(
 }
 
 const ALL_SORTED_DEPT_GROUPS: string[][] = [
-  ['women', 'electronics', 'home'],
+  ['women', 'electronics', 'home_decor'],
   ['beauty', 'bags', 'toys'],
-  ['men', 'shoes', 'watches_jewelry'],
+  ['home', 'shoes', 'watches_jewelry'],
   ['kids', 'appliances', 'sports'],
   ['modest', 'plussize', 'office'],
-  ['auto', 'pets', 'women'],
+  ['auto', 'pets', 'men'],
 ];
 
 async function fetchAllChannelSortedPage(
@@ -3028,6 +3051,7 @@ async function computeSheinCatalogPage(params: {
           const extraAllChannelIds = [
             'electronics',
             'toys',
+            'home_decor',
             'home',
             'beauty',
             'watches_jewelry',

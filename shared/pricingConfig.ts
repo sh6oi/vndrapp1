@@ -1,22 +1,25 @@
 /**
- * Centralized VNDR Pricing Configuration & Helpers (SHEIN Kuwait Source).
+ * Centralized VNDR Pricing & Delivery Configuration & Helpers (SHEIN Kuwait Source).
  * Shared across server catalog, cart verification, and order APIs.
  */
 
-export interface PricingTierRule {
-  id: string;
-  minUsdInclusive: number;
-  maxUsdExclusive: number | null;
-  type: 'fixed' | 'percent';
-  fixedProfitIqd?: number;
-  marginPercent?: number;
-  minProfitIqd: number;
-  maxProfitIqd: number | null;
-}
+export const USD_TO_IQD = 1560;
+export const PROFIT_MARGIN_RATE = 0.15;
+export const ROUND_STEP_IQD = 250;
+
+export const FREE_DELIVERY_CONFIG = {
+  STANDARD_FEE_IQD: 5000,
+  FIRST_ORDERS_LIMIT: 3,
+  FIRST_ORDERS_MIN_ITEMS: 5,
+  FIRST_ORDERS_MIN_SUBTOTAL_IQD: 25000,
+  RETURNING_MIN_ITEMS: 10,
+  RETURNING_MIN_SUBTOTAL_IQD: 75000,
+} as const;
 
 export const PRICING_CONFIG = {
-  USD_TO_IQD: 1560,
-  ROUND_STEP_IQD: 250,
+  USD_TO_IQD,
+  PROFIT_MARGIN_RATE,
+  ROUND_STEP_IQD,
   DEFAULT_KWD_TO_USD: 3.25,
   SHEIN_REGION: {
     countryCode: 'KW',
@@ -35,53 +38,7 @@ export const PRICING_CONFIG = {
     MAX_MULTIPLIER: 2.65,
     ROUND_STEP_IQD: 250,
   },
-  TIERS: [
-    {
-      id: 'tier_under_3',
-      minUsdInclusive: 0,
-      maxUsdExclusive: 3,
-      type: 'fixed',
-      fixedProfitIqd: 1750,
-      minProfitIqd: 1750,
-      maxProfitIqd: 1750,
-    },
-    {
-      id: 'tier_3_to_10',
-      minUsdInclusive: 3,
-      maxUsdExclusive: 10,
-      type: 'percent',
-      marginPercent: 0.25,
-      minProfitIqd: 2250,
-      maxProfitIqd: null,
-    },
-    {
-      id: 'tier_10_to_25',
-      minUsdInclusive: 10,
-      maxUsdExclusive: 25,
-      type: 'percent',
-      marginPercent: 0.23,
-      minProfitIqd: 4000,
-      maxProfitIqd: 7500,
-    },
-    {
-      id: 'tier_25_to_50',
-      minUsdInclusive: 25,
-      maxUsdExclusive: 50,
-      type: 'percent',
-      marginPercent: 0.19,
-      minProfitIqd: 7500,
-      maxProfitIqd: 11500,
-    },
-    {
-      id: 'tier_50_plus',
-      minUsdInclusive: 50,
-      maxUsdExclusive: null,
-      type: 'percent',
-      marginPercent: 0.17,
-      minProfitIqd: 11500,
-      maxProfitIqd: 16000,
-    },
-  ] as readonly PricingTierRule[],
+  FREE_DELIVERY: FREE_DELIVERY_CONFIG,
 } as const;
 
 export interface IqdPriceBreakdown {
@@ -91,6 +48,17 @@ export interface IqdPriceBreakdown {
   rawTotalIqd: number;
   finalIqd: number;
   tierId: string;
+}
+
+export interface ShippingFeeResult {
+  feeIqd: number;
+  isFree: boolean;
+  reason: 'first_three' | 'returning_qualified' | 'standard_first_three' | 'standard_returning';
+  requiredItems: number;
+  requiredSubtotalIqd: number;
+  missingItems: number;
+  missingAmountIqd: number;
+  isFirstThreeTier: boolean;
 }
 
 /**
@@ -106,6 +74,59 @@ export function roundUpToIqdStep(
   const safeStep = Number.isFinite(step) && step > 0 ? step : 250;
   const normalized = Math.round(num * 1000) / 1000;
   return Math.ceil(normalized / safeStep) * safeStep;
+}
+
+/**
+ * Authoritative Free Delivery calculation shared between frontend and backend:
+ * - First 3 orders (priorOrdersCount < 3): free ONLY when totalCount >= 5 AND subtotalIqd >= 25,000
+ * - Order 4+ (priorOrdersCount >= 3): free ONLY when totalCount >= 10 AND subtotalIqd >= 75,000
+ * - Otherwise: standard 5,000 IQD delivery fee.
+ */
+export function computeShippingFeeDetails(
+  totalCountRaw: number,
+  priorOrdersCountRaw: number,
+  subtotalIqdRaw: number
+): ShippingFeeResult {
+  const totalCount = Math.max(0, Math.round(Number(totalCountRaw) || 0));
+  const priorOrdersCount = Math.max(0, Math.round(Number(priorOrdersCountRaw) || 0));
+  const subtotalIqd = Math.max(0, Math.round(Number(subtotalIqdRaw) || 0));
+  const isFirstThreeTier = priorOrdersCount < FREE_DELIVERY_CONFIG.FIRST_ORDERS_LIMIT;
+
+  const requiredItems = isFirstThreeTier
+    ? FREE_DELIVERY_CONFIG.FIRST_ORDERS_MIN_ITEMS
+    : FREE_DELIVERY_CONFIG.RETURNING_MIN_ITEMS;
+  const requiredSubtotalIqd = isFirstThreeTier
+    ? FREE_DELIVERY_CONFIG.FIRST_ORDERS_MIN_SUBTOTAL_IQD
+    : FREE_DELIVERY_CONFIG.RETURNING_MIN_SUBTOTAL_IQD;
+
+  const missingItems = Math.max(0, requiredItems - totalCount);
+  const missingAmountIqd = Math.max(0, requiredSubtotalIqd - subtotalIqd);
+  const isFree = totalCount >= requiredItems && subtotalIqd >= requiredSubtotalIqd;
+
+  return {
+    feeIqd: isFree ? 0 : FREE_DELIVERY_CONFIG.STANDARD_FEE_IQD,
+    isFree,
+    reason: isFree
+      ? isFirstThreeTier
+        ? 'first_three'
+        : 'returning_qualified'
+      : isFirstThreeTier
+        ? 'standard_first_three'
+        : 'standard_returning',
+    requiredItems,
+    requiredSubtotalIqd,
+    missingItems,
+    missingAmountIqd,
+    isFirstThreeTier,
+  };
+}
+
+export function computeShippingFeeIqd(
+  totalCountRaw: number,
+  priorOrdersCountRaw: number,
+  subtotalIqdRaw: number
+): number {
+  return computeShippingFeeDetails(totalCountRaw, priorOrdersCountRaw, subtotalIqdRaw).feeIqd;
 }
 
 /**
@@ -202,6 +223,12 @@ export function convertCurrencyAmountToUsd(
   return Math.round(num * 100) / 100;
 }
 
+/**
+ * Flat 15% profit margin pricing formula:
+ * 1. baseCostIqd = usdPrice * USD_TO_IQD (1560)
+ * 2. rawSellingPrice = baseCostIqd * (1 + PROFIT_MARGIN_RATE) (1.15)
+ * 3. finalIqd = Math.ceil(rawSellingPrice / 250) * 250
+ */
 export function calculateIqdBreakdown(usdPrice: number): IqdPriceBreakdown {
   const usd = Number(usdPrice);
   if (!Number.isFinite(usd) || usd <= 0) {
@@ -216,31 +243,8 @@ export function calculateIqdBreakdown(usdPrice: number): IqdPriceBreakdown {
   }
 
   const baseCostIqd = usd * PRICING_CONFIG.USD_TO_IQD;
-  let tier = PRICING_CONFIG.TIERS[PRICING_CONFIG.TIERS.length - 1];
-  for (const candidate of PRICING_CONFIG.TIERS) {
-    const aboveMin = usd >= candidate.minUsdInclusive;
-    const belowMax =
-      candidate.maxUsdExclusive === null || usd < candidate.maxUsdExclusive;
-    if (aboveMin && belowMax) {
-      tier = candidate;
-      break;
-    }
-  }
-
-  let profitIqd = 0;
-  if (tier.type === 'fixed') {
-    profitIqd = tier.fixedProfitIqd ?? 1750;
-  } else {
-    profitIqd = baseCostIqd * (tier.marginPercent ?? 0);
-    if (profitIqd < tier.minProfitIqd) {
-      profitIqd = tier.minProfitIqd;
-    }
-    if (tier.maxProfitIqd !== null && profitIqd > tier.maxProfitIqd) {
-      profitIqd = tier.maxProfitIqd;
-    }
-  }
-
-  const rawTotalIqd = baseCostIqd + profitIqd;
+  const rawTotalIqd = baseCostIqd * (1 + PRICING_CONFIG.PROFIT_MARGIN_RATE);
+  const profitIqd = rawTotalIqd - baseCostIqd;
   const finalIqd = roundUpToIqdStep(rawTotalIqd, PRICING_CONFIG.ROUND_STEP_IQD);
 
   return {
@@ -249,7 +253,7 @@ export function calculateIqdBreakdown(usdPrice: number): IqdPriceBreakdown {
     profitIqd,
     rawTotalIqd,
     finalIqd,
-    tierId: tier.id,
+    tierId: 'flat_15_percent',
   };
 }
 

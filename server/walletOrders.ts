@@ -17,9 +17,11 @@ import {
   getIndexedCatalogItemPrice,
 } from './sheinCatalog.ts';
 import {
+  USD_TO_IQD,
   calculateCompareAtPrice,
   calculateIqdPrice,
   calculateOriginalIqdPrice,
+  computeShippingFeeIqd as computeSharedShippingFeeIqd,
 } from '../shared/pricingConfig.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -38,9 +40,6 @@ export interface WalletAndOrderDeps {
   firestoreDatabaseId: string;
 }
 
-const STANDARD_DELIVERY_FEE_IQD = 5000;
-const FREE_DELIVERY_FIRST_ORDERS_LIMIT = 3;
-const FREE_DELIVERY_MIN_ITEMS_EXCEED = 10;
 const MIN_ORDER_ITEMS = 5;
 const MAX_ORDER_LINES = 40;
 const MAX_ORDER_TOTAL_QTY = 500;
@@ -441,10 +440,12 @@ export function computeDepositIqd(totalPayableIqd: number): number {
   return Math.min(total, roundedDeposit);
 }
 
-export function computeShippingFeeIqd(totalCount: number, priorOrdersCount: number): number {
-  if (priorOrdersCount < FREE_DELIVERY_FIRST_ORDERS_LIMIT) return 0;
-  if (totalCount > FREE_DELIVERY_MIN_ITEMS_EXCEED) return 0;
-  return STANDARD_DELIVERY_FEE_IQD;
+export function computeShippingFeeIqd(
+  totalCount: number,
+  priorOrdersCount: number,
+  saleSubtotalIqd: number
+): number {
+  return computeSharedShippingFeeIqd(totalCount, priorOrdersCount, saleSubtotalIqd);
 }
 
 export function computeReferralRewardIqd(orderNetIqd: number): number {
@@ -1570,7 +1571,7 @@ export function registerWalletAndOrderRoutes(app: Express, deps: WalletAndOrderD
         const afterDiscountsIqd = Math.max(0, saleSubtotalIqd - promoDiscountIqd);
 
         const priorOrdersCount = Math.max(0, Math.round(Number(userData.ordersCount) || 0));
-        const shippingFeeIqd = computeShippingFeeIqd(totalCount, priorOrdersCount);
+        const shippingFeeIqd = computeShippingFeeIqd(totalCount, priorOrdersCount, saleSubtotalIqd);
         const totalBeforeWalletIqd = afterDiscountsIqd + shippingFeeIqd;
 
         // --- SERVER-CLOCK CASHBACK PRUNE + FIFO WALLET DEDUCTION ---
@@ -1623,7 +1624,7 @@ export function registerWalletAndOrderRoutes(app: Express, deps: WalletAndOrderD
         }
 
         const orderId = generateOrderId();
-        const totalAfterDiscountUsd = Math.round((totalAfterDiscountIqd / 1560) * 100) / 100;
+        const totalAfterDiscountUsd = Math.round((totalAfterDiscountIqd / USD_TO_IQD) * 100) / 100;
 
         const orderPayload: Record<string, unknown> = {
           orderId,
