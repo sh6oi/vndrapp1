@@ -5,7 +5,10 @@ import {
   calculateDiscountInfo,
   convertCurrencyAmountToUsd,
 } from '../shared/pricingConfig.ts';
-import { sortBySmartFeedScore } from '../shared/smartRanking.ts';
+import {
+  sortBySmartFeedScore,
+  sortCategoryCheapAndDiverse,
+} from '../shared/smartRanking.ts';
 
 export const SHEIN_IQD_RATE = PRICING_CONFIG.USD_TO_IQD;
 export const SHEIN_USD_MULTIPLIER = 1;
@@ -50,6 +53,7 @@ export interface SheinBrandConfig {
 
 export type CatalogSortMode =
   | 'smart'
+  | 'cheap-diverse'
   | 'price-asc'
   | 'price-desc'
   | 'default'
@@ -62,6 +66,7 @@ export function normalizeCatalogSortMode(raw?: string): CatalogSortMode {
   const clean = String(raw || '').trim().toLowerCase();
   if (
     clean === 'smart' ||
+    clean === 'cheap-diverse' ||
     clean === 'price-asc' ||
     clean === 'price-desc' ||
     clean === 'default' ||
@@ -88,6 +93,7 @@ function mapSortModeToSheinParam(sortMode: CatalogSortMode): string {
     case 'newest':
       return '9';
     case 'smart':
+    case 'cheap-diverse':
     case 'discount':
     case 'default':
     default:
@@ -579,6 +585,7 @@ export interface LiveSheinCatalogItem {
   sku: string;
   name: string;
   categoryName: string;
+  catId?: string;
   subBrand?: string;
   image: string;
   hoverImage: string | null;
@@ -595,6 +602,7 @@ export interface LiveSheinCatalogItem {
   reviewCount: number;
   channelHint?: string;
   inStock?: boolean;
+  confirmedOutOfStock?: boolean;
   stockCount?: number;
   hasPhotoReview?: boolean;
   isBestSeller?: boolean;
@@ -714,6 +722,18 @@ interface PageCacheEntry {
 }
 
 const pageCache = new Map<string, PageCacheEntry>();
+interface CategoryDiversePoolEntry {
+  items: LiveSheinCatalogItem[];
+  totalEstimate: number;
+  freshUntil: number;
+  expiresAt: number;
+}
+const MAX_DIVERSE_POOL_CACHE = 80;
+const categoryDiversePoolCache = new Map<string, CategoryDiversePoolEntry>();
+const inflightDiversePools = new Map<
+  string,
+  Promise<{ items: LiveSheinCatalogItem[]; totalEstimate: number }>
+>();
 const inflightPageRequests = new Map<
   string,
   Promise<{ items: LiveSheinCatalogItem[]; hasMore: boolean; totalEstimate: number }>
@@ -1158,7 +1178,7 @@ function queryIndexedCatalogFallback(params: {
     if (chMatches.length >= 8) filtered = chMatches;
   }
 
-  const sorted = sortCatalogItems(filtered, params.sortMode);
+  const sorted = sortCatalogItems(filtered, params.sortMode, params.channelKey);
   const start = ((Math.max(1, params.page) - 1) * pageSize) % Math.max(1, sorted.length);
   const slice = sorted.slice(start, start + pageSize);
   const hasMore = sorted.length > pageSize && params.page < 200;
@@ -2028,6 +2048,7 @@ async function normalizeRawCatalogItemsWithRealPrices(
     mallCode: string;
     name: string;
     categoryName: string;
+    catId?: string;
     subBrand?: string;
     image: string;
     hoverImage: string | null;
@@ -2145,6 +2166,7 @@ async function normalizeRawCatalogItemsWithRealPrices(
               .replace(/شي\s*[إاأ]ن/gi, 'فندر')
               .replace(/shein/gi, 'VNDR')
           : 'فندر',
+      catId: String(raw.cat_id ?? raw.cate_id ?? '').trim() || undefined,
       subBrand: extractBrandFromRawProduct(raw, name),
       image,
       hoverImage,
@@ -2196,6 +2218,7 @@ async function normalizeRawCatalogItemsWithRealPrices(
       sku: p.sku,
       name: p.name,
       categoryName: p.categoryName,
+      ...(p.catId ? { catId: p.catId } : {}),
       subBrand: p.subBrand,
       image: p.image,
       hoverImage: p.hoverImage,
@@ -2384,13 +2407,20 @@ function selectRawProductsForSort(
 
 function sortCatalogItems(
   items: LiveSheinCatalogItem[],
-  sortMode: CatalogSortMode
+  sortMode: CatalogSortMode,
+  channelHint?: string
 ): LiveSheinCatalogItem[] {
   const copy = [...items];
-  const stockRank = (it: LiveSheinCatalogItem) => (it.inStock === false ? 1 : 0);
+  const stockRank = (it: LiveSheinCatalogItem) =>
+    it.inStock === false || it.confirmedOutOfStock === true ? 1 : 0;
 
   if (sortMode === 'smart') {
     return sortBySmartFeedScore(copy, { minStockThreshold: MIN_REQUIRED_STOCK });
+  } else if (sortMode === 'cheap-diverse') {
+    return sortCategoryCheapAndDiverse(copy, {
+      channelHint: channelHint && channelHint !== 'all' ? channelHint : undefined,
+      minGap: 5,
+    });
   } else if (sortMode === 'price-asc') {
     return diversifyPriceAscItems(copy);
   } else if (sortMode === 'price-desc') {
@@ -2908,6 +2938,268 @@ function setBoundedPageCacheEntry(
   });
 }
 
+function setBoundedDiversePoolCacheEntry(
+  key: string,
+  items: LiveSheinCatalogItem[],
+  totalEstimate: number
+): void {
+  const now = Date.now();
+  if (categoryDiversePoolCache.size >= MAX_DIVERSE_POOL_CACHE && !categoryDiversePoolCache.has(key)) {
+    const oldestKey = categoryDiversePoolCache.keys().next().value;
+    if (oldestKey !== undefined) categoryDiversePoolCache.delete(oldestKey);
+  }
+  categoryDiversePoolCache.set(key, {
+    items,
+    totalEstimate,
+    freshUntil: now + CACHE_TTL_MS,
+    expiresAt: now + STALE_PAGE_TTL_MS,
+  });
+}
+
+function buildDiverseCategoryKeywords(
+  channelConfig: SheinChannelConfig,
+  subConfig?: SheinSubcategoryConfig,
+  brandConfig?: SheinBrandConfig,
+  brandKey = '',
+  batchIndex = 1
+): string[] {
+  if (brandKey) {
+    const baseBrand = brandConfig?.keyword || `${brandKey} ${channelConfig.id === 'all' ? '' : channelConfig.label}`.trim();
+    if (subConfig?.keyword) return [`${brandConfig?.label || brandKey} ${subConfig.keyword}`];
+    return [baseBrand];
+  }
+  if (subConfig?.keyword) {
+    return [subConfig.keyword];
+  }
+  const kwList: string[] = [];
+  const seenKw = new Set<string>();
+  const pushUnique = (raw: string) => {
+    const clean = String(raw || '').trim();
+    if (!clean) return;
+    const norm = clean.toLowerCase();
+    if (seenKw.has(norm)) return;
+    seenKw.add(norm);
+    kwList.push(clean);
+  };
+  for (const sub of channelConfig.subcategories || []) {
+    pushUnique(sub.keyword);
+  }
+  for (const kw of channelConfig.keywordsPool || []) {
+    pushUnique(kw);
+  }
+  for (const kw of channelConfig.sortKeywordsPool || []) {
+    pushUnique(kw);
+  }
+  if (kwList.length === 0) pushUnique(channelConfig.label);
+
+  // Pick up to 6 distinct keywords per batch, rotating across batches for deep pagination variety
+  const perBatch = Math.min(6, kwList.length);
+  const offset = ((Math.max(1, batchIndex) - 1) * perBatch) % kwList.length;
+  const picked: string[] = [];
+  for (let i = 0; i < perBatch; i++) {
+    picked.push(kwList[(offset + i) % kwList.length]);
+  }
+  return picked;
+}
+
+async function fetchOrBuildCheapDiversePool(params: {
+  channelConfig: SheinChannelConfig;
+  subConfig?: SheinSubcategoryConfig;
+  brandConfig?: SheinBrandConfig;
+  brandKey: string;
+  batchIndex: number;
+}): Promise<{ items: LiveSheinCatalogItem[]; totalEstimate: number }> {
+  const { channelConfig, subConfig, brandConfig, brandKey, batchIndex } = params;
+  const poolKey = `${channelConfig.id}::${subConfig?.id || ''}::${brandKey.toLowerCase()}::b${batchIndex}`;
+  const now = Date.now();
+  const cached = categoryDiversePoolCache.get(poolKey);
+  if (cached && now < cached.expiresAt) {
+    if (now >= cached.freshUntil && !inflightDiversePools.has(poolKey) && !isSheinCooldownActive()) {
+      void fetchOrBuildCheapDiversePoolFresh(params, poolKey).catch(() => {});
+    }
+    const synced = applySyncedStockToItems(cached.items);
+    return {
+      items: sortCategoryCheapAndDiverse(synced, { channelHint: channelConfig.id, minGap: 5 }),
+      totalEstimate: cached.totalEstimate,
+    };
+  }
+  return fetchOrBuildCheapDiversePoolFresh(params, poolKey);
+}
+
+async function fetchOrBuildCheapDiversePoolFresh(
+  params: {
+    channelConfig: SheinChannelConfig;
+    subConfig?: SheinSubcategoryConfig;
+    brandConfig?: SheinBrandConfig;
+    brandKey: string;
+    batchIndex: number;
+  },
+  poolKey: string
+): Promise<{ items: LiveSheinCatalogItem[]; totalEstimate: number }> {
+  const existing = inflightDiversePools.get(poolKey);
+  if (existing) return existing;
+
+  const work = (async () => {
+    const { channelConfig, subConfig, brandConfig, brandKey, batchIndex } = params;
+    const keywords = buildDiverseCategoryKeywords(
+      channelConfig,
+      subConfig,
+      brandConfig,
+      brandKey,
+      batchIndex
+    );
+    const subPage = Math.max(1, ((batchIndex - 1) % 12) + 1);
+    const seenIds = new Set<string>();
+    const combinedRaw: Record<string, unknown>[] = [];
+    let totalEstimate = 50000;
+
+    // Fetch multiple distinct subcategories/keywords IN PARALLEL using DEFAULT/RELEVANCE sort (never price_asc!)
+    const fetchJobs: Promise<void>[] = keywords.map(async (kw) => {
+      try {
+        const res = await fetchRawKeywordProducts(
+          kw,
+          subPage,
+          'default',
+          keywords.length >= 4 ? 40 : 60,
+          true
+        );
+        if (res.totalEstimate > 0) {
+          totalEstimate = Math.max(totalEstimate, res.totalEstimate);
+        }
+        for (const r of res.rawProducts) {
+          const gid = String(r.goods_id ?? '').trim();
+          if (!/^\d{4,20}$/.test(gid) || seenIds.has(gid)) continue;
+          seenIds.add(gid);
+          combinedRaw.push(r);
+        }
+      } catch {
+        // Ignore single subcategory hiccup so remaining subcategories still populate diverse pool
+      }
+    });
+
+    // For channel departments with native SHEIN channelId (women, men, kids, etc.), mix in flow items too
+    if (!subConfig && !brandKey && channelConfig.channelId && !isSheinCooldownActive()) {
+      fetchJobs.push(
+        fetchInformationFlowRawProducts(
+          channelConfig.channelId,
+          channelConfig.realCateIds || '',
+          0,
+          subPage,
+          48,
+          true
+        )
+          .then((flowRaw) => {
+            for (const r of flowRaw) {
+              const gid = String(r.goods_id ?? '').trim();
+              if (!/^\d{4,20}$/.test(gid) || seenIds.has(gid)) continue;
+              seenIds.add(gid);
+              combinedRaw.push(r);
+            }
+          })
+          .catch(() => {})
+      );
+    }
+
+    await Promise.allSettled(fetchJobs);
+
+    // Cap raw normalization batch to preserve fast mobile response & stay gentle on SHEIN API
+    const cappedRaw = combinedRaw.slice(0, 220);
+    let normalized = cappedRaw.length > 0
+      ? await normalizeRawCatalogItemsWithRealPrices(cappedRaw, channelConfig.id)
+      : [];
+    if (normalized.length > 0) {
+      indexProducts(normalized);
+      normalized = await verifyItemsLiveStockFast(normalized, 650, 20);
+      scheduleBackgroundStockVerification(normalized, 16, 40);
+    }
+
+    // Seed additional cached items from liveProductIndex for batch 1 when browsing full department
+    // so variety is rich immediately even if one live SHEIN call timed out
+    const mergedMap = new Map<string, LiveSheinCatalogItem>();
+    for (const it of normalized) {
+      if (brandKey && !it.subBrand) {
+        it.subBrand = brandConfig?.label || brandKey;
+      }
+      mergedMap.set(it.goodsId, it);
+    }
+    if (!subConfig && !brandKey && batchIndex === 1) {
+      const idxMatches = applySyncedStockToItems(
+        Array.from(liveProductIndex.values()).filter((it) => it.channelHint === channelConfig.id)
+      );
+      for (const it of idxMatches) {
+        if (!mergedMap.has(it.goodsId)) {
+          mergedMap.set(it.goodsId, it);
+        }
+      }
+    }
+
+    const sortedPool = sortCategoryCheapAndDiverse(Array.from(mergedMap.values()), {
+      channelHint: channelConfig.id,
+      minGap: 5,
+    });
+    if (sortedPool.length > 0) {
+      setBoundedDiversePoolCacheEntry(poolKey, sortedPool, totalEstimate);
+    }
+    return { items: sortedPool, totalEstimate };
+  })();
+
+  inflightDiversePools.set(poolKey, work);
+  try {
+    return await work;
+  } finally {
+    if (inflightDiversePools.get(poolKey) === work) {
+      inflightDiversePools.delete(poolKey);
+    }
+  }
+}
+
+async function fetchCheapDiverseCategoryPage(params: {
+  channelConfig: SheinChannelConfig;
+  subConfig?: SheinSubcategoryConfig;
+  brandConfig?: SheinBrandConfig;
+  brandKey: string;
+  safePage: number;
+}): Promise<{ items: LiveSheinCatalogItem[]; hasMore: boolean; totalEstimate: number }> {
+  const PAGE_SIZE = 60;
+  const { channelConfig, subConfig, brandConfig, brandKey, safePage } = params;
+
+  const primaryPool = await fetchOrBuildCheapDiversePool({
+    channelConfig,
+    subConfig,
+    brandConfig,
+    brandKey,
+    batchIndex: 1,
+  });
+
+  const start = (safePage - 1) * PAGE_SIZE;
+  if (start < primaryPool.items.length) {
+    const slice = primaryPool.items.slice(start, start + PAGE_SIZE);
+    return {
+      items: slice,
+      hasMore: slice.length > 0 && safePage < 5000,
+      totalEstimate: Math.max(primaryPool.totalEstimate, primaryPool.items.length),
+    };
+  }
+
+  // Deep pagination: fetch next diverse batch across rotated subcategories (still default sort!)
+  const poolLen = Math.max(PAGE_SIZE, primaryPool.items.length);
+  const batchIndex = Math.floor((start - poolLen) / 140) + 2;
+  const nextPool = await fetchOrBuildCheapDiversePool({
+    channelConfig,
+    subConfig,
+    brandConfig,
+    brandKey,
+    batchIndex,
+  });
+  const localStart = (start - poolLen) % Math.max(1, nextPool.items.length);
+  const slice = nextPool.items.slice(localStart, localStart + PAGE_SIZE);
+  return {
+    items: slice,
+    hasMore: slice.length > 0 && safePage < 5000,
+    totalEstimate: Math.max(primaryPool.totalEstimate, nextPool.totalEstimate),
+  };
+}
+
 async function computeSheinCatalogPage(params: {
   channelKey: string;
   subKey: string;
@@ -3004,7 +3296,15 @@ async function computeSheinCatalogPage(params: {
           )
         : undefined;
 
-      if (brandKey) {
+      if (sortMode === 'cheap-diverse' && channelConfig.id !== 'all') {
+        result = await fetchCheapDiverseCategoryPage({
+          channelConfig,
+          subConfig,
+          brandConfig,
+          brandKey,
+          safePage,
+        });
+      } else if (brandKey) {
         const brandSearchKeyword = brandConfig?.keyword
           ? subConfig?.keyword
             ? `${brandConfig.label} ${subConfig.keyword}`
@@ -3203,7 +3503,7 @@ async function computeSheinCatalogPage(params: {
       }
     }
 
-    result.items = sortCatalogItems(result.items, sortMode);
+    result.items = sortCatalogItems(result.items, sortMode, channelKey);
     registerTrackedGoodsIds(result.items.map((x) => x.goodsId));
 
     if (result.items.length > 0) {
@@ -3307,7 +3607,7 @@ export async function fetchSheinCatalogPage(params: {
     const immediateItems = applySyncedStockToItems(cached.value.items);
     return {
       ...cached.value,
-      items: sortCatalogItems(immediateItems, sortMode),
+      items: sortCatalogItems(immediateItems, sortMode, channelKey),
       page: safePage,
       channel: channelKey,
       sort: sortMode,

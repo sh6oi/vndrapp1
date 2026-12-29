@@ -9043,7 +9043,8 @@
                 class="sort-select"
               >
                 <option value="smart" selected>مقترح لك · الأفضل قيمة</option>
-                <option value="price-asc">السعر: من الأقل إلى الأعلى</option>
+                <option value="cheap-diverse">الأرخص والمتنوّع</option>
+                <option value="price-asc">الأقل سعراً فقط</option>
                 <option value="price-desc">السعر: من الأعلى إلى الأقل</option>
                 <option value="bestsellers">الأكثر مبيعاً في فندر</option>
                 <option value="discount">أكبر نسبة خصم</option>
@@ -9057,7 +9058,8 @@
 
         <div id="quick-sort-bar" class="quick-sort-bar" role="group" aria-label="تصنيف وترتيب المنتجات">
           <button type="button" class="quick-sort-chip is-active" data-sort="smart">مقترح لك · الأفضل قيمة</button>
-          <button type="button" class="quick-sort-chip" data-sort="price-asc">الأقل سعراً</button>
+          <button type="button" class="quick-sort-chip" data-sort="cheap-diverse">الأرخص والمتنوّع</button>
+          <button type="button" class="quick-sort-chip" data-sort="price-asc">الأقل سعراً فقط</button>
           <button type="button" class="quick-sort-chip" data-sort="bestsellers">الأكثر مبيعاً</button>
           <button type="button" class="quick-sort-chip" data-sort="discount">الأعلى خصماً</button>
           <button type="button" class="quick-sort-chip" data-sort="top-rated">الأعلى تقييماً</button>
@@ -16791,6 +16793,325 @@
           return pinned.concat(picked, pool);
         }
 
+        function normalizeArEnTextClient(raw) {
+          return String(raw == null ? '' : raw)
+            .toLowerCase()
+            .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+            .replace(/[أإآٱ]/g, 'ا')
+            .replace(/ة/g, 'ه')
+            .replace(/ى/g, 'ي')
+            .replace(/[^\p{L}\p{N}\s]+/gu, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
+        }
+
+        var CLIENT_GENERIC_CATS = {
+          '': true,
+          'فندر': true,
+          'متجر فندر': true,
+          vndr: true,
+          general: true,
+          all: true,
+          'الكل': true,
+          'اخرى': true,
+          other: true,
+        };
+
+        var CLIENT_TINY_PARTS_RE =
+          /(حمايه الكابلات|واقي كابل|واقيات كابل|واقي شاشه|واقيات شاشه|فيلم حمايه شاشه|تخزين الكابلات|لفاف سلك|منظم اسلاك|غطاء منفذ|اغطيه منفذ|سداده غبار|سدادات غبار|قطع غيار|غيارات|راس بديل|رؤوس بديله|ملصق|ملصقات|ستيكر|ستيكرات|زجاجه رش|زجاجات الرش|عبوه فارغه|زجاجه فارغه|علبه فارغه|اعواد قطن|عود خشبي مغطي بالقطن|cable protector|cable organizer|cable clip|screen protector|dust plug|spare part|replacement head|replacement tip|refill|sticker|decal|empty bottle|spray bottle|travel bottle)/i;
+
+        var CLIENT_FASHION_RULES = [
+          ['dresses', /(فستان|فساتين|dress|gown)/i],
+          ['abayas_modest', /(عبايه|عبايات|قفطان|جلابيه|حجاب|شال|abaya|kaftan|hijab|scarf|jilbab)/i],
+          ['sleepwear', /(بيجامه|بيجامات|نوم|منزليه|روب|pajama|pyjama|sleepwear|nightgown|loungewear|robe)/i],
+          ['sets_suits', /(طقم|اطقم|بدله|قطعتين|jumpsuit|romper|co\s*ord|two\s*piece|set|suit)/i],
+          ['jackets_coats', /(جاكيت|معطف|بليزر|بالطو|ستره|فيست|jacket|coat|blazer|trench|vest|cardigan)/i],
+          ['hoodies_sweaters', /(هودي|سويتشيرت|كنزه|كنزات|بلوفر|تريكو|hoodie|sweatshirt|sweater|pullover|knit)/i],
+          ['tshirts_polos', /(تي شيرت|تيشيرت|بولو|توب|t\s*shirt|tee|polo|tank|crop\s*top)/i],
+          ['tops_blouses', /(بلوزه|بلوزات|قميص|قمصان|blouse|shirt|tunic)/i],
+          ['pants_jeans', /(بنطلون|بناطيل|جينز|كارجو|ليغينغ|سروال|pants|jeans|trouser|cargo|legging)/i],
+          ['shorts', /(شورت|shorts)/i],
+          ['skirts', /(تنوره|تنانير|skirt)/i],
+          ['activewear', /(رياضي|رياضيه|لياقه|يوجا|جيم|activewear|sportswear|yoga|gym)/i],
+          ['baby', /(رضع|مواليد|بيبي|رومبر|baby|newborn|infant|bodysuit)/i],
+        ];
+
+        var CLIENT_CHANNEL_BUCKET_RULES = {
+          beauty: [
+            ['brushes', /(فرش|فراش|فرشاه|براش|brush|brushes|applicator)/i],
+            ['sponges_puffs', /(اسفنج|اسفنجه|باف|بيوتي بلندر|سفنجه|sponge|puff|blender)/i],
+            ['lips', /(شفاه|روج|غلوس|قلوس|مرطب شفا|تنت|ملمع شفا|محدد شفا|ليب|lip\s*gloss|lipstick|lip\s*balm|lip\s*liner|lip\s*oil|lip\s*tint|\blip\b)/i],
+            ['lashes', /(رموش|رمش|غراء رموش|مكبس رموش|lash|lashes|eyelash)/i],
+            ['eyes', /(ظلال|اي شادو|ايشادو|ماسكارا|مسكره|ايلاينر|كحل|حواجب|قلم حواجب|عيون|عين|eyeshadow|mascara|eyeliner|brow|eyebrow|kajal|eye\s*palette)/i],
+            ['face_palettes', /(بلاشر|احمر خدود|هايلايتر|كونتور|برونزر|بودره|فاونديشن|اساس|كونسيلر|برايمر|مثبت مكياج|باليت|blush|highlighter|contour|bronzer|foundation|concealer|primer|setting\s*spray|powder|palette)/i],
+            ['nails', /(اظافر|ظفر|مناكير|مانيكير|باديكير|طلاء اظافر|مبرد|مبارد|مثقاب اظافر|فن الاظافر|nail|nails|manicure|pedicure|gel\s*polish|cuticle)/i],
+            ['skincare', /(سيروم|كريم|ماسك|قناع|اقنعه|غسول|تونر|بشره|وجه|مقشر|واقي شمس|مرطب|زيت وجه|لوشن|مضاد تجاعيد|علاج الوجه|serum|cream|mask|cleanser|toner|skincare|skin\s*care|moisturizer|sunscreen|exfoliat|retinol|niacinamide|hyaluronic|acne)/i],
+            ['fragrance', /(عطر|عطور|رذاذ الجسم|معطر جسم|بادي سبلاش|مسك|perfume|fragrance|body\s*mist|cologne|deodorant)/i],
+            ['hair', /(شعر|مشط|امشاط|فرشاه شعر|استشوار|سشوار|مكواه شعر|لفافات|بكل|مشابك شعر|ربطه شعر|زيت شعر|سيروم شعر|علاج شعر|تصفيف الشعر|قص الشعر|ماكينه حلاقه|شامبو|بلسم|hair|comb|curler|straightener|clip|scrunchie|shampoo|conditioner)/i],
+            ['organizers', /(منظم مكياج|منظمات المكياج|حقيبه مكياج|حقائب مكياج|حافظات العرض|مراه|مرايا|حامل فرش|علبه تخزين مكياج|مقص|ملقط|organizer|makeup\s*bag|cosmetic\s*bag|mirror|vanity|holder|tweezer)/i],
+            ['body_care', /(جسم|استحمام|ليفه|صابون|مقشر جسم|حلاقه|ازاله شعر|(?:^|\s)شمع(?:\s|$)|قدم|يدين|body\s*wash|scrub|razor|wax|foot|hand\s*cream|bath)/i],
+          ],
+          electronics: [
+            ['earbuds', /(سماعه|سماعات|ايربودز|اذن|بلوتوث|earbud|earphone|headphone|headset|airpod|tws)/i],
+            ['speakers', /(مكبر صوت|سبيكر|صوت|مضخم|speaker|soundbar|subwoofer)/i],
+            ['smartwatch', /(ساعه ذكيه|ساعات ذكيه|سوار ذكي|حزام ساعه|سوار ساعه|smart\s*watch|smartwatch|watch\s*band|fitness\s*tracker)/i],
+            ['chargers', /(شاحن|شواحن|باور بانك|بطاريه محموله|شحن سريع|شحن لاسلكي|charger|chargers|power\s*bank|wireless\s*charg|charging\s*dock)/i],
+            ['cables_adapters', /(كابل|كابلات|وصله|محول|محولات|تايب سي|usb|hdmi|type\s*c|cable|adapter|hub|dongle|otg)/i],
+            ['phone_cases', /(حافظه|حافظات|كفر|كفرات|جراب|جرابات|غطاء هاتف|اغطيه هاتف|حامل هاتف|حوامل هاتف|ستاند جوال|مسكه جوال|phone\s*case|case|phone\s*holder|phone\s*stand|magsafe)/i],
+            ['gaming_gear', /(قيمنق|العاب الفيديو|يد تحكم|جويستيك|كيبورد|لوحه مفاتيح|ماوس|فاره|اجهزه العاب|gaming|controller|gamepad|keyboard|mouse)/i],
+            ['camera_gear', /(كاميرا|ميكروفون|مايك|حامل تصوير|ترايبود|رينج لايت|تصوير|camera|microphone|mic|tripod|gimbal|ring\s*light|selfie)/i],
+            ['lighting', /(اضاءه|مصباح|مصابيح|ليد|لمبه|شريط اضاءه|rgb|led|lamp|light\s*strip|smart\s*light)/i],
+            ['laptop_desk', /(لابتوب|حاسوب|ماوس باد|حامل لابتوب|مبرد لابتوب|مكتب|فلاش|ذاكره|laptop|desk\s*mat|mouse\s*pad|cooling\s*pad|ssd|flash\s*drive)/i],
+          ],
+          home_decor: [
+            ['wall_art', /(لوحه|لوحات|فن جداري|فنون الخط|رسم زخرفي|مفروشات جداريه|معلقات جداريه|بوستر|اطار صور|ساعه حائط|تعليقه جدار|wall\s*art|canvas|poster|painting|frame|wall\s*clock|tapestry)/i],
+            ['lighting', /(مصباح|مصابيح|اضاءه|اناره|اباجوره|نيون|ليد|ثريا|lamp|light|lighting|lantern|neon|led|sconce)/i],
+            ['cushions_textiles', /(وساده|وسائد|كوشن|مفرش|بطانيه|غطاء سرير|شرشف|مخده|cushion|pillow|throw|blanket|table\s*runner|linen)/i],
+            ['organizers_boxes', /(منظم|منظمات|صندوق|صناديق|سله|سلال|تخزين|علبه|organizer|storage\s*box|basket|tray|bin)/i],
+            ['furniture_racks', /((?:^|\s)(?:رف|رفوف|طاوله|طاولات|كرسي|كراسي|عربه|ستاند|خزانه|اثاث|منضده|مكتبات|مكتبه)(?:\s|$)|rack|shelf|shelves|table|stool|chair|cart|stand|cabinet|furniture)/i],
+            ['vases_plants', /(فازه|مزهريه|مزهريات|اواني الزهور|نبات|نباتات|زهور|ورد صناعي|اصيص|vase|plant|flower|planter|bouquet|artificial)/i],
+            ['mirrors_decor', /(مراه|مرايا|تحف|مجسم|تمثال|ديكور طاوله|زينه|mirror|figurine|sculpture|ornament|decor|statue)/i],
+            ['candles_scent', /(شمع|شموع|حامل شموع|معطر|مبخره|بخور|فواحه|candle|candle\s*holder|diffuser|incense|aroma)/i],
+            ['rugs_curtains', /(سجاده|سجاد|موكيت|دواسه|ستاره|ستائر|rug|carpet|mat|curtain|drape)/i],
+          ],
+          home: [
+            ['kitchen_tools', /(مطبخ|تقطيع|مقطعه|قطاعه|سكين|مقص|ملقط|خفاقه|مقشره|مبشره|قالب|سيليكون|ادوات الطبخ|spatula|peeler|chopper|grater|tongs|whisk|utensil|kitchen\s*tool|baking|mold)/i],
+            ['organizers_storage', /(منظم|منظمات|تخزين|صندوق|سله|رف|رفوف|عربه|حامل|تحت المغسله|علبه حفظ|organizer|storage|rack|shelf|cart|container|jar|box|basket)/i],
+            ['lighting_decor', /(اضاءه|مصباح|اباجوره|ضوء ليلي|شريط اضاءه|لوحه|ديكور|تحفه|شمع|مراه|lamp|light|led|decor|wall\s*art|candle|mirror|projector)/i],
+            ['cups_bottles', /(كوب|اكواب|مج|فنجان|زجاجه|قاروره|مطره|ترمس|حافظ حراره|ابريق|mug|cup|tumbler|bottle|thermos|kettle|teapot|glass)/i],
+            ['serving_tableware', /(صحن|صحون|طبق|اطباق|صينيه|تقديم|ضيافه|ملاعق|شوك|اطقم طعام|plate|bowl|tray|serving|cutlery|tableware|dish)/i],
+            ['bedding_pillows', /(سرير|مفروشات|وساده|وسائد|مخده|بطانيه|لحاف|شرشف|مفرش|bedding|sheet|pillow|blanket|duvet|cushion)/i],
+            ['bath_towels', /(حمام|منشفه|مناشف|شامبو|صابون|موزع صابون|ستاره حمام|مغسله|towel|bath|shower|soap\s*dispenser|toothbrush)/i],
+            ['cleaning', /(تنظيف|ممسحه|مكنسه|فرشاه تنظيف|سفنجه تنظيف|مقشه|اسفنجه|قماش تنظيف|mop|broom|brush|clean|wipe|scrub)/i],
+            ['plants_vases', /(مزهريه|فازه|نبات|زهور|ورد صناعي|اصيص|vase|plant|flower|planter)/i],
+            ['laundry', /(غسيل|سله غسيل|شماعه|شماعات|منشر|مشبك غسيل|laundry|hanger|clothes\s*pin|drying\s*rack)/i],
+          ],
+          toys: [
+            ['rc_cars', /(تحكم عن بعد|سياره|سيارات|رباعيه الدفع|شاحنه|remote\s*control|rc\s*car|car\s*toy|truck)/i],
+            ['blocks_lego', /(مكعبات|تركيب|ليغو|بناء|block|lego|brick|building\s*set)/i],
+            ['educational', /(تعليم|ذكاء|تطور مبكر|تطوير|مونتيسوري|حروف|ارقام|عد|رياضيات|educational|montessori|learning|activity|sorter|sensory)/i],
+            ['drones_robots', /(درون|طائره|روبوت|مروحيه|drone|robot|helicopter|plane)/i],
+            ['dolls_figures', /(دميه|دمي|مجسم|شخصيه|انمي|عروسه|doll|figure|action\s*figure|statue|playset)/i],
+            ['girls_toys', /(مطبخ|بنات|مكياج اطفال|تجميل اطفال|بيت دميه|kitchen\s*set|pretend\s*play|dollhouse|tea\s*set)/i],
+            ['plush', /(قطن|محشو|دبدوب|قطيفه|وساده لعب|plush|stuffed|teddy|soft\s*toy)/i],
+            ['board_puzzle', /(بازل|احجيه|لوحيه|ورق لعب|شطرنج|متاهه|puzzle|board\s*game|card\s*game|chess|maze)/i],
+            ['video_games', /(فيديو|يد تحكم|جهاز العاب|كونسول|بلايستيشن|controller|console|handheld\s*game)/i],
+            ['outdoor', /(خيمه|كره|حديقه|فقاعات|خارجيه|مائيه|مسدس ماء|دراج|tent|ball|bubble|water\s*gun|outdoor|scooter)/i],
+          ],
+          women: CLIENT_FASHION_RULES,
+          men: CLIENT_FASHION_RULES,
+          kids: CLIENT_FASHION_RULES,
+          modest: CLIENT_FASHION_RULES,
+          plussize: CLIENT_FASHION_RULES,
+        };
+
+        var CLIENT_TITLE_STOPWORDS = {
+          'مجموعه': 1, 'طقم': 1, 'قطعه': 1, 'قطع': 1, 'واحده': 1, 'واحد': 1, 'جديد': 1, 'جديده': 1,
+          'اصلي': 1, 'اصليه': 1, 'احترافيه': 1, 'احترافي': 1, 'فاخر': 1, 'فاخره': 1, 'مميز': 1, 'مميزه': 1,
+          'انيق': 1, 'انيقه': 1, 'متعدد': 1, 'متعدده': 1, 'الاستخدامات': 1, 'للنساء': 1, 'للرجال': 1,
+          'للاطفال': 1, 'نسائي': 1, 'نسائيه': 1, 'رجالي': 1, 'بناتي': 1, 'ولادي': 1, 'منزلي': 1,
+          'منزليه': 1, 'صغير': 1, 'كبير': 1, 'صغيره': 1, 'كبيره': 1, 'لون': 1, 'الوان': 1, 'موديل': 1,
+          'شكل': 1, 'نمط': 1, 'عالي': 1, 'عاليه': 1, 'الجوده': 1, 'مع': 1, 'في': 1, 'من': 1, 'الي': 1,
+          'علي': 1, 'للبشره': 1, 'للوجه': 1, 'للجسم': 1, 'للشعر': 1, 'عدد': 1,
+          pack: 1, set: 1, pcs: 1, piece: 1, pieces: 1, new: 1, for: 1, with: 1, and: 1, the: 1,
+          mini: 1, pro: 1, plus: 1, cute: 1, luxury: 1, style: 1, fashion: 1, women: 1, men: 1,
+          kids: 1, girls: 1, boys: 1, maange: 1, sheglam: 1, focallure: 1, pinkflash: 1, lameila: 1,
+          otwoo: 1, handaiyan: 1, remax: 1, baseus: 1, anker: 1, ugreen: 1, hoco: 1, essager: 1,
+          lenovo: 1, dazy: 1, romwe: 1, motf: 1, manfinity: 1, vndr: 1, 'فندر': 1,
+        };
+
+        function matchClientBucketRules(rules, text) {
+          if (!rules || !text) return null;
+          for (var i = 0; i < rules.length; i++) {
+            if (rules[i][1].test(text)) return rules[i][0];
+          }
+          return null;
+        }
+
+        function getProductSubTypeBucketClient(item, channelHint) {
+          var ch = String(channelHint || (item && item.channelHint) || '').trim().toLowerCase();
+          var normCat = normalizeArEnTextClient(
+            (item && (item.subCategory || item.productType || item.categoryName)) || ''
+          );
+          var normName = normalizeArEnTextClient((item && item.name) || '');
+          var catId = item && item.catId != null ? String(item.catId).trim() : '';
+
+          if ((normCat && CLIENT_TINY_PARTS_RE.test(normCat)) || (normName && CLIENT_TINY_PARTS_RE.test(normName))) {
+            return (ch || 'cat') + ':tiny_parts';
+          }
+
+          var rules = CLIENT_CHANNEL_BUCKET_RULES[ch];
+          if (normCat && !CLIENT_GENERIC_CATS[normCat]) {
+            var matchedCat = matchClientBucketRules(rules, normCat);
+            if (matchedCat) return (ch || 'cat') + ':' + matchedCat;
+            return (ch || 'cat') + ':shein_' + normCat.slice(0, 42);
+          }
+
+          if (catId) return (ch || 'cat') + ':catid_' + catId;
+
+          if (normName) {
+            var matchedName = matchClientBucketRules(rules, normName);
+            if (matchedName) return (ch || 'cat') + ':' + matchedName;
+            var otherChannels = Object.keys(CLIENT_CHANNEL_BUCKET_RULES);
+            for (var oc = 0; oc < otherChannels.length; oc++) {
+              var otherCh = otherChannels[oc];
+              if (otherCh === ch) continue;
+              var m = matchClientBucketRules(CLIENT_CHANNEL_BUCKET_RULES[otherCh], normName);
+              if (m) return otherCh + ':' + m;
+            }
+            var words = normName.split(' ').filter(function (w) { return w.length >= 3; });
+            if (words.length > 0) return (ch || 'cat') + ':kw_' + words.slice(0, 2).join('_');
+          }
+
+          return (ch || 'cat') + ':other';
+        }
+
+        function getTitleSimilarityKeyClient(rawName) {
+          var tokens = normalizeArEnTextClient(rawName)
+            .split(' ')
+            .filter(function (tok) {
+              return tok.length >= 3 && !/^\d+$/.test(tok) && !CLIENT_TITLE_STOPWORDS[tok];
+            });
+          return tokens.length === 0 ? '' : tokens.slice(0, 2).join(' ');
+        }
+
+        function sortCategoryCheapAndDiverseClient(items, channelHint, pinnedIds, minGap) {
+          if (!Array.isArray(items) || items.length <= 1) return Array.isArray(items) ? items.slice() : [];
+          var pinIndexMap = {};
+          (pinnedIds || []).forEach(function (id, idx) {
+            var clean = String(id || '').trim();
+            if (clean && pinIndexMap[clean] === undefined) pinIndexMap[clean] = idx;
+          });
+
+          var pinnedEntries = [];
+          var available = [];
+          var outOfStock = [];
+          for (var i = 0; i < items.length; i++) {
+            var it = items[i];
+            if (!it) continue;
+            var gid = String(it.goodsId || '').trim();
+            if (gid && pinIndexMap[gid] !== undefined) {
+              pinnedEntries.push({ item: it, rank: pinIndexMap[gid] });
+            } else if (typeof it.pinnedPriority === 'number' && it.pinnedPriority > 0) {
+              pinnedEntries.push({ item: it, rank: 100000 - Math.min(99999, it.pinnedPriority) });
+            } else if (it.confirmedOutOfStock === true || it.inStock === false) {
+              outOfStock.push(it);
+            } else {
+              available.push(it);
+            }
+          }
+          pinnedEntries.sort(function (a, b) { return a.rank - b.rank; });
+          var pinned = pinnedEntries.map(function (x) { return x.item; });
+
+          function cmpPriceQuality(a, b) {
+            var pa = itemUnitIqd(a);
+            var pb = itemUnitIqd(b);
+            var va = pa > 0 ? pa : Number.POSITIVE_INFINITY;
+            var vb = pb > 0 ? pb : Number.POSITIVE_INFINITY;
+            if (va !== vb) return va - vb;
+            var rDiff = (Number(b.rating) || 0) - (Number(a.rating) || 0);
+            if (Math.abs(rDiff) > 0.05) return rDiff;
+            var bBest = b.isBestSeller ? 1 : 0;
+            var aBest = a.isBestSeller ? 1 : 0;
+            if (bBest !== aBest) return bBest - aBest;
+            var bPhoto = b.hasPhotoReview ? 1 : 0;
+            var aPhoto = a.hasPhotoReview ? 1 : 0;
+            if (bPhoto !== aPhoto) return bPhoto - aPhoto;
+            var revDiff = (Number(b.reviewCount) || 0) - (Number(a.reviewCount) || 0);
+            if (revDiff !== 0) return revDiff;
+            return getEffectiveDiscountPercent(b) - getEffectiveDiscountPercent(a);
+          }
+
+          outOfStock.sort(cmpPriceQuality);
+          if (available.length <= 1) return pinned.concat(available, outOfStock);
+
+          var bucketMap = {};
+          var bucketKeys = [];
+          var itemMeta = new Map();
+          for (var j = 0; j < available.length; j++) {
+            var cur = available[j];
+            var bucket = getProductSubTypeBucketClient(cur, channelHint);
+            var titleKey = getTitleSimilarityKeyClient(cur.name);
+            itemMeta.set(cur, { bucket: bucket, titleKey: titleKey });
+            if (!bucketMap[bucket]) {
+              bucketMap[bucket] = [];
+              bucketKeys.push(bucket);
+            }
+            bucketMap[bucket].push(cur);
+          }
+
+          var buckets = bucketKeys.map(function (k) {
+            var arr = bucketMap[k];
+            arr.sort(cmpPriceQuality);
+            return arr;
+          });
+          var maxDepth = 0;
+          for (var bIdx = 0; bIdx < buckets.length; bIdx++) {
+            if (buckets[bIdx].length > maxDepth) maxDepth = buckets[bIdx].length;
+          }
+
+          var candidates = [];
+          for (var round = 0; round < maxDepth; round++) {
+            var roundSlice = [];
+            for (var bk = 0; bk < buckets.length; bk++) {
+              if (round < buckets[bk].length) roundSlice.push(buckets[bk][round]);
+            }
+            roundSlice.sort(cmpPriceQuality);
+            for (var rs = 0; rs < roundSlice.length; rs++) candidates.push(roundSlice[rs]);
+          }
+
+          var reqGap = typeof minGap === 'number' && minGap >= 1 ? Math.floor(minGap) : 5;
+          var effectiveGap = Math.max(1, Math.min(reqGap, Math.max(1, buckets.length - 1)));
+          var result = [];
+          var remaining = candidates.slice();
+
+          function hasConflictInTail(candidate, gap, checkTitle) {
+            var meta = itemMeta.get(candidate);
+            if (!meta || gap <= 0 || result.length === 0) return false;
+            var start = Math.max(0, result.length - gap);
+            for (var t = result.length - 1; t >= start; t--) {
+              var prevMeta = itemMeta.get(result[t]);
+              if (!prevMeta) continue;
+              if (prevMeta.bucket === meta.bucket) return true;
+              if (checkTitle && meta.titleKey && prevMeta.titleKey === meta.titleKey) return true;
+            }
+            return false;
+          }
+
+          while (remaining.length > 0) {
+            var pickIdx = -1;
+            var lookahead = Math.min(remaining.length, Math.max(18, buckets.length * 2));
+            for (var p1 = 0; p1 < lookahead; p1++) {
+              if (!hasConflictInTail(remaining[p1], effectiveGap, true)) {
+                pickIdx = p1;
+                break;
+              }
+            }
+            if (pickIdx === -1) {
+              for (var p2 = 0; p2 < lookahead; p2++) {
+                if (!hasConflictInTail(remaining[p2], effectiveGap, false)) {
+                  pickIdx = p2;
+                  break;
+                }
+              }
+            }
+            if (pickIdx === -1 && effectiveGap > 1) {
+              for (var g = effectiveGap - 1; g >= 1 && pickIdx === -1; g--) {
+                for (var p3 = 0; p3 < remaining.length; p3++) {
+                  if (!hasConflictInTail(remaining[p3], g, false)) {
+                    pickIdx = p3;
+                    break;
+                  }
+                }
+              }
+            }
+            if (pickIdx === -1) pickIdx = 0;
+            result.push(remaining.splice(pickIdx, 1)[0]);
+          }
+
+          return pinned.concat(result, outOfStock);
+        }
+
         function sortProductsList(list, sortMode) {
           // Strictly omit any sold-out product or item with fewer than MIN_PRODUCT_STOCK (4) pieces
           var copy = Array.isArray(list)
@@ -16822,6 +17143,13 @@
               24,
               2,
               pinnedIds
+            );
+          } else if (effectiveMode === 'cheap-diverse') {
+            return sortCategoryCheapAndDiverseClient(
+              copy,
+              state.activeChannel,
+              getPinnedProductIds(),
+              5
             );
           } else if (effectiveMode === 'price-asc') {
             copy.sort(function (a, b) {
@@ -17984,7 +18312,7 @@
           function nextStep() {
             if (idx >= priorityChannels.length) return;
             var ch = priorityChannels[idx++];
-            prefetchChannelPage(ch, '', '', 1, state.sortMode || 'smart');
+            prefetchChannelPage(ch, '', '', 1, 'cheap-diverse');
             setTimeout(nextStep, 450);
           }
           if (typeof window.requestIdleCallback === 'function') {
@@ -18291,7 +18619,7 @@
             state.activeSearchQuery = '';
             state.searchInput = '';
             state.searchSuggestions = [];
-            state.sortMode = 'smart';
+            state.sortMode = state.activeChannel && state.activeChannel !== 'all' ? 'cheap-diverse' : 'smart';
             syncSortControlsUi();
             els.searchInput.value = '';
             fetchChannelPage(
@@ -18751,7 +19079,7 @@
           state.activeChannel = normalizedCh;
           state.activeSubcategory = subId || '';
           state.activeBrand = brandId !== undefined ? brandId : '';
-          state.sortMode = 'smart';
+          state.sortMode = normalizedCh && normalizedCh !== 'all' ? 'cheap-diverse' : 'smart';
           syncSortControlsUi();
           fetchChannelPage(
             normalizedCh,
