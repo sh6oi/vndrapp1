@@ -7,13 +7,23 @@ export const USD_TO_IQD = 1560;
 export const PROFIT_MARGIN_RATE = 0.15;
 export const ROUND_STEP_IQD = 250;
 
+export const MIN_ORDER_ITEMS = 5;
+export const MIN_ORDER_SUBTOTAL_IQD = 25000;
+export const STANDARD_DELIVERY_FEE_IQD = 5000;
+export const FREE_DELIVERY_MIN_ITEMS = 10;
+export const FREE_DELIVERY_MIN_SUBTOTAL_IQD = 75000;
+
+export const VNDR_COUPON_CODE = 'VNDR';
+export const VNDR_COUPON_DISCOUNT_IQD = 5000;
+export const VNDR_COUPON_MIN_ITEMS = 10;
+export const VNDR_COUPON_MIN_SUBTOTAL_IQD = 75000;
+
 export const FREE_DELIVERY_CONFIG = {
-  STANDARD_FEE_IQD: 5000,
-  FIRST_ORDERS_LIMIT: 3,
-  FIRST_ORDERS_MIN_ITEMS: 5,
-  FIRST_ORDERS_MIN_SUBTOTAL_IQD: 25000,
-  RETURNING_MIN_ITEMS: 10,
-  RETURNING_MIN_SUBTOTAL_IQD: 75000,
+  STANDARD_FEE_IQD: STANDARD_DELIVERY_FEE_IQD,
+  MIN_ORDER_ITEMS,
+  MIN_ORDER_SUBTOTAL_IQD,
+  FREE_MIN_ITEMS: FREE_DELIVERY_MIN_ITEMS,
+  FREE_MIN_SUBTOTAL_IQD: FREE_DELIVERY_MIN_SUBTOTAL_IQD,
 } as const;
 
 export const PRICING_CONFIG = {
@@ -39,6 +49,12 @@ export const PRICING_CONFIG = {
     ROUND_STEP_IQD: 250,
   },
   FREE_DELIVERY: FREE_DELIVERY_CONFIG,
+  VNDR_COUPON: {
+    CODE: VNDR_COUPON_CODE,
+    DISCOUNT_IQD: VNDR_COUPON_DISCOUNT_IQD,
+    MIN_ITEMS: VNDR_COUPON_MIN_ITEMS,
+    MIN_SUBTOTAL_IQD: VNDR_COUPON_MIN_SUBTOTAL_IQD,
+  },
 } as const;
 
 export interface IqdPriceBreakdown {
@@ -53,12 +69,22 @@ export interface IqdPriceBreakdown {
 export interface ShippingFeeResult {
   feeIqd: number;
   isFree: boolean;
-  reason: 'first_three' | 'returning_qualified' | 'standard_first_three' | 'standard_returning';
+  reason: 'free_qualified' | 'standard';
   requiredItems: number;
   requiredSubtotalIqd: number;
   missingItems: number;
   missingAmountIqd: number;
-  isFirstThreeTier: boolean;
+  meetsMinOrder: boolean;
+  minOrderMissingItems: number;
+  minOrderMissingAmountIqd: number;
+}
+
+export interface VndrCouponEvaluation {
+  eligible: boolean;
+  discountIqd: number;
+  missingItems: number;
+  missingAmountIqd: number;
+  reason: 'ok' | 'already_used' | 'below_threshold';
 }
 
 /**
@@ -77,47 +103,41 @@ export function roundUpToIqdStep(
 }
 
 /**
- * Authoritative Free Delivery calculation shared between frontend and backend:
- * - First 3 orders (priorOrdersCount < 3): free ONLY when totalCount >= 5 AND subtotalIqd >= 25,000
- * - Order 4+ (priorOrdersCount >= 3): free ONLY when totalCount >= 10 AND subtotalIqd >= 75,000
- * - Otherwise: standard 5,000 IQD delivery fee.
+ * Authoritative unified order & delivery calculation for ALL accounts:
+ * - Minimum order: totalCount >= 5 AND pre-discount subtotalIqd >= 25,000 IQD
+ * - Free delivery (0 IQD): totalCount >= 10 AND pre-discount subtotalIqd >= 75,000 IQD
+ * - Standard delivery (5,000 IQD): otherwise.
+ * NOTE: `subtotalIqdRaw` MUST be pre-delivery and pre-discount (e.g. before VNDR 5,000 IQD off)
+ * so applying VNDR never drops an eligible cart below the free-delivery threshold.
  */
 export function computeShippingFeeDetails(
   totalCountRaw: number,
-  priorOrdersCountRaw: number,
+  _priorOrdersCountRaw: number,
   subtotalIqdRaw: number
 ): ShippingFeeResult {
   const totalCount = Math.max(0, Math.round(Number(totalCountRaw) || 0));
-  const priorOrdersCount = Math.max(0, Math.round(Number(priorOrdersCountRaw) || 0));
   const subtotalIqd = Math.max(0, Math.round(Number(subtotalIqdRaw) || 0));
-  const isFirstThreeTier = priorOrdersCount < FREE_DELIVERY_CONFIG.FIRST_ORDERS_LIMIT;
 
-  const requiredItems = isFirstThreeTier
-    ? FREE_DELIVERY_CONFIG.FIRST_ORDERS_MIN_ITEMS
-    : FREE_DELIVERY_CONFIG.RETURNING_MIN_ITEMS;
-  const requiredSubtotalIqd = isFirstThreeTier
-    ? FREE_DELIVERY_CONFIG.FIRST_ORDERS_MIN_SUBTOTAL_IQD
-    : FREE_DELIVERY_CONFIG.RETURNING_MIN_SUBTOTAL_IQD;
+  const minOrderMissingItems = Math.max(0, MIN_ORDER_ITEMS - totalCount);
+  const minOrderMissingAmountIqd = Math.max(0, MIN_ORDER_SUBTOTAL_IQD - subtotalIqd);
+  const meetsMinOrder = totalCount >= MIN_ORDER_ITEMS && subtotalIqd >= MIN_ORDER_SUBTOTAL_IQD;
 
-  const missingItems = Math.max(0, requiredItems - totalCount);
-  const missingAmountIqd = Math.max(0, requiredSubtotalIqd - subtotalIqd);
-  const isFree = totalCount >= requiredItems && subtotalIqd >= requiredSubtotalIqd;
+  const missingItems = Math.max(0, FREE_DELIVERY_MIN_ITEMS - totalCount);
+  const missingAmountIqd = Math.max(0, FREE_DELIVERY_MIN_SUBTOTAL_IQD - subtotalIqd);
+  const isFree =
+    totalCount >= FREE_DELIVERY_MIN_ITEMS && subtotalIqd >= FREE_DELIVERY_MIN_SUBTOTAL_IQD;
 
   return {
-    feeIqd: isFree ? 0 : FREE_DELIVERY_CONFIG.STANDARD_FEE_IQD,
+    feeIqd: isFree ? 0 : STANDARD_DELIVERY_FEE_IQD,
     isFree,
-    reason: isFree
-      ? isFirstThreeTier
-        ? 'first_three'
-        : 'returning_qualified'
-      : isFirstThreeTier
-        ? 'standard_first_three'
-        : 'standard_returning',
-    requiredItems,
-    requiredSubtotalIqd,
+    reason: isFree ? 'free_qualified' : 'standard',
+    requiredItems: FREE_DELIVERY_MIN_ITEMS,
+    requiredSubtotalIqd: FREE_DELIVERY_MIN_SUBTOTAL_IQD,
     missingItems,
     missingAmountIqd,
-    isFirstThreeTier,
+    meetsMinOrder,
+    minOrderMissingItems,
+    minOrderMissingAmountIqd,
   };
 }
 
@@ -127,6 +147,42 @@ export function computeShippingFeeIqd(
   subtotalIqdRaw: number
 ): number {
   return computeShippingFeeDetails(totalCountRaw, priorOrdersCountRaw, subtotalIqdRaw).feeIqd;
+}
+
+export function evaluateVndrCoupon(
+  totalCountRaw: number,
+  subtotalIqdRaw: number,
+  alreadyUsed: boolean
+): VndrCouponEvaluation {
+  if (alreadyUsed) {
+    return {
+      eligible: false,
+      discountIqd: 0,
+      missingItems: 0,
+      missingAmountIqd: 0,
+      reason: 'already_used',
+    };
+  }
+  const totalCount = Math.max(0, Math.round(Number(totalCountRaw) || 0));
+  const subtotalIqd = Math.max(0, Math.round(Number(subtotalIqdRaw) || 0));
+  const missingItems = Math.max(0, VNDR_COUPON_MIN_ITEMS - totalCount);
+  const missingAmountIqd = Math.max(0, VNDR_COUPON_MIN_SUBTOTAL_IQD - subtotalIqd);
+  if (missingItems > 0 || missingAmountIqd > 0) {
+    return {
+      eligible: false,
+      discountIqd: 0,
+      missingItems,
+      missingAmountIqd,
+      reason: 'below_threshold',
+    };
+  }
+  return {
+    eligible: true,
+    discountIqd: VNDR_COUPON_DISCOUNT_IQD,
+    missingItems: 0,
+    missingAmountIqd: 0,
+    reason: 'ok',
+  };
 }
 
 /**

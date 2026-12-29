@@ -18,10 +18,17 @@ import {
 } from './sheinCatalog.ts';
 import {
   USD_TO_IQD,
+  MIN_ORDER_ITEMS,
+  MIN_ORDER_SUBTOTAL_IQD,
+  VNDR_COUPON_CODE,
+  VNDR_COUPON_DISCOUNT_IQD,
+  VNDR_COUPON_MIN_ITEMS,
+  VNDR_COUPON_MIN_SUBTOTAL_IQD,
   calculateCompareAtPrice,
   calculateIqdPrice,
   calculateOriginalIqdPrice,
   computeShippingFeeIqd as computeSharedShippingFeeIqd,
+  evaluateVndrCoupon,
 } from '../shared/pricingConfig.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -40,7 +47,6 @@ export interface WalletAndOrderDeps {
   firestoreDatabaseId: string;
 }
 
-const MIN_ORDER_ITEMS = 5;
 const MAX_ORDER_LINES = 40;
 const MAX_ORDER_TOTAL_QTY = 500;
 const REFERRAL_PERCENT = 3;
@@ -811,6 +817,18 @@ export function applyCancelFinancialReversal(params: {
       hasCustPatch = true;
     }
 
+    // 4. Release one-time VNDR coupon right if this cancelled/deleted order consumed it
+    if (
+      String(ord.promoCode || '').toUpperCase() === VNDR_COUPON_CODE &&
+      (custData.lastVndrPromoOrderId === orderId || !custData.lastVndrPromoOrderId)
+    ) {
+      if (custData.vndrPromoUsed === true) {
+        custPatch.vndrPromoUsed = false;
+        custPatch.lastVndrPromoOrderId = '';
+        hasCustPatch = true;
+      }
+    }
+
     // Recompute final cashback summary after grant mutations
     workingGrants.sort((a, b) => a.expiresAtMs - b.expiresAtMs);
     while (workingGrants.length > MAX_ACTIVE_CASHBACK_GRANTS) {
@@ -959,6 +977,7 @@ export function registerWalletAndOrderRoutes(app: Express, deps: WalletAndOrderD
             cashbackMaxExpiresAt: null,
             firstOrderUsed: false,
             referralCodeUsed: false,
+            vndrPromoUsed: false,
             ordersCount: 0,
             createdAt: nowTs,
             updatedAt: nowTs,
@@ -1236,7 +1255,13 @@ export function registerWalletAndOrderRoutes(app: Express, deps: WalletAndOrderD
 
     const useWallet = Boolean(body.useWallet);
     const rawPromoCode = typeof body.promoCode === 'string' ? body.promoCode.trim().toUpperCase() : '';
-    if (rawPromoCode && !VALID_COUPON_CODE_RE.test(rawPromoCode) && !VALID_REFERRAL_CODE_RE.test(rawPromoCode)) {
+    const rawReferralField = typeof body.referralCode === 'string' ? body.referralCode.trim().toUpperCase() : '';
+    if (rawPromoCode && rawReferralField && rawPromoCode !== rawReferralField) {
+      res.status(400).json({ error: 'لا يمكن دمج كود الخصم مع كود الإحالة في نفس الطلب.' });
+      return;
+    }
+    const effectivePromoCode = rawPromoCode || rawReferralField;
+    if (effectivePromoCode && !VALID_COUPON_CODE_RE.test(effectivePromoCode) && !VALID_REFERRAL_CODE_RE.test(effectivePromoCode)) {
       res.status(400).json({ error: 'صيغة كود الخصم أو الدعوة غير صالحة.' });
       return;
     }
@@ -1382,12 +1407,12 @@ export function registerWalletAndOrderRoutes(app: Express, deps: WalletAndOrderD
 
         let refSnap: DocumentSnapshot | null = null;
         let couponSnap: DocumentSnapshot | null = null;
-        if (rawPromoCode) {
-          if (VALID_REFERRAL_CODE_RE.test(rawPromoCode)) {
-            refSnap = await tx.get(adminDb.collection('referrals').doc(rawPromoCode));
+        if (effectivePromoCode && effectivePromoCode !== VNDR_COUPON_CODE) {
+          if (VALID_REFERRAL_CODE_RE.test(effectivePromoCode)) {
+            refSnap = await tx.get(adminDb.collection('referrals').doc(effectivePromoCode));
           }
-          if (VALID_COUPON_CODE_RE.test(rawPromoCode)) {
-            couponSnap = await tx.get(adminDb.collection('coupons').doc(rawPromoCode));
+          if (VALID_COUPON_CODE_RE.test(effectivePromoCode)) {
+            couponSnap = await tx.get(adminDb.collection('coupons').doc(effectivePromoCode));
           }
         }
 
@@ -1522,54 +1547,103 @@ export function registerWalletAndOrderRoutes(app: Express, deps: WalletAndOrderD
           normalizedOrderItems.push(normItem);
         }
 
-        // --- VALIDATE PROMO OR REFERRAL ---
+        // --- UNIFIED MINIMUM ORDER CHECK (ALL ACCOUNTS) ---
+        if (totalCount < MIN_ORDER_ITEMS || saleSubtotalIqd < MIN_ORDER_SUBTOTAL_IQD) {
+          const missI = Math.max(0, MIN_ORDER_ITEMS - totalCount);
+          const missA = Math.max(0, MIN_ORDER_SUBTOTAL_IQD - saleSubtotalIqd);
+          const parts: string[] = [];
+          if (missI > 0) parts.push(`${missI} ${missI === 1 ? 'قطعة' : 'قطع'}`);
+          if (missA > 0) parts.push(`${missA.toLocaleString('en-US')} د.ع`);
+          throw Object.assign(new Error('MIN_ORDER_NOT_MET'), {
+            status: 400,
+            userMessage: `أضف ${parts.join(' / ')} لإكمال الحد الأدنى للطلب (${MIN_ORDER_ITEMS} قطع و ${MIN_ORDER_SUBTOTAL_IQD.toLocaleString('en-US')} د.ع).`,
+          });
+        }
+
+        // --- VALIDATE PROMO, VNDR GIFT COUPON, OR REFERRAL (NO STACKING) ---
         let appliedReferralCode = '';
         let appliedReferralOwnerId = '';
         let appliedCouponCode = '';
         let promoDiscountPercent = 0;
+        let promoDiscountIqd = 0;
+        let appliedVndrCoupon = false;
 
-        if (rawPromoCode) {
-          const refData = refSnap && refSnap.exists ? (refSnap.data() as Record<string, unknown>) : null;
-          const couponData = couponSnap && couponSnap.exists ? (couponSnap.data() as Record<string, unknown>) : null;
-
-          if (refData && refData.active === true) {
-            const refOwnerId = String(refData.ownerId || '').trim();
-            if (!refOwnerId || refOwnerId === caller.uid) {
-              throw Object.assign(new Error('SELF_REFERRAL'), {
+        if (effectivePromoCode) {
+          if (effectivePromoCode === VNDR_COUPON_CODE) {
+            const vndrEval = evaluateVndrCoupon(
+              totalCount,
+              saleSubtotalIqd,
+              userData.vndrPromoUsed === true
+            );
+            if (!vndrEval.eligible) {
+              if (vndrEval.reason === 'already_used') {
+                throw Object.assign(new Error('VNDR_ALREADY_USED'), {
+                  status: 400,
+                  userMessage: `لقد استخدمت كود ${VNDR_COUPON_CODE} سابقاً؛ يحق لكل حساب استخدامه لمرة واحدة فقط.`,
+                });
+              }
+              const vParts: string[] = [];
+              if (vndrEval.missingItems > 0) {
+                vParts.push(`${vndrEval.missingItems} ${vndrEval.missingItems === 1 ? 'قطعة' : 'قطع'}`);
+              }
+              if (vndrEval.missingAmountIqd > 0) {
+                vParts.push(`${vndrEval.missingAmountIqd.toLocaleString('en-US')} د.ع`);
+              }
+              throw Object.assign(new Error('VNDR_MIN_NOT_MET'), {
                 status: 400,
-                userMessage: 'لا يمكنك استخدام كود الدعوة الخاص بك شخصياً. أرسل الكود لأصدقائك للحصول على رصيد المحفظة.',
+                userMessage: `الكود متاح عند ${VNDR_COUPON_MIN_ITEMS} قطع و${VNDR_COUPON_MIN_SUBTOTAL_IQD.toLocaleString('en-US')} د.ع فأكثر (يتبقّى ${vParts.join(' و ')})`,
               });
             }
-            if (userData.referralCodeUsed === true) {
-              throw Object.assign(new Error('REFERRAL_ALREADY_USED'), {
-                status: 400,
-                userMessage: 'لقد استخدمت كود إحالة سابقاً؛ يحق لكل مستخدم الاستفادة من كود إحالة واحد فقط لمرة واحدة.',
-              });
-            }
-            appliedReferralCode = rawPromoCode;
-            appliedReferralOwnerId = refOwnerId;
-            promoDiscountPercent = REFERRAL_PERCENT;
-          } else if (couponData && couponData.active === true) {
-            const minOrderIqd = Math.max(0, Math.round(Number(couponData.minOrderIqd) || 0));
-            if (minOrderIqd > 0 && saleSubtotalIqd <= minOrderIqd) {
-              throw Object.assign(new Error('COUPON_MIN_NOT_MET'), {
-                status: 400,
-                userMessage: `كود الخصم (${rawPromoCode}) يعمل فقط مع الطلبات التي تتجاوز ${minOrderIqd.toLocaleString('en-US')} د.ع.`,
-              });
-            }
-            appliedCouponCode = rawPromoCode;
-            promoDiscountPercent = Math.max(1, Math.min(80, Math.round(Number(couponData.percent) || 0)));
+            appliedCouponCode = VNDR_COUPON_CODE;
+            promoDiscountPercent = 0;
+            promoDiscountIqd = VNDR_COUPON_DISCOUNT_IQD;
+            appliedVndrCoupon = true;
           } else {
-            throw Object.assign(new Error('PROMO_INVALID'), {
-              status: 400,
-              userMessage: 'كود الخصم أو الدعوة غير صالح أو منتهي الصلاحية حالياً.',
-            });
+            const refData = refSnap && refSnap.exists ? (refSnap.data() as Record<string, unknown>) : null;
+            const couponData = couponSnap && couponSnap.exists ? (couponSnap.data() as Record<string, unknown>) : null;
+
+            if (refData && refData.active === true) {
+              const refOwnerId = String(refData.ownerId || '').trim();
+              if (!refOwnerId || refOwnerId === caller.uid) {
+                throw Object.assign(new Error('SELF_REFERRAL'), {
+                  status: 400,
+                  userMessage: 'لا يمكنك استخدام كود الدعوة الخاص بك شخصياً. أرسل الكود لأصدقائك للحصول على رصيد المحفظة.',
+                });
+              }
+              if (userData.referralCodeUsed === true) {
+                throw Object.assign(new Error('REFERRAL_ALREADY_USED'), {
+                  status: 400,
+                  userMessage: 'لقد استخدمت كود إحالة سابقاً؛ يحق لكل مستخدم الاستفادة من كود إحالة واحد فقط لمرة واحدة.',
+                });
+              }
+              appliedReferralCode = effectivePromoCode;
+              appliedReferralOwnerId = refOwnerId;
+              promoDiscountPercent = REFERRAL_PERCENT;
+              promoDiscountIqd = Math.round(saleSubtotalIqd * (promoDiscountPercent / 100));
+            } else if (couponData && couponData.active === true) {
+              const minOrderIqd = Math.max(0, Math.round(Number(couponData.minOrderIqd) || 0));
+              if (minOrderIqd > 0 && saleSubtotalIqd <= minOrderIqd) {
+                throw Object.assign(new Error('COUPON_MIN_NOT_MET'), {
+                  status: 400,
+                  userMessage: `كود الخصم (${effectivePromoCode}) يعمل فقط مع الطلبات التي تتجاوز ${minOrderIqd.toLocaleString('en-US')} د.ع.`,
+                });
+              }
+              appliedCouponCode = effectivePromoCode;
+              promoDiscountPercent = Math.max(1, Math.min(80, Math.round(Number(couponData.percent) || 0)));
+              promoDiscountIqd = Math.round(saleSubtotalIqd * (promoDiscountPercent / 100));
+            } else {
+              throw Object.assign(new Error('PROMO_INVALID'), {
+                status: 400,
+                userMessage: 'كود الخصم أو الدعوة غير صالح أو منتهي الصلاحية حالياً.',
+              });
+            }
           }
         }
 
-        const promoDiscountIqd = Math.round(saleSubtotalIqd * (promoDiscountPercent / 100));
         const afterDiscountsIqd = Math.max(0, saleSubtotalIqd - promoDiscountIqd);
 
+        // Unified shipping rule computed STRICTLY on pre-discount, pre-delivery saleSubtotalIqd
+        // so applying VNDR (5,000 IQD) never causes an eligible order to lose free shipping!
         const priorOrdersCount = Math.max(0, Math.round(Number(userData.ordersCount) || 0));
         const shippingFeeIqd = computeShippingFeeIqd(totalCount, priorOrdersCount, saleSubtotalIqd);
         const totalBeforeWalletIqd = afterDiscountsIqd + shippingFeeIqd;
@@ -1692,6 +1766,10 @@ export function registerWalletAndOrderRoutes(app: Express, deps: WalletAndOrderD
           userPatch.referralCodeUsed = true;
           userPatch.usedReferralCode = appliedReferralCode;
           userPatch.lastReferralOrderId = orderId;
+        }
+        if (appliedVndrCoupon) {
+          userPatch.vndrPromoUsed = true;
+          userPatch.lastVndrPromoOrderId = orderId;
         }
 
         // --- ALL WRITES SECOND ---

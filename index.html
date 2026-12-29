@@ -2593,24 +2593,99 @@
 
       .modal-card.welcome {
         width: 100%;
-        max-width: 416px;
-        max-height: 91vh;
-        max-height: 91dvh;
+        max-width: 380px;
         background: #ffffff;
         border-radius: 24px;
-        border: 1px solid rgba(250, 204, 21, 0.34);
-        box-shadow: 0 30px 90px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.08);
+        border: 1px solid #e6e6e0;
+        box-shadow: 0 28px 80px rgba(0, 0, 0, 0.42);
         position: relative;
-        overflow-y: auto;
-        overflow-x: hidden;
-        animation: welcomePopIn 0.34s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        overflow: hidden;
+        animation: welcomePopIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
       }
 
-      @media (min-width: 740px) {
-        .modal-card.welcome {
-          max-width: 830px;
-          overflow: hidden;
-        }
+      .gift-modal-body {
+        padding: 34px 24px 24px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        gap: 16px;
+        background: #ffffff;
+      }
+
+      .gift-modal-accent-bar {
+        height: 5px;
+        width: 100%;
+        background: linear-gradient(90deg, #0d0d0d 0%, #f5c84c 50%, #0d0d0d 100%);
+      }
+
+      .gift-modal-kicker {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 12px;
+        border-radius: 999px;
+        background: #0d0d0d;
+        color: #f5c84c;
+        font-size: 11.5px;
+        font-weight: 800;
+        letter-spacing: 0.01em;
+      }
+
+      .gift-modal-amount {
+        font-size: 36px;
+        font-weight: 900;
+        line-height: 1.1;
+        color: #0d0d0d;
+        letter-spacing: -0.02em;
+      }
+
+      .gift-modal-code-box {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 10px 12px;
+        border-radius: 14px;
+        background: #f6f6f2;
+        border: 1.5px dashed #d4d4cc;
+      }
+
+      .gift-modal-code {
+        font-size: 20px;
+        font-weight: 900;
+        letter-spacing: 0.14em;
+        color: #0d0d0d;
+        padding-inline: 6px;
+      }
+
+      .gift-modal-copy-btn {
+        height: 36px;
+        padding: 0 14px;
+        border-radius: 10px;
+        border: 0;
+        background: #f5c84c;
+        color: #0d0d0d;
+        font-size: 12.5px;
+        font-weight: 800;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        flex-shrink: 0;
+      }
+
+      .gift-modal-cta {
+        width: 100%;
+        height: 46px;
+        border-radius: 14px;
+        border: 0;
+        background: #0d0d0d;
+        color: #ffffff;
+        font-size: 14px;
+        font-weight: 800;
+        cursor: pointer;
       }
 
       .welcome-close-float {
@@ -3399,7 +3474,9 @@
       .variant-chip-list {
         display: flex;
         flex-wrap: wrap;
-        gap: 8px;
+        gap: 18px 10px;
+        padding-top: 14px;
+        overflow: visible;
         width: 100%;
         max-width: 100%;
         min-width: 0;
@@ -3409,8 +3486,9 @@
         .variant-chip-list.is-colors {
           flex-wrap: nowrap;
           overflow-x: auto;
-          overflow-y: hidden;
-          padding-bottom: 4px;
+          overflow-y: visible;
+          padding-top: 16px;
+          padding-bottom: 6px;
           scrollbar-width: none;
           -webkit-overflow-scrolling: touch;
           touch-action: pan-x;
@@ -3420,7 +3498,44 @@
         }
       }
 
+      .opt-stock-pill {
+        position: absolute;
+        top: -10px;
+        right: 6px;
+        z-index: 3;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 2px 6px;
+        border-radius: 999px;
+        font-size: 9.5px;
+        font-weight: 800;
+        line-height: 1.25;
+        white-space: nowrap;
+        pointer-events: none;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
+        border: 1.5px solid #ffffff;
+      }
+
+      .opt-stock-pill.is-low {
+        background: #EA4C23;
+        color: #ffffff;
+      }
+
+      .opt-stock-pill.is-ok {
+        background: #1e293b;
+        color: #ffffff;
+      }
+
+      .opt-stock-pill.is-out {
+        background: #e2e8f0;
+        color: #475569;
+        box-shadow: none;
+      }
+
       .color-chip {
+        position: relative;
+        overflow: visible;
         height: 44px;
         padding: 0 12px 0 6px;
         border-radius: 12px;
@@ -3490,7 +3605,9 @@
       }
 
       .size-chip {
-        min-width: 48px;
+        position: relative;
+        overflow: visible;
+        min-width: 52px;
         min-height: 40px;
         height: auto;
         max-width: 100%;
@@ -8876,8 +8993,6 @@
             </svg>
             <span>
               <span class="holiday-greeting-accent">أعياد الكرسمس ورأس السنة 2027</span>
-              <span aria-hidden="true"> · </span>
-              توصيل مجاني لأول 3 طلبات
             </span>
           </div>
           <button type="button" id="holiday-ribbon-close" class="holiday-greeting-close" aria-label="إغلاق شريط التهنئة">
@@ -9034,7 +9149,7 @@
               </div>
               <h3 class="policy-title">4. الحد الأدنى للطلب والعربون</h3>
               <p class="policy-text">
-                لإتمام طلبك، يكون الحد الأدنى 5 منتجات، ويُثبّت الطلب بدفع عربون بسيط قدره 10% فقط مع دفع الباقي عند الاستلام. التوصيل مجاني لأول 3 طلبات عند شراء 5 قطع فأكثر وبقيمة لا تقل عن 25,000 د.ع، وبعدها يصبح التوصيل مجانياً عند شراء 10 قطع فأكثر وبقيمة لا تقل عن 75,000 د.ع (وإلا أجور التوصيل 5,000 د.ع لجميع محافظات العراق).
+                الحد الأدنى للطلب لجميع الحسابات هو 5 قطع وبقيمة لا تقل عن 25,000 د.ع (قبل التوصيل والخصم)، ويُثبّت الطلب بعربون 10% فقط والباقي عند الاستلام. أجور التوصيل 5,000 د.ع لجميع محافظات العراق، ويصبح التوصيل مجانياً (0 د.ع) عند شراء 10 قطع فأكثر وبقيمة لا تقل عن 75,000 د.ع (قبل التوصيل والخصم). كود الهدية VNDR يمنح خصماً ثابتاً قدره 5,000 د.ع لمرة واحدة لكل حساب عند 10 قطع و75,000 د.ع فأكثر، ولا يُدمج مع كود الإحالة.
               </p>
             </article>
           </div>
@@ -9361,12 +9476,14 @@
         var IQD_EXCHANGE_RATE = PRICING_CONFIG.USD_TO_IQD;
         var PRICE_INCREASE_MULTIPLIER = 1;
         var FIRST_ORDER_DISCOUNT_PERCENT = 0;
-        var FREE_DELIVERY_FIRST_ORDERS_LIMIT = 3;
-        var FREE_DELIVERY_FIRST_ORDERS_MIN_ITEMS = 5;
-        var FREE_DELIVERY_FIRST_ORDERS_MIN_SUBTOTAL_IQD = 25000;
-        var FREE_DELIVERY_RETURNING_MIN_ITEMS = 10;
-        var FREE_DELIVERY_RETURNING_MIN_SUBTOTAL_IQD = 75000;
+        var MIN_ORDER_SUBTOTAL_IQD = 25000;
+        var FREE_DELIVERY_MIN_ITEMS = 10;
+        var FREE_DELIVERY_MIN_SUBTOTAL_IQD = 75000;
         var STANDARD_DELIVERY_FEE_IQD = 5000;
+        var VNDR_COUPON_CODE = 'VNDR';
+        var VNDR_COUPON_DISCOUNT_IQD = 5000;
+        var VNDR_COUPON_MIN_ITEMS = 10;
+        var VNDR_COUPON_MIN_SUBTOTAL_IQD = 75000;
         var REFERRAL_PERCENT = 3;
         var REFERRAL_REWARD_LOW_IQD = 1500;
         var REFERRAL_REWARD_HIGH_IQD = 3000;
@@ -11257,49 +11374,103 @@
           return Math.max(0, nonCancelled);
         }
 
-        function getRemainingFreeDeliveryOrders() {
-          return Math.max(0, FREE_DELIVERY_FIRST_ORDERS_LIMIT - getUserPriorOrdersCount());
+        function evaluateVndrCouponClient(totalCount, subtotalIqd, alreadyUsed) {
+          if (alreadyUsed) {
+            return {
+              eligible: false,
+              discountIqd: 0,
+              missingItems: 0,
+              missingAmountIqd: 0,
+              reason: 'already_used',
+            };
+          }
+          var count = Math.max(0, Math.round(Number(totalCount) || 0));
+          var subtotal = Math.max(0, Math.round(Number(subtotalIqd) || 0));
+          var missingItems = Math.max(0, VNDR_COUPON_MIN_ITEMS - count);
+          var missingAmountIqd = Math.max(0, VNDR_COUPON_MIN_SUBTOTAL_IQD - subtotal);
+          if (missingItems > 0 || missingAmountIqd > 0) {
+            return {
+              eligible: false,
+              discountIqd: 0,
+              missingItems: missingItems,
+              missingAmountIqd: missingAmountIqd,
+              reason: 'below_threshold',
+            };
+          }
+          return {
+            eligible: true,
+            discountIqd: VNDR_COUPON_DISCOUNT_IQD,
+            missingItems: 0,
+            missingAmountIqd: 0,
+            reason: 'ok',
+          };
         }
 
-        function computeDeliveryFeeDetails(totalCount, priorOrdersCount, subtotalIqd) {
+        function formatMissingPartsText(missingItems, missingAmountIqd) {
+          var parts = [];
+          var mItems = Math.max(0, Math.round(Number(missingItems) || 0));
+          var mAmt = Math.max(0, Math.round(Number(missingAmountIqd) || 0));
+          if (mItems > 0) {
+            parts.push(mItems + (mItems === 1 ? ' قطعة' : ' قطع'));
+          }
+          if (mAmt > 0) {
+            parts.push(formatIqd(mAmt));
+          }
+          return parts.join(' و');
+        }
+
+        function formatVndrMissingText(missingItems, missingAmountIqd) {
+          var rest = formatMissingPartsText(missingItems, missingAmountIqd);
+          return (
+            'الكود متاح عند ' +
+            VNDR_COUPON_MIN_ITEMS +
+            ' قطع و' +
+            formatIqd(VNDR_COUPON_MIN_SUBTOTAL_IQD) +
+            ' فأكثر' +
+            (rest ? ' (يتبقّى ' + rest + ')' : '')
+          );
+        }
+
+        function computeDeliveryFeeDetails(totalCount, _priorOrdersCount, subtotalIqd) {
           var count = Math.max(0, Math.round(Number(totalCount) || 0));
-          var prior = Math.max(0, Math.round(Number(priorOrdersCount) || 0));
           var subtotal = Math.max(0, Math.round(Number(subtotalIqd) || 0));
-          var isFirstThreeTier = prior < FREE_DELIVERY_FIRST_ORDERS_LIMIT;
-          var requiredItems = isFirstThreeTier
-            ? FREE_DELIVERY_FIRST_ORDERS_MIN_ITEMS
-            : FREE_DELIVERY_RETURNING_MIN_ITEMS;
-          var requiredSubtotalIqd = isFirstThreeTier
-            ? FREE_DELIVERY_FIRST_ORDERS_MIN_SUBTOTAL_IQD
-            : FREE_DELIVERY_RETURNING_MIN_SUBTOTAL_IQD;
-          var missingItems = Math.max(0, requiredItems - count);
-          var missingAmountIqd = Math.max(0, requiredSubtotalIqd - subtotal);
-          var isFree = count >= requiredItems && subtotal >= requiredSubtotalIqd;
+          var minOrderMissingItems = Math.max(0, MIN_ORDER_ITEMS - count);
+          var minOrderMissingAmountIqd = Math.max(0, MIN_ORDER_SUBTOTAL_IQD - subtotal);
+          var meetsMinOrder = count >= MIN_ORDER_ITEMS && subtotal >= MIN_ORDER_SUBTOTAL_IQD;
+
+          var missingItems = Math.max(0, FREE_DELIVERY_MIN_ITEMS - count);
+          var missingAmountIqd = Math.max(0, FREE_DELIVERY_MIN_SUBTOTAL_IQD - subtotal);
+          var isFree =
+            count >= FREE_DELIVERY_MIN_ITEMS && subtotal >= FREE_DELIVERY_MIN_SUBTOTAL_IQD;
 
           if (isFree) {
             return {
               feeIqd: 0,
               isFree: true,
-              isFirstThreeTier: isFirstThreeTier,
-              reason: isFirstThreeTier ? 'first_three' : 'returning_qualified',
-              requiredItems: requiredItems,
-              requiredSubtotalIqd: requiredSubtotalIqd,
+              reason: 'free_qualified',
+              requiredItems: FREE_DELIVERY_MIN_ITEMS,
+              requiredSubtotalIqd: FREE_DELIVERY_MIN_SUBTOTAL_IQD,
               missingItems: 0,
               missingAmountIqd: 0,
-              label: 'تم تفعيل التوصيل المجاني ✓',
+              meetsMinOrder: meetsMinOrder,
+              minOrderMissingItems: minOrderMissingItems,
+              minOrderMissingAmountIqd: minOrderMissingAmountIqd,
+              label: 'توصيل مجاني ✓',
               shortLabel: 'مجاني (0 د.ع)',
             };
           }
           return {
             feeIqd: STANDARD_DELIVERY_FEE_IQD,
             isFree: false,
-            isFirstThreeTier: isFirstThreeTier,
-            reason: isFirstThreeTier ? 'standard_first_three' : 'standard_returning',
-            requiredItems: requiredItems,
-            requiredSubtotalIqd: requiredSubtotalIqd,
+            reason: 'standard',
+            requiredItems: FREE_DELIVERY_MIN_ITEMS,
+            requiredSubtotalIqd: FREE_DELIVERY_MIN_SUBTOTAL_IQD,
             missingItems: missingItems,
             missingAmountIqd: missingAmountIqd,
-            label: formatIqd(STANDARD_DELIVERY_FEE_IQD) + ' (لجميع المحافظات)',
+            meetsMinOrder: meetsMinOrder,
+            minOrderMissingItems: minOrderMissingItems,
+            minOrderMissingAmountIqd: minOrderMissingAmountIqd,
+            label: formatIqd(STANDARD_DELIVERY_FEE_IQD),
             shortLabel: formatIqd(STANDARD_DELIVERY_FEE_IQD),
           };
         }
@@ -11364,26 +11535,29 @@
           var saleSubtotalUsd = Math.round(saleUsdSum * 100) / 100;
           var firstOrderPct = 0;
           var isReferralPromo = Boolean(opts.isReferralPromo);
-          var promoMinOrderIqd = isReferralPromo
+          var isVndrCoupon = Boolean(opts.isVndrCoupon);
+          var promoMinOrderIqd = isReferralPromo || isVndrCoupon
             ? 0
             : Math.max(0, Math.round(Number(opts.promoMinOrderIqd) || 0));
-          var promoMeetsMinimum =
-            promoMinOrderIqd <= 0 || saleSubtotalIqd > promoMinOrderIqd;
+          var promoMeetsMinimum = isVndrCoupon
+            ? totalCount >= VNDR_COUPON_MIN_ITEMS && saleSubtotalIqd >= VNDR_COUPON_MIN_SUBTOTAL_IQD
+            : promoMinOrderIqd <= 0 || saleSubtotalIqd > promoMinOrderIqd;
           var referralMeetsMinimum = !isReferralPromo || promoMeetsMinimum;
           var clampedPromo =
-            !promoMeetsMinimum
+            isVndrCoupon || !promoMeetsMinimum
               ? 0
               : Math.max(0, Math.min(80, Number(promoPercent) || 0));
 
           var firstOrderDiscountIqd = 0;
-          var promoDiscountIqd = Math.round(saleSubtotalIqd * (clampedPromo / 100));
+          var vndrEval = isVndrCoupon
+            ? evaluateVndrCouponClient(totalCount, saleSubtotalIqd, Boolean(state.userAccountDoc && state.userAccountDoc.vndrPromoUsed === true))
+            : null;
+          var promoDiscountIqd = isVndrCoupon
+            ? (vndrEval && vndrEval.eligible ? vndrEval.discountIqd : 0)
+            : Math.round(saleSubtotalIqd * (clampedPromo / 100));
           var afterDiscountsIqd = Math.max(0, saleSubtotalIqd - promoDiscountIqd);
 
-          var priorOrdersCount =
-            opts.priorOrdersCount !== undefined
-              ? Math.max(0, Math.round(Number(opts.priorOrdersCount) || 0))
-              : getUserPriorOrdersCount();
-          var deliveryInfo = computeDeliveryFeeDetails(totalCount, priorOrdersCount, saleSubtotalIqd);
+          var deliveryInfo = computeDeliveryFeeDetails(totalCount, 0, saleSubtotalIqd);
           var shippingFeeIqd = deliveryInfo.feeIqd;
           var totalBeforeWalletIqd = afterDiscountsIqd + shippingFeeIqd;
 
@@ -11437,16 +11611,20 @@
             promoDiscountIqd: promoDiscountIqd,
             promoMinOrderIqd: promoMinOrderIqd,
             promoMeetsMinimum: promoMeetsMinimum,
+            isVndrCoupon: isVndrCoupon,
+            vndrEval: vndrEval,
             referralMeetsMinimum: referralMeetsMinimum,
             walletUsedIqd: walletUsedIqd,
             shippingFeeIqd: shippingFeeIqd,
             shippingIsFree: deliveryInfo.isFree,
-            shippingIsFirstThreeTier: deliveryInfo.isFirstThreeTier,
             shippingReason: deliveryInfo.reason,
             shippingRequiredItems: deliveryInfo.requiredItems,
             shippingRequiredSubtotalIqd: deliveryInfo.requiredSubtotalIqd,
             shippingMissingItems: deliveryInfo.missingItems,
             shippingMissingAmountIqd: deliveryInfo.missingAmountIqd,
+            meetsMinOrder: deliveryInfo.meetsMinOrder,
+            minOrderMissingItems: deliveryInfo.minOrderMissingItems,
+            minOrderMissingAmountIqd: deliveryInfo.minOrderMissingAmountIqd,
             shippingLabel: deliveryInfo.label,
             shippingShortLabel: deliveryInfo.shortLabel,
             afterDiscountsIqd: afterDiscountsIqd,
@@ -12352,6 +12530,8 @@
             cashbackMaxExpiresAt: data.cashbackMaxExpiresAt || null,
             firstOrderUsed: data.firstOrderUsed === true,
             referralCodeUsed: data.referralCodeUsed === true,
+            vndrPromoUsed: data.vndrPromoUsed === true,
+            lastVndrPromoOrderId: data.lastVndrPromoOrderId ? String(data.lastVndrPromoOrderId) : '',
             usedReferralCode: data.usedReferralCode ? String(data.usedReferralCode) : '',
             lastReferralOrderId: data.lastReferralOrderId ? String(data.lastReferralOrderId) : '',
             lastWalletOrderId: data.lastWalletOrderId ? String(data.lastWalletOrderId) : '',
@@ -12555,11 +12735,39 @@
           if (!/^[A-Z0-9_\-]{2,24}$/.test(code)) {
             throw new Error('صيغة كود الخصم غير صالحة (أحرف إنجليزية وأرقام فقط).');
           }
+          if (!state.authUser) {
+            throw new Error('يرجى تسجيل الدخول بحساب Google أولاً لتفعيل الكود.');
+          }
+          if (code === VNDR_COUPON_CODE) {
+            var vndrTotalCount = (state.cartItems || []).reduce(function (acc, it) {
+              return acc + Math.max(1, Number(it && it.quantity) || 1);
+            }, 0);
+            var vndrSubtotal = getCartSaleSubtotalIqd(state.cartItems);
+            var vndrCheck = evaluateVndrCouponClient(
+              vndrTotalCount,
+              vndrSubtotal,
+              Boolean(state.userAccountDoc && state.userAccountDoc.vndrPromoUsed === true)
+            );
+            if (!vndrCheck.eligible) {
+              if (vndrCheck.reason === 'already_used') {
+                throw new Error('لقد استخدمت كود ' + VNDR_COUPON_CODE + ' سابقاً.');
+              }
+              throw new Error(formatVndrMissingText(vndrCheck.missingItems, vndrCheck.missingAmountIqd));
+            }
+            return {
+              code: VNDR_COUPON_CODE,
+              percent: 0,
+              fixedDiscountIqd: VNDR_COUPON_DISCOUNT_IQD,
+              minItems: VNDR_COUPON_MIN_ITEMS,
+              minSubtotalIqd: VNDR_COUPON_MIN_SUBTOTAL_IQD,
+              minOrderIqd: 0,
+              label: 'هدية ' + formatIqd(VNDR_COUPON_DISCOUNT_IQD),
+              isReferral: false,
+              isVndr: true,
+            };
+          }
           if (!fbDb) {
             throw new Error('قاعدة البيانات غير متصلة حالياً للتحقق من الكود.');
-          }
-          if (!state.authUser) {
-            throw new Error('يرجى تسجيل الدخول بحساب Google أولاً لتفعيل كود الخصم أو الدعوة.');
           }
 
           var snap = await getDoc(doc(fbDb, 'coupons', code));
@@ -12849,6 +13057,8 @@
             cashbackMaxExpiresAt: data.cashbackMaxExpiresAt || null,
             firstOrderUsed: data.firstOrderUsed === true,
             referralCodeUsed: data.referralCodeUsed === true,
+            vndrPromoUsed: data.vndrPromoUsed === true,
+            lastVndrPromoOrderId: data.lastVndrPromoOrderId ? String(data.lastVndrPromoOrderId) : '',
             usedReferralCode: data.usedReferralCode ? String(data.usedReferralCode) : '',
             lastReferralOrderId: data.lastReferralOrderId ? String(data.lastReferralOrderId) : '',
             lastWalletOrderId: data.lastWalletOrderId ? String(data.lastWalletOrderId) : '',
@@ -13560,25 +13770,23 @@
           var previewWalletAvail = getAvailableWalletIqd();
           var previewPromoPct = state.appliedPromo ? Number(state.appliedPromo.percent) || 0 : 0;
           var previewSummary = calculateCartSummary(state.cartItems, previewPromoPct, {
-            priorOrdersCount: getUserPriorOrdersCount(),
             useWallet: state.useWalletBalance && previewWalletAvail > 0,
             walletBalanceIqd: previewWalletAvail,
             isReferralPromo: Boolean(state.appliedPromo && state.appliedPromo.isReferral),
+            isVndrCoupon: Boolean(state.appliedPromo && state.appliedPromo.isVndr),
             promoMinOrderIqd: state.appliedPromo ? Number(state.appliedPromo.minOrderIqd) || 0 : 0,
             paymentPlan: 'partial',
           });
 
-          if (previewSummary.totalCount < MIN_ORDER_ITEMS) {
-            var missingCount = MIN_ORDER_ITEMS - previewSummary.totalCount;
-            state.orderActionError =
-              'أقل كمية مسموحة للطلب هي ' +
-              MIN_ORDER_ITEMS +
-              ' منتجات. لديك حالياً ' +
-              previewSummary.totalCount +
-              '، يرجى إضافة ' +
-              missingCount +
-              (missingCount === 1 ? ' منتج آخر' : ' منتجات أخرى') +
-              ' إلى السلة للمتابعة.';
+          if (!previewSummary.meetsMinOrder) {
+            var mParts = [];
+            if (previewSummary.minOrderMissingItems > 0) {
+              mParts.push(previewSummary.minOrderMissingItems + (previewSummary.minOrderMissingItems === 1 ? ' قطعة' : ' قطع'));
+            }
+            if (previewSummary.minOrderMissingAmountIqd > 0) {
+              mParts.push(formatIqd(previewSummary.minOrderMissingAmountIqd));
+            }
+            state.orderActionError = 'أضف ' + mParts.join(' / ') + ' لإكمال الحد الأدنى للطلب.';
             renderCartDrawer();
             return;
           }
@@ -13925,6 +14133,21 @@
                 updateAccountTriggersUI();
                 if (state.authModalOpen) renderAuthModal();
                 if (state.cartOpen) renderCartDrawer();
+                try {
+                  var meta = user && user.metadata ? user.metadata : null;
+                  var createdMs = meta && meta.creationTime ? Date.parse(meta.creationTime) : 0;
+                  var lastSignMs = meta && meta.lastSignInTime ? Date.parse(meta.lastSignInTime) : 0;
+                  var isBrandNew =
+                    createdMs > 0 &&
+                    ((lastSignMs > 0 && Math.abs(lastSignMs - createdMs) < 15000) ||
+                      Date.now() - createdMs < 10 * 60 * 1000);
+                  var seenPostKey = GIFT_POPUP_POST_SIGNUP_PREFIX + String(user.uid || '');
+                  var alreadyUsedVndr = Boolean(state.userAccountDoc && state.userAccountDoc.vndrPromoUsed === true);
+                  if (isBrandNew && !alreadyUsedVndr && !window.localStorage.getItem(seenPostKey)) {
+                    state.giftPopupJustRegistered = true;
+                    state.welcomeShownThisLoad = false;
+                  }
+                } catch (e) {}
                 scheduleWelcomePopupCheck();
               });
               if (isAdminUser()) {
@@ -15728,11 +15951,7 @@
                 ? '<span style="font-size:11px;font-weight:700;color:#166534;">محفوظ · قابل للتعديل دائماً</span>'
                 : '<span style="font-size:11px;font-weight:600;color:#854d0e;">مطلوب للتوصيل</span>') +
               '</div>' +
-              '<div class="alert-success" style="font-size:12px;">🚚 ' +
-              (getRemainingFreeDeliveryOrders() > 0
-                ? 'التوصيل مجاني لأول 3 طلبات — متبقي لك ' + getRemainingFreeDeliveryOrders() + ' طلبات مجانية.'
-                : 'أجور التوصيل 5,000 د.ع لجميع المحافظات — يمكنك معرفة شرط التوصيل المجاني داخل السلة.') +
-              '</div>' +
+              '<div class="alert-success" style="font-size:12px;">🚚 توصيل سريع لجميع محافظات العراق الـ 18.</div>' +
               (state.deliverySaveSuccess
                 ? '<div role="status" class="alert-success">' +
                   escapeHtml(state.deliverySaveSuccess) +
@@ -15790,10 +16009,9 @@
             var refShareMsg =
               'استخدم كود الدعوة الخاص بي (' +
               myRefCode +
-              ') في متجر فندر واحصل على خصم 3% على أي طلب مع توصيل مجاني لأول 3 طلبات!';
+              ') في متجر فندر واحصل على خصم 3% على أي طلب!';
             var waShareHref =
               'https://wa.me/?text=' + encodeURIComponent(refShareMsg + '\n' + window.location.href.split('?')[0].split('#')[0]);
-            var remainingFreeDel = getRemainingFreeDeliveryOrders();
             var activeCbGrantsHtml = '';
             if (walletInfo.activeGrants.length > 0) {
               activeCbGrantsHtml =
@@ -15887,16 +16105,8 @@
               '<div style="background:#f8f8f5;border:1px solid #e6e6e0;border-radius:10px;padding:10px 12px;"><div style="font-size:11px;color:#66665f;">إجمالي أرباحك للمحفظة</div><div style="font-size:16px;font-weight:800;color:#166534;margin-top:2px;">' +
               escapeHtml(formatIqd(refEarned)) +
               '</div></div></div>' +
-              '<div style="padding:10px 12px;border-radius:10px;background:' +
-              (remainingFreeDel > 0 ? '#f0fdf4' : '#f8f8f5') +
-              ';border:1px solid ' +
-              (remainingFreeDel > 0 ? '#bbf7d0' : '#e6e6e0') +
-              ';font-size:12px;color:' +
-              (remainingFreeDel > 0 ? '#166534' : '#5e5e58') +
-              ';">' +
-              (remainingFreeDel > 0
-                ? '🚚 <strong>التوصيل المجاني متاح لك:</strong> متبقي لك <strong>' + remainingFreeDel + '</strong> من أول 3 طلبات بتوصيل مجاني لجميع محافظات العراق.'
-                : '🚚 <strong>أجور التوصيل:</strong> 5,000 د.ع لجميع محافظات العراق، ويظهر شرط التوصيل المجاني تلقائياً داخل السلة.') +
+              '<div style="padding:10px 12px;border-radius:10px;background:#f8f8f5;border:1px solid #e6e6e0;font-size:12px;color:#5e5e58;">' +
+              '🚚 <strong>التوصيل:</strong> لجميع محافظات العراق الـ 18، وتظهر التفاصيل داخل السلة.' +
               '</div></div>' +
               (Array.isArray(state.walletLogs) && state.walletLogs.length > 0
                 ? '<div class="cart-card" style="padding:16px;display:flex;flex-direction:column;gap:10px;">' +
@@ -17037,9 +17247,9 @@
 
         var HERO_SLIDES = [
           {
-            eyebrow: 'موسم أعياد الكرسمس ورأس السنة 2027 · توصيل مجاني لأول 3 طلبات',
+            eyebrow: 'موسم أعياد الكرسمس ورأس السنة 2027',
             title: 'هدايا وعروض الكرسمس ورأس السنة بأقل الأسعار في العراق',
-            sub: 'توصيل مجاني لأول 3 طلبات لجميع محافظات العراق · العربون 10% فقط والباقي عند الاستلام.',
+            sub: 'توصيل لجميع محافظات العراق · العربون 10% فقط والباقي عند الاستلام.',
             ctaText: 'تسوق عروض الأعياد',
             ctaAttr: 'data-hero-action="catalog"',
             ghostText: 'تحديد محافظتي وعنواني',
@@ -17048,7 +17258,7 @@
           {
             eyebrow: 'إطلالات الشتاء ورأس السنة · بالأسعار الأصلية المباشرة',
             title: 'تشكيلات شتوية وهدايا رأس السنة بالأسعار الأصلية وأحدث الموديلات',
-            sub: 'استعرض آلاف المنتجات المرتبة من الأقل سعراً مع تثبيت الطلب بعربون 10% فقط والباقي عند الاستلام (أقل طلب 5 منتجات).',
+            sub: 'استعرض آلاف المنتجات المرتبة ذكياً مع تثبيت الطلب بعربون 10% فقط والباقي عند الاستلام.',
             ctaText: 'تصفح أزياء النساء',
             ctaAttr: 'data-channel="women"',
             ghostText: 'فتح سلة فندر',
@@ -17189,7 +17399,7 @@
               '<span class="hero-mini-icon-box" style="background:#0f2419;color:#f5c84c;">' +
               icon('truck', 20) +
               '</span>' +
-              '<div><div class="hero-mini-title">توصيل مجاني لأول 3 طلبات</div></div>' +
+              '<div><div class="hero-mini-title">توصيل لجميع محافظات العراق</div></div>' +
               '</button>' +
               '<button type="button" class="hero-mini-card" data-channel="women">' +
               (imgWomen ? '<img src="' + escapeHtml(imgWomen) + '" alt="" class="hero-mini-thumb" referrerpolicy="no-referrer" />' : '') +
@@ -17279,7 +17489,7 @@
           metaHtml +=
             '<span>جميع المنتجات بالدينار العراقي</span>' +
             '<span aria-hidden="true">·</span>' +
-            '<span style="color:#166534;font-weight:600;">توصيل مجاني لأول 3 طلبات</span>';
+            '<span style="color:#166534;font-weight:600;">توصيل لجميع المحافظات</span>';
           if (CLOTHING_DISCOUNT_PERCENT > 0 && !state.activeSearchQuery && isClothingChannelView()) {
             metaHtml +=
               '<span aria-hidden="true">·</span>' +
@@ -21138,6 +21348,23 @@
               return sz.inStock !== false && (typeof sz.stock !== 'number' || sz.stock > 0);
             });
 
+          function renderOptionStockBadgeHtml(stockVal, explicitOut) {
+            if (explicitOut === true) {
+              return '<span class="opt-stock-pill is-out">نفد</span>';
+            }
+            if (typeof stockVal === 'number' && Number.isFinite(stockVal)) {
+              var cleanN = Math.max(0, Math.floor(stockVal));
+              if (cleanN === 0) {
+                return '<span class="opt-stock-pill is-out">نفد</span>';
+              }
+              if (cleanN <= 10) {
+                return '<span class="opt-stock-pill is-low tabular-nums">باقي ' + cleanN + '</span>';
+              }
+              return '<span class="opt-stock-pill is-ok tabular-nums">باقي ' + cleanN + '</span>';
+            }
+            return '';
+          }
+
           var colorsHtml = '';
           if (detail && detail.colors && detail.colors.length > 0) {
             colorsHtml =
@@ -21159,10 +21386,26 @@
                 (!activeColor && idx === 0);
               var cStockEntry =
                 detail._colorStocks && c.goodsId ? detail._colorStocks[c.goodsId] : null;
+              var cExplicitStock = null;
+              if (cStockEntry && typeof cStockEntry.stock === 'number' && Number.isFinite(cStockEntry.stock)) {
+                cExplicitStock = cStockEntry.stock;
+              } else if (cStockEntry && typeof cStockEntry.stockCount === 'number' && Number.isFinite(cStockEntry.stockCount)) {
+                cExplicitStock = cStockEntry.stockCount;
+              } else if (typeof c.stock === 'number' && Number.isFinite(c.stock)) {
+                cExplicitStock = c.stock;
+              } else if (typeof c.stockCount === 'number' && Number.isFinite(c.stockCount)) {
+                cExplicitStock = c.stockCount;
+              } else if (isSel && state.selectedSize && typeof state.selectedSize.stock === 'number' && Number.isFinite(state.selectedSize.stock)) {
+                cExplicitStock = state.selectedSize.stock;
+              } else if (isSel && detailSizesForColors.length === 0 && typeof detail.stockCount === 'number' && Number.isFinite(detail.stockCount)) {
+                cExplicitStock = detail.stockCount;
+              }
               var isColorSoldOut =
                 c.inStock === false ||
                 (cStockEntry && cStockEntry.inStock === false) ||
+                (cExplicitStock !== null && cExplicitStock <= 0) ||
                 (c.goodsId === state.activeGoodsId && activeSizesAllOut);
+              var cBadgeHtml = renderOptionStockBadgeHtml(cExplicitStock, isColorSoldOut);
               var swImg = safeImgUrl(c.swatchImage || c.mainImage);
               colorsHtml +=
                 '<button type="button" class="color-chip' +
@@ -21175,6 +21418,7 @@
                 '"' +
                 (isColorSoldOut ? ' disabled' : '') +
                 '>' +
+                cBadgeHtml +
                 (swImg
                   ? '<img class="color-swatch-img" src="' +
                     escapeHtml(swImg) +
@@ -21185,7 +21429,6 @@
                 '<span style="max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' +
                 escapeHtml(brandClean(c.name)) +
                 '</span>' +
-                (isColorSoldOut ? '<span class="color-sold-out-tag">نافد</span>' : '') +
                 '</button>';
             });
             colorsHtml += '</div></div>';
@@ -21222,8 +21465,11 @@
             detail.sizes.forEach(function (sz, idx) {
               var isSel =
                 state.selectedSize && state.selectedSize.id === sz.id;
+              var szStockNum =
+                typeof sz.stock === 'number' && Number.isFinite(sz.stock) ? sz.stock : null;
               var isSizeOut =
-                sz.inStock === false || (typeof sz.stock === 'number' && sz.stock <= 0);
+                sz.inStock === false || (szStockNum !== null && szStockNum <= 0);
+              var szBadgeHtml = renderOptionStockBadgeHtml(szStockNum, isSizeOut);
               var isRecChip =
                 Boolean(state.sizeGuideOpen && sizeGuideRec && sizeGuideRec.matchedIdx === idx && !isSizeOut);
               var szPriceTag = '';
@@ -21248,11 +21494,13 @@
                 '<button type="button" class="size-chip' +
                 (isSel ? ' active' : '') +
                 (isRecChip ? ' is-recommended' : '') +
+                (isSizeOut ? ' is-sold-out' : '') +
                 '" data-size-idx="' +
                 idx +
                 '"' +
                 (isSizeOut ? ' disabled' : '') +
                 '>' +
+                szBadgeHtml +
                 (szOptImg
                   ? '<img class="size-swatch-img" src="' +
                     escapeHtml(szOptImg) +
@@ -21485,7 +21733,7 @@
                 '</div>'
               : '') +
             '<div class="detail-assure-row">' +
-            '<span class="detail-assure-item">' + icon('truck', 14) + '<span>توصيل مجاني لأول 3 طلبات</span></span>' +
+            '<span class="detail-assure-item">' + icon('truck', 14) + '<span>توصيل لجميع محافظات العراق</span></span>' +
             '<span class="detail-assure-item" style="color:#52524b;">' + icon('shield', 14) + '<span>تعويض خلال 48 ساعة عند التلف</span></span>' +
             '</div></div>' +
             (state.detailError
@@ -21682,14 +21930,38 @@
               : null;
           var savedCartScrollTop = prevScrollEl ? prevScrollEl.scrollTop : 0;
 
-          var priorOrdersCount = getUserPriorOrdersCount();
+          // Auto-cancel VNDR if cart dropped below 10 items / 75,000 IQD pre-discount or user already used it
+          if (state.appliedPromo && state.appliedPromo.isVndr) {
+            if (state.cartItems.length === 0) {
+              state.appliedPromo = null;
+              state.pendingSwitchPromo = null;
+            } else {
+              var _vndrQtyCheck = state.cartItems.reduce(function (a, it) {
+                return a + Math.max(1, Number(it && it.quantity) || 1);
+              }, 0);
+              var _vndrSubCheck = getCartSaleSubtotalIqd(state.cartItems);
+              var _vndrUsedCheck = Boolean(state.userAccountDoc && state.userAccountDoc.vndrPromoUsed === true);
+              var _vndrEvalCheck = evaluateVndrCouponClient(_vndrQtyCheck, _vndrSubCheck, _vndrUsedCheck);
+              if (!_vndrEvalCheck.eligible) {
+                state.appliedPromo = null;
+                state.pendingSwitchPromo = null;
+                state.promoError =
+                  _vndrEvalCheck.reason === 'already_used'
+                    ? 'لقد استخدمت كود ' + VNDR_COUPON_CODE + ' سابقاً.'
+                    : formatVndrMissingText(_vndrEvalCheck.missingItems, _vndrEvalCheck.missingAmountIqd);
+                persistCart(state.cartItems, true);
+                refreshCartShareUrl();
+              }
+            }
+          }
+
           var walletBal = getAvailableWalletIqd();
           var promoPercent = state.appliedPromo ? Number(state.appliedPromo.percent) || 0 : 0;
           var summary = calculateCartSummary(state.cartItems, promoPercent, {
-            priorOrdersCount: priorOrdersCount,
             useWallet: state.useWalletBalance && walletBal > 0,
             walletBalanceIqd: walletBal,
             isReferralPromo: Boolean(state.appliedPromo && state.appliedPromo.isReferral),
+            isVndrCoupon: Boolean(state.appliedPromo && state.appliedPromo.isVndr),
             promoMinOrderIqd: state.appliedPromo ? Number(state.appliedPromo.minOrderIqd) || 0 : 0,
             paymentPlan: 'partial',
           });
@@ -21737,7 +22009,7 @@
               '<div style="width:64px;height:64px;border-radius:16px;background:#fff;border:1px solid #e5e5df;display:flex;align-items:center;justify-content:center;margin-bottom:16px;color:#8a8a82;">' +
               icon('bag', 28) +
               '</div><h3 style="margin:0;font-size:16px;font-weight:700;">سلة فندر فارغة حالياً</h3>' +
-              '<p style="margin:8px 0 24px;font-size:13px;color:#5e5e58;max-width:300px;line-height:1.6;">تصفح أقسام متجر فندر المتنوعة واختر منتجاتك لإضافتها إلى السلة، واستفد من التوصيل المجاني لأول 3 طلبات.</p>' +
+              '<p style="margin:8px 0 24px;font-size:13px;color:#5e5e58;max-width:300px;line-height:1.6;">تصفح أقسام متجر فندر المتنوعة واختر منتجاتك لإضافتها إلى السلة.</p>' +
               '<div style="display:flex;flex-direction:column;gap:10px;width:100%;max-width:280px;">' +
               '<button type="button" id="empty-cart-browse-btn" class="primary-cta">تصفح المنتجات</button>' +
               (!state.authUser
@@ -21767,7 +22039,7 @@
               icon('mapPin', 18) +
               '</span><div style="min-width:0;">' +
               '<div style="font-size:13px;font-weight:700;">عنوان التوصيل داخل العراق</div>' +
-              '<div style="font-size:11.5px;color:#5e5e58;">سجّل دخولك لتحديد المحافظة والعنوان والاستفادة من التوصيل المجاني لأول 3 طلبات</div>' +
+              '<div style="font-size:11.5px;color:#5e5e58;">سجّل دخولك لتحديد المحافظة والعنوان وإتمام الطلب</div>' +
               '</div></div>' +
               '<button type="button" id="cart-open-auth-btn" style="height:36px;padding:0 12px;border-radius:10px;border:1px solid #0d0d0d;background:#fff;color:#0d0d0d;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;flex-shrink:0;">تسجيل الدخول</button></div>';
           } else if (!state.deliveryProfile || !normalizeCustomerInstagram(state.deliveryProfile.instagramAccount)) {
@@ -21932,33 +22204,51 @@
 
           var promoUnderMin =
             Boolean(state.appliedPromo) &&
+            !state.appliedPromo.isVndr &&
             summary.promoMinOrderIqd > 0 &&
             !summary.promoMeetsMinimum;
+          var showPromoInputForm =
+            !state.appliedPromo || Boolean(state.showPromoSwitchInput);
+          var switchBannerHtml = '';
+          if (state.pendingSwitchPromo && state.pendingSwitchPromo.code) {
+            var swLabel = state.pendingSwitchPromo.isVndr
+              ? 'التبديل إلى ' + VNDR_COUPON_CODE + ' (-' + formatIqd(VNDR_COUPON_DISCOUNT_IQD) + ')'
+              : 'التبديل إلى ' + escapeHtml(state.pendingSwitchPromo.code) + ' (-' + Number(state.pendingSwitchPromo.percent || 0) + '%)';
+            switchBannerHtml =
+              '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;border-radius:10px;background:#fffbeb;border:1px solid #fde68a;color:#92400e;font-size:11.5px;font-weight:700;">' +
+              '<span>لا يمكن الجمع بين الكودين</span>' +
+              '<button type="button" id="switch-promo-btn" style="border:0;border-radius:8px;background:#0d0d0d;color:#f5c84c;padding:5px 10px;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap;">' +
+              swLabel +
+              '</button></div>';
+          }
           var promoHtml =
             '<div class="cart-card" style="padding:16px;display:flex;flex-direction:column;gap:10px;">' +
             '<div style="display:flex;align-items:center;justify-content:space-between;font-size:12px;gap:6px;flex-wrap:wrap;">' +
             '<span style="font-weight:600;display:inline-flex;align-items:center;gap:6px;">' +
             icon('tag', 14) +
-            '<span>كود خصم فندر أو كود إحالة (3%)</span></span>' +
-            '<span style="font-size:11px;color:#7a7a73;">كود الإحالة 3% على أي طلب</span>' +
+            '<span>كود الخصم أو الإحالة</span></span>' +
             '</div>' +
             (state.appliedPromo
-              ? (promoUnderMin
-                  ? '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:11px 13px;border-radius:12px;background:#f8fafc;border:1px solid #cbd5e1;color:#334155;font-size:12px;"><span>الكود <strong class="font-latin" style="color:#0f172a;">' +
-                    escapeHtml(state.appliedPromo.code) +
-                    '</strong> يتطلب تجاوز قيمة السلة <strong style="color:#0f172a;">' +
-                    escapeHtml(formatIqd(summary.promoMinOrderIqd)) +
-                    '</strong> لتفعيل خصم ' +
-                    Number(state.appliedPromo.percent) +
-                    '%</span><button type="button" id="remove-promo-btn" style="border:0;background:transparent;color:#dc2626;font-weight:700;cursor:pointer;flex-shrink:0;">إزالة</button></div>'
-                  : '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:11px 13px;border-radius:12px;background:#f8fbff;border:1px solid #bfdbfe;color:#1e293b;font-size:12px;"><span>تم تفعيل الكود <strong class="font-latin" style="color:#1565d8;">' +
-                    escapeHtml(state.appliedPromo.code) +
-                    '</strong> · ' +
-                    escapeHtml(state.appliedPromo.label || 'خصم ' + state.appliedPromo.percent + '%') +
-                    ' (-' +
-                    Number(state.appliedPromo.percent) +
-                    '%)</span><button type="button" id="remove-promo-btn" style="border:0;background:transparent;color:#1565d8;font-weight:700;cursor:pointer;">إزالة</button></div>')
-              : '<form id="promo-form" style="display:flex;gap:8px;"><input id="promo-input" type="text" value="' +
+              ? (state.appliedPromo.isVndr
+                  ? '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:11px 13px;border-radius:12px;background:#f0fdf4;border:1px solid #bbf7d0;color:#166534;font-size:12px;font-weight:700;"><span>تم خصم <span class="tabular-nums">' +
+                    escapeHtml(formatIqd(summary.promoDiscountIqd || VNDR_COUPON_DISCOUNT_IQD)) +
+                    '</span> ✓</span><div style="display:inline-flex;align-items:center;gap:10px;"><button type="button" id="open-switch-promo-btn" style="border:0;background:transparent;color:#475569;font-size:11.5px;font-weight:700;cursor:pointer;">تبديل</button><button type="button" id="remove-promo-btn" style="border:0;background:transparent;color:#dc2626;font-weight:700;cursor:pointer;">إزالة</button></div></div>'
+                  : promoUnderMin
+                    ? '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:11px 13px;border-radius:12px;background:#f8fafc;border:1px solid #cbd5e1;color:#334155;font-size:12px;"><span>الكود <strong class="font-latin" style="color:#0f172a;">' +
+                      escapeHtml(state.appliedPromo.code) +
+                      '</strong> يتطلب تجاوز قيمة السلة <strong style="color:#0f172a;">' +
+                      escapeHtml(formatIqd(summary.promoMinOrderIqd)) +
+                      '</strong> لتفعيل خصم ' +
+                      Number(state.appliedPromo.percent) +
+                      '%</span><button type="button" id="remove-promo-btn" style="border:0;background:transparent;color:#dc2626;font-weight:700;cursor:pointer;flex-shrink:0;">إزالة</button></div>'
+                    : '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:11px 13px;border-radius:12px;background:#f8fbff;border:1px solid #bfdbfe;color:#1e293b;font-size:12px;"><span>تم تفعيل الكود <strong class="font-latin" style="color:#1565d8;">' +
+                      escapeHtml(state.appliedPromo.code) +
+                      '</strong> (-' +
+                      Number(state.appliedPromo.percent) +
+                      '%)</span><div style="display:inline-flex;align-items:center;gap:10px;"><button type="button" id="open-switch-promo-btn" style="border:0;background:transparent;color:#475569;font-size:11.5px;font-weight:700;cursor:pointer;">تبديل</button><button type="button" id="remove-promo-btn" style="border:0;background:transparent;color:#1565d8;font-weight:700;cursor:pointer;">إزالة</button></div></div>')
+              : '') +
+            (showPromoInputForm
+              ? '<form id="promo-form" style="display:flex;gap:8px;"><input id="promo-input" type="text" value="' +
                 escapeHtml(state.promoInput) +
                 '" placeholder="أدخل كود الخصم أو كود صديقك..." dir="ltr" class="font-latin" style="flex:1;height:40px;padding:0 13px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;font-size:12px;color:#0f172a;text-transform:uppercase;outline:none;" /><button type="submit" style="height:40px;padding:0 16px;border-radius:12px;border:0;background:#0f172a;color:#fff;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px;"' +
                 (state.promoValidating ? ' disabled' : '') +
@@ -21966,9 +22256,11 @@
                 (state.promoValidating ? icon('loader', 14) : '') +
                 '<span>' +
                 (state.promoValidating ? 'تحقق...' : 'تطبيق') +
-                '</span></button></form>') +
+                '</span></button></form>'
+              : '') +
+            switchBannerHtml +
             (state.promoError
-              ? '<p style="margin:0;font-size:12px;color:#b91c1c;">' +
+              ? '<p style="margin:0;font-size:12px;color:#b91c1c;font-weight:600;">' +
                 escapeHtml(state.promoError) +
                 '</p>'
               : '') +
@@ -22024,8 +22316,8 @@
               '</button></div></div>';
           }
 
-          var reqItems = summary.shippingRequiredItems || FREE_DELIVERY_FIRST_ORDERS_MIN_ITEMS;
-          var reqAmountIqd = summary.shippingRequiredSubtotalIqd || FREE_DELIVERY_FIRST_ORDERS_MIN_SUBTOTAL_IQD;
+          var reqItems = summary.shippingRequiredItems || FREE_DELIVERY_MIN_ITEMS;
+          var reqAmountIqd = summary.shippingRequiredSubtotalIqd || FREE_DELIVERY_MIN_SUBTOTAL_IQD;
           var missItems = Math.max(0, summary.shippingMissingItems || 0);
           var missAmountIqd = Math.max(0, summary.shippingMissingAmountIqd || 0);
           var itemPct = Math.min(100, Math.round((summary.totalCount / reqItems) * 100));
@@ -22035,7 +22327,9 @@
             : Math.round((itemPct + amtPct) / 2);
 
           var shippingBannerHtml = '';
-          if (summary.shippingIsFree && summary.shippingReason === 'first_three') {
+          if (!summary.meetsMinOrder) {
+            shippingBannerHtml = '';
+          } else if (summary.shippingIsFree) {
             shippingBannerHtml =
               '<div class="fdr-ship-card is-free">' +
               '<div class="fdr-ship-top">' +
@@ -22043,64 +22337,17 @@
               icon('truck', 18) +
               '</span>' +
               '<div style="min-width:0;flex:1;">' +
-              '<div class="fdr-ship-title">تم تفعيل التوصيل المجاني ✓</div>' +
-              '<div class="fdr-ship-sub">هدية أول 3 طلبات (0 د.ع)</div>' +
+              '<div class="fdr-ship-title">توصيل مجاني ✓</div>' +
               '</div></div>' +
               '<div class="fdr-ship-track"><div class="fdr-ship-fill" style="width:100%;"></div></div>' +
-              '</div>';
-          } else if (summary.shippingIsFree && summary.shippingReason === 'returning_qualified') {
-            shippingBannerHtml =
-              '<div class="fdr-ship-card is-free">' +
-              '<div class="fdr-ship-top">' +
-              '<span class="fdr-ship-icon">' +
-              icon('truck', 18) +
-              '</span>' +
-              '<div style="min-width:0;flex:1;">' +
-              '<div class="fdr-ship-title">تم تفعيل التوصيل المجاني ✓</div>' +
-              '<div class="fdr-ship-sub">التوصيل مجاني لهذا الطلب (0 د.ع)</div>' +
-              '</div></div>' +
-              '<div class="fdr-ship-track"><div class="fdr-ship-fill" style="width:100%;"></div></div>' +
-              '</div>';
-          } else if (summary.shippingIsFirstThreeTier) {
-            var firstParts = [];
-            if (missItems > 0) {
-              firstParts.push('<strong style="color:#0f172a;">' + missItems + (missItems === 1 ? ' قطعة' : ' قطع') + '</strong>');
-            }
-            if (missAmountIqd > 0) {
-              firstParts.push('<strong style="color:#0f172a;" class="tabular-nums">' + escapeHtml(formatIqd(missAmountIqd)) + '</strong>');
-            }
-            shippingBannerHtml =
-              '<div class="fdr-ship-card">' +
-              '<div class="fdr-ship-top">' +
-              '<span class="fdr-ship-icon">' +
-              icon('truck', 18) +
-              '</span>' +
-              '<div style="min-width:0;flex:1;">' +
-              '<div class="fdr-ship-title">أجور التوصيل 5,000 د.ع — التوصيل المجاني قريب</div>' +
-              '<div class="fdr-ship-sub">للحصول على توصيل مجاني: 5 قطع فأكثر بقيمة لا تقل عن 25,000 د.ع — تبقّى لك ' +
-              firstParts.join(' و ') +
-              '.</div>' +
-              '</div></div>' +
-              '<div class="fdr-ship-track"><div class="fdr-ship-fill" style="width:' +
-              shipProgressPct +
-              '%;"></div></div>' +
-              '<div class="fdr-ship-meta tabular-nums"><span>' +
-              summary.totalCount +
-              ' / ' +
-              reqItems +
-              ' قطع</span><strong style="color:#0f172a;">' +
-              escapeHtml(formatIqd(summary.saleSubtotalIqd)) +
-              ' / ' +
-              escapeHtml(formatIqd(reqAmountIqd)) +
-              '</strong></div>' +
               '</div>';
           } else {
-            var retParts = [];
+            var freeMissParts = [];
             if (missItems > 0) {
-              retParts.push('<strong style="color:#0f172a;">' + missItems + (missItems === 1 ? ' قطعة' : ' قطع') + '</strong>');
+              freeMissParts.push(missItems + (missItems === 1 ? ' قطعة' : ' قطع'));
             }
             if (missAmountIqd > 0) {
-              retParts.push('<strong style="color:#0f172a;" class="tabular-nums">' + escapeHtml(formatIqd(missAmountIqd)) + '</strong>');
+              freeMissParts.push(formatIqd(missAmountIqd));
             }
             shippingBannerHtml =
               '<div class="fdr-ship-card">' +
@@ -22109,23 +22356,16 @@
               icon('truck', 18) +
               '</span>' +
               '<div style="min-width:0;flex:1;">' +
-              '<div class="fdr-ship-title">أجور التوصيل 5,000 د.ع لجميع المحافظات</div>' +
-              '<div class="fdr-ship-sub">للحصول على توصيل مجاني: 10 قطع فأكثر بقيمة لا تقل عن 75,000 د.ع — تبقّى لك ' +
-              retParts.join(' و ') +
-              '.</div>' +
+              '<div class="fdr-ship-title tabular-nums">أضف ' +
+              escapeHtml(freeMissParts.join(' / ')) +
+              ' للتوصيل المجاني</div>' +
+              '<div class="fdr-ship-sub tabular-nums">التوصيل الحالي: ' +
+              escapeHtml(formatIqd(STANDARD_DELIVERY_FEE_IQD)) +
+              '</div>' +
               '</div></div>' +
               '<div class="fdr-ship-track"><div class="fdr-ship-fill" style="width:' +
               shipProgressPct +
               '%;"></div></div>' +
-              '<div class="fdr-ship-meta tabular-nums"><span>' +
-              summary.totalCount +
-              ' / ' +
-              reqItems +
-              ' قطع</span><strong style="color:#0f172a;">' +
-              escapeHtml(formatIqd(summary.saleSubtotalIqd)) +
-              ' / ' +
-              escapeHtml(formatIqd(reqAmountIqd)) +
-              '</strong></div>' +
               '</div>';
           }
 
@@ -22385,31 +22625,34 @@
               '</div>'
             : '';
 
-          var missingMinItems = Math.max(0, MIN_ORDER_ITEMS - summary.totalCount);
-          var minOrderProgressPct = Math.min(100, Math.round((summary.totalCount / MIN_ORDER_ITEMS) * 100));
+          var missingMinItems = Math.max(0, summary.minOrderMissingItems || 0);
+          var missingMinAmountIqd = Math.max(0, summary.minOrderMissingAmountIqd || 0);
+          var minOrderMissParts = [];
+          if (missingMinItems > 0) {
+            minOrderMissParts.push(missingMinItems + (missingMinItems === 1 ? ' قطعة' : ' قطع'));
+          }
+          if (missingMinAmountIqd > 0) {
+            minOrderMissParts.push(formatIqd(missingMinAmountIqd));
+          }
+          var minOrderMissShortText = minOrderMissParts.join(' / ');
+          var minItemPct = Math.min(100, Math.round((summary.totalCount / MIN_ORDER_ITEMS) * 100));
+          var minAmtPct = Math.min(100, Math.round((summary.saleSubtotalIqd / MIN_ORDER_SUBTOTAL_IQD) * 100));
+          var minOrderProgressPct = summary.meetsMinOrder ? 100 : Math.round((minItemPct + minAmtPct) / 2);
           var minOrderBannerHtml =
-            missingMinItems > 0
+            !summary.meetsMinOrder
               ? '<div class="min-order-banner" role="status">' +
                 '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:800;">' +
-                '<span>الحد الأدنى للطلب هو ' +
-                MIN_ORDER_ITEMS +
-                ' منتجات</span>' +
-                '<span class="tabular-nums" style="color:#1565d8;">' +
-                summary.totalCount +
-                ' / ' +
-                MIN_ORDER_ITEMS +
-                '</span></div>' +
+                '<span class="tabular-nums">أضف ' +
+                escapeHtml(minOrderMissShortText) +
+                ' لإكمال الحد الأدنى</span>' +
+                '</div>' +
                 '<div class="min-order-progress-track"><div class="min-order-progress-fill" style="width:' +
                 minOrderProgressPct +
-                '%;"></div></div>' +
-                '<div style="color:#475569;">أضف <strong style="color:#0f172a;">' +
-                missingMinItems +
-                (missingMinItems === 1 ? ' منتج آخر' : ' منتجات أخرى') +
-                '</strong> إلى السلة لتفعيل زر تثبيت الطلب.</div></div>'
+                '%;"></div></div></div>'
               : '';
 
           var cartSuggestionsHtml = '';
-          if (missingMinItems > 0) {
+          if (!summary.meetsMinOrder) {
             var inCartGids = {};
             (state.cartItems || []).forEach(function (ci) {
               if (ci && ci.goodsId) inCartGids[String(ci.goodsId)] = true;
@@ -22474,7 +22717,7 @@
           var canConfirm = Boolean(state.authUser && state.deliveryProfile);
           var confirmDisabled =
             cartModState.isBlocked ||
-            missingMinItems > 0 ||
+            !summary.meetsMinOrder ||
             state.placingOrder ||
             Boolean(state.receiptUploadState && state.receiptUploadState.uploading);
           var footerCtaHtml =
@@ -22491,13 +22734,10 @@
                     ? 'حسابك مقيد مؤقتاً — يمكنك الطلب بعد ' + escapeHtml(cartModState.remainingText || '24 ساعة')
                     : state.placingOrder
                       ? 'جاري تثبيت الطلب...'
-                      : missingMinItems > 0
+                      : !summary.meetsMinOrder
                         ? 'أضف ' +
-                          missingMinItems +
-                          (missingMinItems === 1 ? ' منتج آخر' : ' منتجات أخرى') +
-                          ' (الحد الأدنى ' +
-                          MIN_ORDER_ITEMS +
-                          ' منتجات)'
+                          escapeHtml(minOrderMissShortText) +
+                          ' لإكمال الحد الأدنى'
                         : summary.finalIqd === 0
                           ? 'تثبيت الطلب · مدفوع من المحفظة'
                           : 'تثبيت الطلب · عربون <span class="fdr-confirm-amount">' +
@@ -22511,7 +22751,7 @@
                   ? 'أكمل عنوان التوصيل لتثبيت الطلب'
                   : 'سجّل الدخول وأضف عنوانك لتثبيت الطلب') +
                 '</span></button>') +
-            '<p style="margin:0;font-size:11px;text-align:center;color:#64748b;">الحد الأدنى 5 منتجات · عربون 10% والباقي عند الاستلام · توصيل مجاني لأول 3 طلبات</p>' +
+            '<p style="margin:0;font-size:11px;text-align:center;color:#64748b;">عربون 10% والباقي عند الاستلام</p>' +
             '</div>';
 
           els.cartDrawerPanel.innerHTML =
@@ -22848,7 +23088,7 @@
             '<div class="policy-card">' +
             '<div class="policy-card-top"><span class="policy-icon-box">' + icon('wallet', 18) + '</span><span class="policy-badge">شروط تثبيت الطلب</span></div>' +
             '<h3 class="policy-title">4. الحد الأدنى للطلب والعربون</h3>' +
-            '<p class="policy-text">لإتمام طلبك، يكون الحد الأدنى 5 منتجات، ويُثبّت الطلب بدفع عربون بسيط قدره 10% فقط مع دفع الباقي عند الاستلام. التوصيل مجاني لأول 3 طلبات عند شراء 5 قطع فأكثر وبقيمة لا تقل عن 25,000 د.ع، وبعدها يصبح التوصيل مجانياً عند شراء 10 قطع فأكثر وبقيمة لا تقل عن 75,000 د.ع (وإلا أجور التوصيل 5,000 د.ع لجميع محافظات العراق).</p>' +
+            '<p class="policy-text">الحد الأدنى للطلب لجميع الحسابات هو 5 قطع فأكثر وبقيمة لا تقل عن 25,000 د.ع (قبل التوصيل والخصم)، ويُثبّت الطلب بعربون 10% فقط والباقي عند الاستلام. أجور التوصيل 5,000 د.ع لجميع محافظات العراق، ويكون التوصيل مجانياً (0 د.ع) عند شراء 10 قطع فأكثر وبقيمة لا تقل عن 75,000 د.ع (محسوبة قبل الخصم والتوصيل). كود الهدية VNDR يمنح خصم 5,000 د.ع لمرة واحدة لكل حساب عند استيفاء 10 قطع و75,000 د.ع فأكثر قبل الخصم، ولا يُجمع مع كود الإحالة، ويُحتسب التوصيل المجاني دون أن يتأثر بتطبيق الكود.</p>' +
             '</div>' +
             '<div class="alert-info">رصيد التعويض في محفظتك متاح لك دائماً، ويمكنك استخدامه مباشرة في أي طلب جديد داخل متجر فندر.</div>' +
             '</div>';
@@ -23146,20 +23386,29 @@
           }
         }
 
-        var WELCOME_OFFER_CYCLE_KEY = 'vndr_welcome_offer_cycle_v1';
-        var SIGNED_IN_WELCOME_OFFERS = ['share_referral', 'free_shipping', 'order_now'];
+        var GIFT_POPUP_DISMISSED_KEY = 'vndr_gift_popup_dismissed_v1';
+        var GIFT_POPUP_POST_SIGNUP_PREFIX = 'vndr_gift_post_signup_';
         var welcomePopupTimer = null;
 
-        function nextSignedInWelcomeOfferKey() {
-          var idx = 0;
+        function hasDismissedGiftPopup() {
           try {
-            var raw = Number(window.localStorage.getItem(WELCOME_OFFER_CYCLE_KEY) || '0');
-            idx = Number.isFinite(raw) && raw >= 0 ? Math.floor(raw) : 0;
-            window.localStorage.setItem(WELCOME_OFFER_CYCLE_KEY, String((idx + 1) % SIGNED_IN_WELCOME_OFFERS.length));
+            return window.localStorage.getItem(GIFT_POPUP_DISMISSED_KEY) === '1';
           } catch (e) {
-            idx = Math.floor(Date.now() / 1000) % SIGNED_IN_WELCOME_OFFERS.length;
+            return false;
           }
-          return SIGNED_IN_WELCOME_OFFERS[idx % SIGNED_IN_WELCOME_OFFERS.length];
+        }
+
+        function markGiftPopupDismissed() {
+          try {
+            window.localStorage.setItem(GIFT_POPUP_DISMISSED_KEY, '1');
+            if (state.authUser && state.authUser.uid && state.giftPopupJustRegistered) {
+              window.localStorage.setItem(
+                GIFT_POPUP_POST_SIGNUP_PREFIX + String(state.authUser.uid),
+                '1'
+              );
+            }
+          } catch (e) {}
+          state.giftPopupJustRegistered = false;
         }
 
         function scheduleWelcomePopupCheck() {
@@ -23184,13 +23433,23 @@
           ) {
             return;
           }
-          state.welcomeShownThisLoad = true;
-          if (!state.authUser) {
-            state.welcomeOfferKey = 'guest_welcome';
-          } else {
-            state.welcomeOfferKey = nextSignedInWelcomeOfferKey();
+          var isPostSignup = Boolean(state.authUser && state.giftPopupJustRegistered);
+          if (isPostSignup) {
+            var alreadyUsed = Boolean(state.userAccountDoc && state.userAccountDoc.vndrPromoUsed === true);
+            if (alreadyUsed) {
+              markGiftPopupDismissed();
+              return;
+            }
+            state.welcomeShownThisLoad = true;
+            state.welcomeOfferKey = 'post_signup_gift';
+            openWelcomeModal();
+            return;
           }
-          openWelcomeModal();
+          if (!state.authUser && !hasDismissedGiftPopup()) {
+            state.welcomeShownThisLoad = true;
+            state.welcomeOfferKey = 'guest_gift';
+            openWelcomeModal();
+          }
         }
 
         function openWelcomeModal() {
@@ -23201,6 +23460,7 @@
         }
 
         function closeWelcomeModal() {
+          markGiftPopupDismissed();
           state.welcomeModalOpen = false;
           if (els.welcomeModal) els.welcomeModal.classList.add('hidden');
           document.body.style.overflow = '';
@@ -23208,260 +23468,35 @@
 
         function renderWelcomeModal() {
           if (!state.welcomeModalOpen || !els.welcomeModalContent) return;
-
-          var isSignedIn = Boolean(state.authUser);
-          var offerKey = isSignedIn ? (state.welcomeOfferKey || 'share_referral') : 'guest_welcome';
-          var myRefCode = isSignedIn
-            ? ((state.userAccountDoc && state.userAccountDoc.referralCode) || buildUserReferralCode(state.authUser.uid))
-            : '';
-          var walletBal = isSignedIn ? getAvailableWalletIqd() : 0;
-          var remainingFreeDel = isSignedIn ? getRemainingFreeDeliveryOrders() : FREE_DELIVERY_FIRST_ORDERS_LIMIT;
-          var savedGov = (state.deliveryProfile && state.deliveryProfile.governorate) || '';
-
-          var guestImg = './src/assets/images/promo_welcome_guest_1797587597042.jpg';
-          var referralImg = './src/assets/images/offer_referral_luxury_1797591800894.jpg';
-          var shippingImg = './src/assets/images/offer_express_delivery_1797591798899.jpg';
-          var editorialImg = './src/assets/images/vndr_hero_editorial_1797523960502.jpg';
-
-          var pickItems = (state.products && state.products.length >= 3
-            ? state.products
-            : (EMBEDDED_CATALOG && EMBEDDED_CATALOG.items) || []
-          )
-            .filter(function (p) {
-              return p && p.inStock !== false && safeImgUrl(p.image);
-            })
-            .slice(0, 3);
-
-          var dotsHtml = isSignedIn
-            ? '<div class="welcome-dots" role="tablist" aria-label="العروض المتاحة">' +
-              SIGNED_IN_WELCOME_OFFERS.map(function (k, idx) {
-                return (
-                  '<button type="button" class="welcome-dot-btn' +
-                  (k === offerKey ? ' active' : '') +
-                  '" data-welcome-offer="' +
-                  escapeHtml(k) +
-                  '" aria-label="عرض رقم ' +
-                  (idx + 1) +
-                  '"></button>'
-                );
-              }).join('') +
-              '</div>'
-            : '<span>تثبيت الطلب بعربون 10% والباقي عند الاستلام · أقل طلب 5 منتجات</span>';
-
-          var visualImg = guestImg;
-          var visualStatNum = '3 طلبات';
-          var visualStatUnit = 'توصيل مجاني لباب بيتك';
-          var visualKicker = 'متجر فندر · العراق';
-          var visualCaption = 'سجّل الآن واستمتع بتوصيل مجاني لأول 3 طلبات لجميع محافظات العراق';
-
-          if (offerKey === 'share_referral') {
-            visualImg = referralImg;
-            visualStatNum = '3,000 د.ع';
-            visualStatUnit = 'عائد فوري لمحفظتك عن كل صديق';
-            visualKicker = 'برنامج دعوة الأصدقاء';
-            visualCaption = 'خصم 3% لصديقك على أي مبلغ طلب — وتربح 1,500 د.ع (أقل من 100 ألف) أو 3,000 د.ع (100 ألف فأكثر) بعد تم التسليم';
-          } else if (offerKey === 'free_shipping') {
-            visualImg = shippingImg;
-            visualStatNum = remainingFreeDel > 0 ? remainingFreeDel + ' طلبات' : '5,000 د.ع';
-            visualStatUnit = remainingFreeDel > 0 ? 'توصيل مجاني متاح لك' : 'توصيل لجميع المحافظات';
-            visualKicker = 'لجميع محافظات العراق الـ 18';
-            visualCaption =
-              remainingFreeDel > 0
-                ? 'توصيل مجاني لأول 3 طلبات · التفاصيل تظهر داخل السلة'
-                : 'التوصيل مجاني عند استيفاء شرط الطلب داخل السلة';
-          } else if (offerKey === 'order_now') {
-            visualImg = editorialImg;
-            visualStatNum = '25%';
-            visualStatUnit = 'خصم على جميع الملابس';
-            visualKicker = 'عروض فندر الحصرية';
-            visualCaption = 'توصيل مجاني لأول 3 طلبات لجميع محافظات العراق · العربون 10% فقط';
-          }
-
-          var visualHtml =
-            '<div class="welcome-visual">' +
-            '<img src="' +
-            escapeHtml(visualImg) +
-            '" alt="عروض متجر فندر" class="welcome-visual-img" referrerpolicy="no-referrer" data-img-err="hide" />' +
-            '<div class="welcome-visual-top-brand">' +
-            '<span class="welcome-brand-chip">ف</span>' +
-            '<span class="welcome-brand-text">متجر فندر</span>' +
-            '</div>' +
-            '<div class="welcome-visual-scrim">' +
-            '<div class="welcome-visual-kicker">' + escapeHtml(visualKicker) + '</div>' +
-            '<div class="welcome-hero-stat">' +
-            '<span class="welcome-hero-num font-latin tabular-nums" dir="ltr">' + escapeHtml(visualStatNum) + '</span>' +
-            '<span class="welcome-hero-unit">' + escapeHtml(visualStatUnit) + '</span>' +
-            '</div>' +
-            '<div class="welcome-visual-caption">' + escapeHtml(visualCaption) + '</div>' +
-            '</div></div>';
-
-          var bodyHtml = '';
-          if (offerKey === 'guest_welcome') {
-            bodyHtml =
-              '<div class="welcome-body">' +
-              '<div>' +
-              '<div class="welcome-kicker-line"><span class="welcome-kicker-bar"></span><span>مزايا الأعضاء الجدد · متجر فندر</span></div>' +
-              '<h2 class="welcome-title">سجّل الآن واحصل على توصيل مجاني لأول 3 طلبات</h2>' +
-              '<p class="welcome-sub">أنشئ حسابك بضغطة زر عبر Google لتستمتع بتوصيل مجاني لأول 3 طلبات لجميع محافظات العراق · العربون 10% فقط والباقي عند الاستلام.</p>' +
-              '</div>' +
-              '<div class="welcome-metrics-strip">' +
-              '<div class="welcome-metric-box is-dark">' +
-              '<span class="welcome-metric-val tabular-nums">أول 3 طلبات</span>' +
-              '<span class="welcome-metric-lbl">توصيل مجاني</span>' +
-              '</div>' +
-              '<div class="welcome-metric-box">' +
-              '<span class="welcome-metric-val font-latin tabular-nums">25%</span>' +
-              '<span class="welcome-metric-lbl">خصم مباشر على جميع الملابس</span>' +
-              '</div></div>' +
-              '<div class="welcome-perks-card">' +
-              '<div class="welcome-perk-row"><span class="welcome-perk-icon">' + icon('wallet', 13) + '</span><span><strong>خدمة الكاش باك:</strong> استرداد <strong>2%</strong> من قيمة طلبك في محفظتك فور استلام الطلب والضغط على تم التسليم (صالح لمدة 14 يوم)</span></div>' +
-              '<div class="welcome-perk-row"><span class="welcome-perk-icon">' + icon('wallet', 13) + '</span><span>كود دعوة خاص يمنح أصدقاءك <strong>3% خصم على أي طلب</strong> ويضيف <strong>1,500 إلى 3,000 د.ع</strong> لمحفظتك بعد تم التسليم</span></div>' +
-              '<div class="welcome-perk-row"><span class="welcome-perk-icon">' + icon('shield', 13) + '</span><span>ضمان تعويض مباشر في محفظتك خلال أقل من 48 ساعة عند أي تلف بالشحن</span></div>' +
-              '</div>' +
-              '<div class="welcome-actions">' +
-              '<button type="button" id="welcome-guest-signin-btn" class="primary-cta" style="flex:1;height:46px;">' +
-              icon('google', 16) +
-              '<span>سجّل الآن عبر Google</span>' +
-              '</button>' +
-              '<button type="button" id="welcome-dismiss-btn" class="secondary-cta" style="height:46px;padding:0 16px;">تصفح المتجر</button>' +
-              '</div>' +
-              '<div class="welcome-footer-row">' +
-              dotsHtml +
-              '<span>العراق · 18 محافظة</span>' +
-              '</div></div>';
-          } else if (offerKey === 'share_referral') {
-            var waMsg =
-              'استخدم كود الدعوة الخاص بي (' +
-              myRefCode +
-              ') في متجر فندر واحصل على خصم 3% على أي طلب مع توصيل مجاني لأول 3 طلبات!';
-            var waHref =
-              'https://wa.me/?text=' + encodeURIComponent(waMsg + '\n' + window.location.href.split('?')[0].split('#')[0]);
-            bodyHtml =
-              '<div class="welcome-body">' +
-              '<div>' +
-              '<div class="welcome-kicker-line"><span class="welcome-kicker-bar"></span><span>ميزة حسابك الحصرية · شارك واربح</span></div>' +
-              '<h2 class="welcome-title">شارك الكود الخاص بك واربح حتى 3,000 د.ع عن كل صديق</h2>' +
-              '<p class="welcome-sub">أرسل كودك لأصدقائك ليحصلوا على <strong>خصم 3% على أي مبلغ للطلب</strong>، وتُضاف إلى محفظتك تلقائياً <strong>1,500 د.ع</strong> (إذا كان الطلب أقل من 100,000 د.ع) أو <strong>3,000 د.ع</strong> (إذا كان 100,000 د.ع فأكثر) عند تحويل الطلب إلى <strong>تم التسليم</strong>.</p>' +
-              '</div>' +
-              '<div class="welcome-vip-ticket">' +
-              '<div class="welcome-ticket-top">' +
-              '<div><div style="font-size:11px;color:#d4d4cc;">بطاقة الدعوة الخاصة بك</div>' +
-              '<div class="welcome-ticket-code font-latin" dir="ltr">' +
-              escapeHtml(myRefCode) +
-              '</div></div>' +
-              '<div class="welcome-ticket-btns">' +
-              '<button type="button" class="welcome-ticket-btn copy-small-btn" data-copy-text="' + escapeHtml(myRefCode) + '" style="border:1px solid rgba(250,204,21,0.55);background:rgba(250,204,21,0.14);color:#facc15;">' +
-              icon('copy', 14) +
-              '<span>نسخ</span></button>' +
-              '<a href="' + escapeHtml(waHref) + '" target="_blank" rel="noopener noreferrer" class="welcome-ticket-btn" style="background:#16a34a;color:#ffffff;border:0;">' +
-              icon('phone', 14) +
-              '<span>واتساب</span></a>' +
-              '</div></div>' +
-              '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.12);font-size:11.5px;color:#e4e4dc;">' +
-              '<span>خصم صديقك: <strong style="color:#facc15;">3%</strong></span>' +
-              '<span>رصيد محفظتك: <strong style="color:#facc15;" class="tabular-nums">' + escapeHtml(formatIqd(walletBal)) + '</strong></span>' +
-              '</div></div>' +
-              '<div class="welcome-actions">' +
-              '<button type="button" data-welcome-action="wallet" class="primary-cta" style="flex:1;height:46px;">' +
-              icon('wallet', 16) +
-              '<span>عرض محفظتي</span>' +
-              '</button>' +
-              '<button type="button" id="welcome-next-offer-btn" class="secondary-cta" style="height:46px;padding:0 16px;">العرض التالي</button>' +
-              '</div>' +
-              '<div class="welcome-footer-row">' +
-              dotsHtml +
-              '<button type="button" id="welcome-dismiss-btn" style="border:0;background:transparent;color:#5e5e58;font-size:11.5px;font-weight:700;cursor:pointer;">إغلاق</button>' +
-              '</div></div>';
-          } else if (offerKey === 'free_shipping') {
-            bodyHtml =
-              '<div class="welcome-body">' +
-              '<div>' +
-              '<div class="welcome-kicker-line"><span class="welcome-kicker-bar"></span><span>سياسة التوصيل · متجر فندر</span></div>' +
-              '<h2 class="welcome-title">' +
-              (remainingFreeDel > 0
-                ? 'توصيل مجاني لأول 3 طلبات لجميع المحافظات'
-                : 'توصيل سريع لجميع محافظات العراق الـ 18') +
-              '</h2>' +
-              '<p class="welcome-sub">' +
-              (remainingFreeDel > 0
-                ? (savedGov
-                    ? 'عنوانك المحفوظ في محافظة <strong>' + escapeHtml(savedGov) + '</strong> مؤهل للتوصيل المجاني (متبقي لك <strong>' + remainingFreeDel + '</strong> من أول 3 طلبات).'
-                    : 'متبقي لك <strong>' + remainingFreeDel + '</strong> من أول 3 طلبات بتوصيل مجاني لجميع محافظات العراق — وتظهر الشروط داخل السلة.')
-                : 'أجور التوصيل 5,000 د.ع لجميع محافظات العراق الـ 18، مع إمكانية التوصيل المجاني وفق الشرط الظاهر داخل السلة.') +
-              '</p></div>' +
-              '<div class="welcome-metrics-strip">' +
-              '<div class="welcome-metric-box is-dark">' +
-              '<span class="welcome-metric-val tabular-nums">' + (remainingFreeDel > 0 ? remainingFreeDel + ' طلبات' : '18 محافظة') + '</span>' +
-              '<span class="welcome-metric-lbl">' + (remainingFreeDel > 0 ? 'توصيل مجاني متاح لك' : 'توصيل لباب البيت') + '</span>' +
-              '</div>' +
-              '<div class="welcome-metric-box">' +
-              '<span class="welcome-metric-val tabular-nums">' + escapeHtml(formatIqd(walletBal)) + '</span>' +
-              '<span class="welcome-metric-lbl">رصيد محفظتك المتاح</span>' +
-              '</div></div>' +
-              '<div class="welcome-perks-card">' +
-              '<div class="welcome-perk-row"><span class="welcome-perk-icon">' + icon('truck', 13) + '</span><span>تتبع مباشر لمسار شحنتك خطوة بخطوة حتى باب بيتك</span></div>' +
-              '<div class="welcome-perk-row"><span class="welcome-perk-icon">' + icon('shield', 13) + '</span><span>تعويض فوري خلال أقل من 48 ساعة في حال تلف أو ضياع أي منتج</span></div>' +
-              '</div>' +
-              '<div class="welcome-actions">' +
-              '<button type="button" data-welcome-action="catalog" class="primary-cta" style="flex:1;height:46px;">' +
-              icon('bag', 16) +
-              '<span>اطلب الآن وتصفح العروض</span>' +
-              '</button>' +
-              '<button type="button" id="welcome-next-offer-btn" class="secondary-cta" style="height:46px;padding:0 16px;">العرض التالي</button>' +
-              '</div>' +
-              '<div class="welcome-footer-row">' +
-              dotsHtml +
-              '<button type="button" id="welcome-dismiss-btn" style="border:0;background:transparent;color:#5e5e58;font-size:11.5px;font-weight:700;cursor:pointer;">إغلاق</button>' +
-              '</div></div>';
-          } else {
-            var picksHtml = '';
-            if (pickItems.length > 0) {
-              picksHtml =
-                '<div class="welcome-mini-picks">' +
-                pickItems
-                  .map(function (it) {
-                    return (
-                      '<button type="button" class="welcome-mini-pick" data-welcome-product-id="' +
-                      escapeHtml(it.goodsId) +
-                      '">' +
-                      '<img src="' +
-                      escapeHtml(safeImgUrl(it.image)) +
-                      '" alt="' +
-                      escapeHtml(brandClean(it.name)) +
-                      '" referrerpolicy="no-referrer" />' +
-                      '<span class="welcome-mini-pick-price tabular-nums">' +
-                      escapeHtml(formatIqd(itemUnitIqd(it))) +
-                      '</span></button>'
-                    );
-                  })
-                  .join('') +
-                '</div>';
-            }
-            bodyHtml =
-              '<div class="welcome-body">' +
-              '<div>' +
-              '<div class="welcome-kicker-line"><span class="welcome-kicker-bar"></span><span>مختارات متجر فندر المتجددة · بالأسعار الأصلية</span></div>' +
-              '<h2 class="welcome-title">تشكيلات جديدة بالأسعار الأصلية وأقل التكاليف</h2>' +
-              '<p class="welcome-sub">توصيل مجاني لأول 3 طلبات لجميع محافظات العراق — وشارك كودك (' + escapeHtml(myRefCode) + ') لربح 1,500 إلى 3,000 د.ع عن كل صديق بعد تم التسليم.</p></div>' +
-              picksHtml +
-              '<div class="welcome-actions">' +
-              '<button type="button" data-welcome-action="' + (state.cartItems.length > 0 ? 'cart' : 'catalog') + '" class="primary-cta" style="flex:1;height:46px;">' +
-              icon('bag', 16) +
-              '<span>' + (state.cartItems.length > 0 ? 'إكمال طلبي في السلة' : 'تصفح جميع المنتجات') + '</span>' +
-              '</button>' +
-              '<button type="button" id="welcome-next-offer-btn" class="secondary-cta" style="height:46px;padding:0 16px;">العرض التالي</button>' +
-              '</div>' +
-              '<div class="welcome-footer-row">' +
-              dotsHtml +
-              '<button type="button" id="welcome-dismiss-btn" style="border:0;background:transparent;color:#5e5e58;font-size:11.5px;font-weight:700;cursor:pointer;">إغلاق</button>' +
-              '</div></div>';
-          }
+          var isGuestView = !state.authUser;
+          var ctaLabel = isGuestView ? 'إنشاء حساب' : 'حسناً';
 
           els.welcomeModalContent.innerHTML =
-            '<button type="button" id="close-welcome-modal-btn" aria-label="إغلاق النافذة" class="welcome-close-float">' +
+            '<button type="button" id="close-welcome-modal-btn" aria-label="إغلاق" class="welcome-close-float">' +
             icon('x', 18) +
             '</button>' +
-            '<div class="welcome-split">' + visualHtml + bodyHtml + '</div>';
+            '<div class="gift-modal-accent-bar"></div>' +
+            '<div class="gift-modal-body">' +
+            '<span class="gift-modal-kicker">هدية متجر فندر</span>' +
+            '<div class="gift-modal-amount tabular-nums">' +
+            escapeHtml(formatIqd(VNDR_COUPON_DISCOUNT_IQD)) +
+            '</div>' +
+            '<div class="gift-modal-code-box">' +
+            '<span class="gift-modal-code font-latin" dir="ltr">' +
+            escapeHtml(VNDR_COUPON_CODE) +
+            '</span>' +
+            '<button type="button" class="gift-modal-copy-btn copy-small-btn" data-copy-text="' +
+            escapeHtml(VNDR_COUPON_CODE) +
+            '">' +
+            icon('copy', 14) +
+            '<span>نسخ</span></button>' +
+            '</div>' +
+            '<button type="button" id="' +
+            (isGuestView ? 'welcome-guest-signin-btn' : 'welcome-dismiss-btn') +
+            '" class="gift-modal-cta">' +
+            escapeHtml(ctaLabel) +
+            '</button>' +
+            '</div>';
         }
 
         function openReviewModal(orderId, goodsId) {
@@ -28704,20 +28739,7 @@
             }
             return;
           }
-          if (target.closest('#welcome-next-offer-btn')) {
-            var curIdx = SIGNED_IN_WELCOME_OFFERS.indexOf(state.welcomeOfferKey);
-            var nextIdx = (curIdx + 1) % SIGNED_IN_WELCOME_OFFERS.length;
-            state.welcomeOfferKey = SIGNED_IN_WELCOME_OFFERS[nextIdx];
-            renderWelcomeModal();
-            return;
-          }
-          var welcomeDotEl = target.closest('[data-welcome-offer]');
-          if (welcomeDotEl) {
-            var pickOffer = welcomeDotEl.getAttribute('data-welcome-offer');
-            if (pickOffer && SIGNED_IN_WELCOME_OFFERS.indexOf(pickOffer) !== -1) {
-              state.welcomeOfferKey = pickOffer;
-              renderWelcomeModal();
-            }
+          if (target.closest('#welcome-next-offer-btn') || target.closest('[data-welcome-offer]')) {
             return;
           }
           var welcomeProdBtn = target.closest('[data-welcome-product-id]');
@@ -29223,8 +29245,29 @@
             renderCartDrawer();
             return;
           }
+          if (target.closest('#open-switch-promo-btn')) {
+            state.showPromoSwitchInput = !state.showPromoSwitchInput;
+            state.promoError = null;
+            renderCartDrawer();
+            return;
+          }
+          if (target.closest('#switch-promo-btn')) {
+            if (state.pendingSwitchPromo) {
+              state.appliedPromo = state.pendingSwitchPromo;
+              state.pendingSwitchPromo = null;
+              state.showPromoSwitchInput = false;
+              state.promoInput = '';
+              state.promoError = null;
+              persistCart(state.cartItems, true);
+              refreshCartShareUrl();
+              renderCartDrawer();
+            }
+            return;
+          }
           if (target.closest('#remove-promo-btn')) {
             state.appliedPromo = null;
+            state.pendingSwitchPromo = null;
+            state.showPromoSwitchInput = false;
             state.promoError = null;
             persistCart(state.cartItems, true);
             refreshCartShareUrl();
@@ -29563,19 +29606,34 @@
             if (!code) return;
             state.promoInput = code;
             state.promoError = null;
+            state.pendingSwitchPromo = null;
             state.promoValidating = true;
             renderCartDrawer();
 
             validatePromoCodeInFirestore(code)
               .then(function (promoObj) {
+                var activePromo = state.appliedPromo;
+                var conflictsWithActive =
+                  activePromo &&
+                  activePromo.code &&
+                  activePromo.code !== promoObj.code &&
+                  ((activePromo.isReferral && promoObj.isVndr) ||
+                    (activePromo.isVndr && promoObj.isReferral));
+                if (conflictsWithActive) {
+                  state.pendingSwitchPromo = promoObj;
+                  state.promoInput = '';
+                  state.promoError = null;
+                  return;
+                }
                 state.appliedPromo = promoObj;
+                state.pendingSwitchPromo = null;
+                state.showPromoSwitchInput = false;
                 state.promoInput = '';
                 state.promoError = null;
                 persistCart(state.cartItems, true);
                 refreshCartShareUrl();
               })
               .catch(function (err) {
-                state.appliedPromo = null;
                 state.promoError =
                   (err && err.message) ||
                   'كود الخصم غير صالح أو منتهي الصلاحية.';
