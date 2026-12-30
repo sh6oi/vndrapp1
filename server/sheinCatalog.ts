@@ -8,6 +8,8 @@ import {
 import {
   sortBySmartFeedScore,
   sortCategoryCheapAndDiverse,
+  matchesChannelStrictly,
+  filterItemsStrictlyForChannel,
 } from '../shared/smartRanking.ts';
 
 export const SHEIN_IQD_RATE = PRICING_CONFIG.USD_TO_IQD;
@@ -144,6 +146,10 @@ export const CORE_SHEIN_CHANNELS: SheinChannelConfig[] = [
       'ماوس كيبورد قيمنق إضاءة',
       'كاميرا ميكروفون حامل تصوير',
       'شاحن لاسلكي باور بانك',
+      'كابل شحن سريع تايب سي',
+      'سبيكر بلوتوث محمول',
+      'موزع usb هب لابتوب',
+      'ستاند هاتف تابلت مكتب',
     ],
     subcategories: [
       { id: 'earbuds', label: 'سماعات بلوتوث وإيربودز', keyword: 'سماعة بلوتوث لاسلكية إيربودز' },
@@ -164,6 +170,9 @@ export const CORE_SHEIN_CHANNELS: SheinChannelConfig[] = [
       { id: 'ugreen', label: 'UGREEN', keyword: 'UGREEN' },
       { id: 'lenovo', label: 'LENOVO', keyword: 'LENOVO سماعة' },
       { id: 'attack_shark', label: 'ATTACK SHARK', keyword: 'ATTACK SHARK' },
+      { id: 'acer', label: 'ACER', keyword: 'ACER' },
+      { id: 'microwear', label: 'MICROWEAR', keyword: 'MICROWEAR' },
+      { id: 'teckwe', label: 'TECKWE', keyword: 'TECKWE' },
       { id: 'essager', label: 'ESSAGER', keyword: 'ESSAGER' },
       { id: 'hoco', label: 'HOCO', keyword: 'HOCO' },
     ],
@@ -192,29 +201,43 @@ export const CORE_SHEIN_CHANNELS: SheinChannelConfig[] = [
       { id: 'plush', label: 'ألعاب قطنية محشوة', keyword: 'دمية محشوة لعبة قطنية' },
       { id: 'outdoor_toys', label: 'ألعاب حركية وحدائق', keyword: 'ألعاب أطفال خارجية كرة' },
     ],
+    brands: [
+      { id: 'lego', label: 'LEGO', keyword: 'LEGO ألعاب تركيب' },
+      { id: 'minkoja', label: 'MINKOJA', keyword: 'MINKOJA ألعاب' },
+      { id: 'gamesir', label: 'GAMESIR', keyword: 'GAMESIR تحكم' },
+      { id: 'tokqi', label: 'TOKQI', keyword: 'TOKQI لعبة' },
+      { id: 'pokoja_land', label: 'POKOJA LAND', keyword: 'POKOJA LAND ألعاب' },
+    ],
   },
   {
     id: 'home',
     label: 'منزل ومطبخ',
     kind: 'channel',
     keywordsPool: [
-      'منزل ومطبخ تنظيم',
-      'أدوات مطبخ',
-      'ديكور منزلي إضاءة',
-      'مفروشات غرف نوم',
-      'أدوات تخزين منزلية',
+      'أدوات مطبخ وتحضير',
+      'أواني تقديم صحون أكواب',
+      'أغطية سرير مفروشات لحاف',
+      'منظمات مطبخ سلال تخزين',
+      'مناشف حمام أدوات تنظيف',
     ],
     subcategories: [
       { id: 'kitchen_tools', label: 'أدوات مطبخ وتحضير', keyword: 'أدوات مطبخ سيليكون تقطيع' },
-      { id: 'organizers', label: 'منظمات وتخزين منزلي', keyword: 'صندوق تنظيم تخزين ملابس' },
-      { id: 'decor', label: 'ديكور وإضاءة منزلية', keyword: 'ديكور منزلي مصباح لوحة' },
-      { id: 'bedding', label: 'مفروشات ووسائد نوم', keyword: 'طقم سرير مفروشات وسادة' },
+      { id: 'organizers', label: 'منظمات وتخزين مطبخ', keyword: 'منظم أدراج مطبخ سلة تخزين' },
+      { id: 'bedding', label: 'مفروشات وأغطية سرير', keyword: 'طقم سرير مفروشات لحاف' },
       { id: 'serving', label: 'أطقم تقديم وضيافة', keyword: 'صحون تقديم ضيافة صينية' },
       { id: 'coffee_cups', label: 'أكواب قهوة وزجاجيات', keyword: 'كوب قهوة حراري زجاج' },
       { id: 'bath', label: 'مستلزمات حمام ومناشف', keyword: 'منشفة حمام منظم شامبو' },
       { id: 'cleaning', label: 'أدوات تنظيف حديثة', keyword: 'ممسحة فرشاة تنظيف منزل' },
       { id: 'plants', label: 'نباتات صناعية وفازات', keyword: 'نبات صناعي مزهرية ديكور' },
       { id: 'laundry', label: 'مستلزمات غسيل وتجفيف', keyword: 'سلة غسيل شماعات ملابس' },
+    ],
+    brands: [
+      { id: 'choxila', label: 'CHOXILA', keyword: 'CHOXILA مطبخ' },
+      { id: 'cirelle', label: 'CIRELLE', keyword: 'CIRELLE منزل' },
+      { id: 'meoky', label: 'MEOKY', keyword: 'MEOKY كوب' },
+      { id: 'haus_hana', label: 'HAUS HANA', keyword: 'HAUS HANA منزل' },
+      { id: 'disney', label: 'DISNEY', keyword: 'DISNEY مطبخ كوب' },
+      { id: 'shoxil', label: 'SHOXIL', keyword: 'SHOXIL منزل' },
     ],
   },
   {
@@ -239,16 +262,32 @@ export const CORE_SHEIN_CHANNELS: SheinChannelConfig[] = [
       { id: 'hd_mirrors', label: 'مرايا وتحف ديكورية', keyword: 'مرآة ديكور تحف زينة منزلية' },
       { id: 'hd_candles', label: 'شموع ومعطرات منزل', keyword: 'شموع ديكور حامل شموع معطر منزل' },
     ],
+    brands: [
+      { id: 'guanova', label: 'GUANOVA', keyword: 'GUANOVA ديكور' },
+      { id: 'memnun', label: 'MEMNUN', keyword: 'MEMNUN ديكور' },
+      { id: 'glimwiel', label: 'GLIMWIEL', keyword: 'GLIMWIEL ديكور' },
+      { id: 'haus_hana', label: 'HAUS HANA', keyword: 'HAUS HANA ديكور' },
+      { id: 'mehelany', label: 'MEHELANY', keyword: 'MEHELANY ديكور' },
+      { id: 'cirelle', label: 'CIRELLE', keyword: 'CIRELLE ديكور' },
+    ],
   },
   {
     id: 'appliances',
     label: 'أجهزة كهربائية',
     kind: 'channel',
     keywordsPool: [
-      'أجهزة كهربائية منزلية',
-      'خلاط مطحنة كهربائية',
-      'مروحة مكنسة كهربائية صغيرة',
-      'إضاءة ذكية مصباح',
+      'خلاط عصارة كهربائية مطبخ',
+      'مطحنة قهوة ماكينة ساندويتش',
+      'مكنسة كهربائية صغيرة محمولة',
+      'مروحة محمولة مكواة بخار',
+      'غلاية كهربائية إبريق شاي',
+      'مرطب هواء منقي هواء صغير',
+      'مضرب كهربائي خفاقة قهوة',
+      'ميزان مطبخ رقمي كهربائي',
+      'مفرمة كهربائية صغيرة ثوم',
+      'مدفأة صغيرة صانعة وافل',
+      'جهاز إزالة الوبر كهربائي',
+      'electric blender mini vacuum',
     ],
     subcategories: [
       { id: 'blenders', label: 'خلاطات ومحضرات طعام', keyword: 'خلاط عصير كهربائي محمول' },
@@ -260,9 +299,13 @@ export const CORE_SHEIN_CHANNELS: SheinChannelConfig[] = [
       { id: 'smart_plugs', label: 'مقابس وإضاءة ذكية', keyword: 'مصباح استشعار حركة شحن' },
     ],
     brands: [
-      { id: 'sulvgo', label: 'SULVGO', keyword: 'SULVGO' },
-      { id: 'konka', label: 'KONKA', keyword: 'KONKA' },
       { id: 'sokany', label: 'SOKANY', keyword: 'SOKANY' },
+      { id: 'raf', label: 'RAF', keyword: 'RAF أجهزة كهربائية' },
+      { id: 'leviatech', label: 'LEVIATECH', keyword: 'LEVIATECH' },
+      { id: 'teckwe', label: 'TECKWE', keyword: 'TECKWE' },
+      { id: 'cliton', label: 'CLITON', keyword: 'CLITON' },
+      { id: 'konka', label: 'KONKA', keyword: 'KONKA' },
+      { id: 'sulvgo', label: 'SULVGO', keyword: 'SULVGO' },
     ],
   },
   {
@@ -394,6 +437,9 @@ export const CORE_SHEIN_CHANNELS: SheinChannelConfig[] = [
       'أحذية رياضية سنيكرز',
       'أحذية نسائية كعب صندل',
       'أحذية رجالية كاجوال بوت',
+      'صنادل نسائية مسطحة صيفية',
+      'شباشب مريحة للمنزل',
+      'أبوات شتوية نسائية جلد',
     ],
     subcategories: [
       { id: 'sh_sneakers', label: 'أحذية رياضية وسنيكرز', keyword: 'حذاء رياضي سنيكرز مريح' },
@@ -415,9 +461,10 @@ export const CORE_SHEIN_CHANNELS: SheinChannelConfig[] = [
     label: 'حقائب',
     kind: 'channel',
     keywordsPool: [
-      'حقائب يد نسائية',
-      'حقائب ظهر مدرسية جامعة',
-      'حقيبة سفر منظمة محافظ',
+      'حقائب يد نسائية كتف',
+      'حقائب ظهر للجامعة والعمل',
+      'حقيبة كروسبودي محفظة بطاقات',
+      'حقيبة سفر حقيبة مكياج',
     ],
     subcategories: [
       { id: 'bg_handbags', label: 'حقائب يد نسائية', keyword: 'حقيبة يد كتف نسائية أنيقة' },
@@ -485,25 +532,38 @@ export const CORE_SHEIN_CHANNELS: SheinChannelConfig[] = [
     id: 'modest',
     label: 'فساتين وعبايات',
     kind: 'channel',
-    channelId: '1',
-    realCateIds: '1727,2042,4244,4245,3088',
+    keywordsPool: [
+      'عباية نسائية خليجية طويلة',
+      'قفطان جلابية عربية طويلة',
+      'فستان عربي طويل محتشم',
+      'فستان نسائي ماكسي بأكمام طويلة',
+      'فستان سهرة طويل محتشم',
+      'فستان ماكسي نسائي فضفاض',
+      'عباية سوداء مطرزة نسائية',
+      'فستان قفطان رمضان أنيق',
+      'modest maxi dress abaya',
+    ],
     sortKeywordsPool: [
-      'فستان طويل محتشم محجبات',
-      'عباية قفطان نسائي طويل',
-      'شيلة حجاب شيفون قطن',
-      'طقم محجبات محتشم قطعتين',
+      'عباية نسائية خليجية طويلة',
+      'قفطان جلابية عربية طويلة',
+      'فستان عربي طويل محتشم',
+      'فستان نسائي ماكسي',
     ],
     subcategories: [
-      { id: 'md_abayas', label: 'عبايات وقفاطين', keyword: 'عباية فخمة قفطان طويل' },
-      { id: 'md_dresses', label: 'فساتين طويلة محتشمة', keyword: 'فستان طويل محتشم محجبات' },
-      { id: 'md_hijab', label: 'شيلات وحجابات', keyword: 'شيلة حجاب شيفون قطن' },
-      { id: 'md_sets', label: 'بدلات محجبات', keyword: 'طقم محجبات محتشم قطعتين' },
+      { id: 'md_abayas', label: 'عبايات خليجية', keyword: 'عباية نسائية خليجية فخمة' },
+      { id: 'md_kaftans', label: 'قفاطين وجلابيات', keyword: 'قفطان جلابية عربية طويلة' },
+      { id: 'md_dresses', label: 'فساتين طويلة محتشمة', keyword: 'فستان طويل محتشم نسائي' },
+      { id: 'md_evening', label: 'فساتين سهرة عربية', keyword: 'فستان سهرة عربي طويل' },
     ],
     brands: [
-      { id: 'modely', label: 'MODELY', keyword: 'MODELY فستان عباية' },
-      { id: 'najma', label: 'Najma', keyword: 'Najma عباية فستان' },
+      { id: 'al_najma', label: 'Al Najma', keyword: 'Al Najma عباية فستان' },
+      { id: 'modelyn', label: 'MODELYN', keyword: 'MODELYN فستان عباية' },
+      { id: 'feyla', label: 'FEYLA', keyword: 'FEYLA فستان' },
       { id: 'mulvari', label: 'Mulvari', keyword: 'Mulvari فستان' },
-      { id: 'dazy', label: 'DAZY', keyword: 'DAZY فستان طويل' },
+      { id: 'elenzga', label: 'ELENZGA', keyword: 'ELENZGA فستان' },
+      { id: 'yasmyna', label: 'YASMYNA', keyword: 'YASMYNA فستان' },
+      { id: 'rafferiza', label: 'RAFFERIZA', keyword: 'RAFFERIZA فستان' },
+      { id: 'veilorie', label: 'VEILORIE', keyword: 'VEILORIE فستان' },
     ],
   },
   {
@@ -538,6 +598,9 @@ export const CORE_SHEIN_CHANNELS: SheinChannelConfig[] = [
     keywordsPool: [
       'اكسسوارات سيارات',
       'عدة صيانة أدوات يدوية',
+      'منظم سيارة حامل جوال',
+      'مفك براغي كهربائي عدة',
+      'تنظيف السيارة منشفة مكنسة',
     ],
     subcategories: [
       { id: 'au_interior', label: 'إكسسوارات داخلية للسيارة', keyword: 'تنظيم مقاعد إكسسوار سيارة' },
@@ -545,6 +608,12 @@ export const CORE_SHEIN_CHANNELS: SheinChannelConfig[] = [
       { id: 'au_clean', label: 'تنظيف وتلميع السيارات', keyword: 'منشفة تنظيف مكنسة سيارة' },
       { id: 'au_lights', label: 'إضاءة LED للسيارات', keyword: 'شريط إضاءة داخلي للسيارة' },
       { id: 'au_tools', label: 'عدد صيانة وأدوات يدوية', keyword: 'طقم مفكات عدة صيانة' },
+    ],
+    brands: [
+      { id: 'remax', label: 'REMAX', keyword: 'REMAX سيارة' },
+      { id: 'baseus', label: 'BASEUS', keyword: 'BASEUS سيارة' },
+      { id: 'ugreen', label: 'UGREEN', keyword: 'UGREEN سيارة' },
+      { id: 'hoco', label: 'HOCO', keyword: 'HOCO سيارة' },
     ],
   },
   {
@@ -554,6 +623,9 @@ export const CORE_SHEIN_CHANNELS: SheinChannelConfig[] = [
     keywordsPool: [
       'قرطاسية أدوات مكتبية',
       'دفاتر أقلام تنظيم مكتب',
+      'أقلام جل تلوين هايلايتر',
+      'منظم مكتب حامل أقلام',
+      'ستيكرات ملصقات دفاتر',
     ],
     subcategories: [
       { id: 'of_notebooks', label: 'دفاتر ومفكرات', keyword: 'دفتر ملاحظات مذكرة فاخرة' },
@@ -562,6 +634,12 @@ export const CORE_SHEIN_CHANNELS: SheinChannelConfig[] = [
       { id: 'of_stickers', label: 'ستيكرات وواشي تيب', keyword: 'ملصقات ستيكرات تزيين دفاتر' },
       { id: 'of_lamps', label: 'إضاءة دراسة ومكتب', keyword: 'مصباح طاولة مكتب شحن' },
     ],
+    brands: [
+      { id: 'deli', label: 'DELI', keyword: 'DELI قرطاسية' },
+      { id: 'mg', label: 'M&G', keyword: 'M&G أقلام' },
+      { id: 'staedtler', label: 'STAEDTLER', keyword: 'STAEDTLER أقلام' },
+      { id: 'casio', label: 'CASIO', keyword: 'CASIO حاسبة' },
+    ],
   },
   {
     id: 'pets',
@@ -569,6 +647,10 @@ export const CORE_SHEIN_CHANNELS: SheinChannelConfig[] = [
     kind: 'channel',
     keywordsPool: [
       'مستلزمات قطط كلاب حيوانات',
+      'ألعاب قطط كلاب طوق',
+      'سرير قطط وعاء طعام',
+      'فرشاة تنظيف شعر حيوانات',
+      'cat dog pet supplies',
     ],
     subcategories: [
       { id: 'pt_cats', label: 'ألعاب ومستلزمات قطط', keyword: 'ألعاب قطط برج مستلزمات' },
@@ -576,6 +658,12 @@ export const CORE_SHEIN_CHANNELS: SheinChannelConfig[] = [
       { id: 'pt_beds', label: 'أسرّة وحقائب حمل', keyword: 'سرير حقيبة حمل قطط' },
       { id: 'pt_feed', label: 'أطباق طعام ومشربيات', keyword: 'وعاء أكل ماء قطط كلاب' },
       { id: 'pt_care', label: 'فرش تمشيط ونظافة', keyword: 'فرشاة شعر تنظيف حيوانات' },
+    ],
+    brands: [
+      { id: 'petsin', label: 'PETSIN', keyword: 'PETSIN قطط' },
+      { id: 'pawz', label: 'PAWZ', keyword: 'PAWZ حيوانات' },
+      { id: 'catit', label: 'CATIT', keyword: 'CATIT قطط' },
+      { id: 'kong', label: 'KONG', keyword: 'KONG كلاب' },
     ],
   },
 ];
@@ -1169,19 +1257,43 @@ function queryIndexedCatalogFallback(params: {
       return tokens.some((tok) => hay.includes(tok));
     });
     if (matches.length > 0) filtered = matches;
-  } else if (params.channelKey && params.channelKey !== 'all') {
-    const chMatches = allIndexed.filter((it) => {
-      if (it.channelHint === params.channelKey) return true;
-      if (params.brandKey && (it.subBrand || '').toLowerCase() === params.brandKey.toLowerCase()) return true;
-      return false;
+  } else if (params.channelKey && params.channelKey !== 'all' && !params.channelKey.startsWith('trend-')) {
+    let chMatches = allIndexed.filter((it) => {
+      if (!matchesChannelStrictly(it, params.channelKey)) return false;
+      if (params.brandKey && (it.subBrand || '').toLowerCase() !== params.brandKey.toLowerCase()) {
+        return `${it.name} ${it.subBrand || ''}`.toLowerCase().includes(params.brandKey.toLowerCase());
+      }
+      return true;
     });
-    if (chMatches.length >= 8) filtered = chMatches;
+    if (params.subKey) {
+      const chCfg = CORE_SHEIN_CHANNELS.find((c) => c.id === params.channelKey);
+      const subCfg = (chCfg?.subcategories || []).find((s) => s.id === params.subKey);
+      if (subCfg) {
+        const kwTokens = `${subCfg.keyword || ''} ${subCfg.label || ''}`
+          .toLowerCase()
+          .split(/\s+/)
+          .filter((t) => t.length >= 3);
+        if (kwTokens.length > 0) {
+          chMatches = chMatches.filter((it) => {
+            const hay = `${it.name} ${it.categoryName}`.toLowerCase();
+            return kwTokens.some((tok) => hay.includes(tok));
+          });
+        }
+      }
+    }
+    filtered = chMatches;
   }
 
   const sorted = sortCatalogItems(filtered, params.sortMode, params.channelKey);
-  const start = ((Math.max(1, params.page) - 1) * pageSize) % Math.max(1, sorted.length);
+  if (sorted.length === 0) {
+    return { items: [], hasMore: false, totalEstimate: 0 };
+  }
+  const start = (Math.max(1, params.page) - 1) * pageSize;
+  if (start >= sorted.length) {
+    return { items: [], hasMore: false, totalEstimate: sorted.length };
+  }
   const slice = sorted.slice(start, start + pageSize);
-  const hasMore = sorted.length > pageSize && params.page < 200;
+  const hasMore = start + slice.length < sorted.length;
   return {
     items: slice,
     hasMore,
@@ -2804,10 +2916,12 @@ async function fetchKeywordCategoryPage(
   const items = await normalizeRawCatalogItemsWithRealPrices(selectedRaw, channel.id);
   indexProducts(items);
 
+  const cooldownNow = items.length === 0 && isSheinCooldownActive();
   return {
     items,
-    hasMore: items.length > 0 && page < 5000,
+    hasMore: (items.length > 0 || cooldownNow) && page < 5000,
     totalEstimate,
+    ...(cooldownNow ? { cooldown: true } : {}),
   };
 }
 
@@ -2956,24 +3070,25 @@ function setBoundedDiversePoolCacheEntry(
   });
 }
 
-function buildDiverseCategoryKeywords(
+function buildDiverseCategoryJobs(
   channelConfig: SheinChannelConfig,
   subConfig?: SheinSubcategoryConfig,
   brandConfig?: SheinBrandConfig,
   brandKey = '',
   batchIndex = 1
-): string[] {
+): Array<{ kw: string; subPage: number }> {
+  const safeBatch = Math.max(1, batchIndex);
   if (brandKey) {
     const baseBrand = brandConfig?.keyword || `${brandKey} ${channelConfig.id === 'all' ? '' : channelConfig.label}`.trim();
-    if (subConfig?.keyword) return [`${brandConfig?.label || brandKey} ${subConfig.keyword}`];
-    return [baseBrand];
+    const kw = subConfig?.keyword ? `${brandConfig?.label || brandKey} ${subConfig.keyword}` : baseBrand;
+    return [{ kw, subPage: ((safeBatch - 1) % 20) + 1 }];
   }
   if (subConfig?.keyword) {
-    return [subConfig.keyword];
+    return [{ kw: subConfig.keyword, subPage: ((safeBatch - 1) % 20) + 1 }];
   }
   const kwList: string[] = [];
   const seenKw = new Set<string>();
-  const pushUnique = (raw: string) => {
+  const pushUnique = (raw?: string) => {
     const clean = String(raw || '').trim();
     if (!clean) return;
     const norm = clean.toLowerCase();
@@ -2981,25 +3096,23 @@ function buildDiverseCategoryKeywords(
     seenKw.add(norm);
     kwList.push(clean);
   };
-  for (const sub of channelConfig.subcategories || []) {
-    pushUnique(sub.keyword);
-  }
-  for (const kw of channelConfig.keywordsPool || []) {
-    pushUnique(kw);
-  }
-  for (const kw of channelConfig.sortKeywordsPool || []) {
-    pushUnique(kw);
-  }
+  for (const sub of channelConfig.subcategories || []) pushUnique(sub.keyword);
+  for (const kw of channelConfig.keywordsPool || []) pushUnique(kw);
+  for (const kw of channelConfig.sortKeywordsPool || []) pushUnique(kw);
+  for (const br of channelConfig.brands || []) pushUnique(br.keyword);
   if (kwList.length === 0) pushUnique(channelConfig.label);
 
-  // Pick up to 6 distinct keywords per batch, rotating across batches for deep pagination variety
+  // Pick up to 6 distinct keywords per batch, tracking each keyword's true pass number
+  // so rotated keywords ALWAYS start on page 1 instead of skipping ahead or overshooting!
   const perBatch = Math.min(6, kwList.length);
-  const offset = ((Math.max(1, batchIndex) - 1) * perBatch) % kwList.length;
-  const picked: string[] = [];
+  const rawStart = (safeBatch - 1) * perBatch;
+  const jobs: Array<{ kw: string; subPage: number }> = [];
   for (let i = 0; i < perBatch; i++) {
-    picked.push(kwList[(offset + i) % kwList.length]);
+    const idx = (rawStart + i) % kwList.length;
+    const pass = Math.floor((rawStart + i) / kwList.length) + 1;
+    jobs.push({ kw: kwList[idx], subPage: ((pass - 1) % 20) + 1 });
   }
-  return picked;
+  return jobs;
 }
 
 async function fetchOrBuildCheapDiversePool(params: {
@@ -3010,17 +3123,20 @@ async function fetchOrBuildCheapDiversePool(params: {
   batchIndex: number;
 }): Promise<{ items: LiveSheinCatalogItem[]; totalEstimate: number }> {
   const { channelConfig, subConfig, brandConfig, brandKey, batchIndex } = params;
-  const poolKey = `${channelConfig.id}::${subConfig?.id || ''}::${brandKey.toLowerCase()}::b${batchIndex}`;
+  const poolKey = `${channelConfig.id}::${subConfig?.id || ''}::${brandKey.toLowerCase()}::b${batchIndex}::endless_v5`;
   const now = Date.now();
   const cached = categoryDiversePoolCache.get(poolKey);
   if (cached && now < cached.expiresAt) {
     if (now >= cached.freshUntil && !inflightDiversePools.has(poolKey) && !isSheinCooldownActive()) {
       void fetchOrBuildCheapDiversePoolFresh(params, poolKey).catch(() => {});
     }
-    const synced = applySyncedStockToItems(cached.items);
+    const strictlyFiltered = filterItemsStrictlyForChannel(
+      applySyncedStockToItems(cached.items),
+      channelConfig.id
+    );
     return {
-      items: sortCategoryCheapAndDiverse(synced, { channelHint: channelConfig.id, minGap: 5 }),
-      totalEstimate: cached.totalEstimate,
+      items: sortCategoryCheapAndDiverse(strictlyFiltered, { channelHint: channelConfig.id, minGap: 5 }),
+      totalEstimate: strictlyFiltered.length > 0 ? Math.max(cached.totalEstimate, strictlyFiltered.length) : 0,
     };
   }
   return fetchOrBuildCheapDiversePoolFresh(params, poolKey);
@@ -3041,66 +3157,70 @@ async function fetchOrBuildCheapDiversePoolFresh(
 
   const work = (async () => {
     const { channelConfig, subConfig, brandConfig, brandKey, batchIndex } = params;
-    const keywords = buildDiverseCategoryKeywords(
+    const jobs = buildDiverseCategoryJobs(
       channelConfig,
       subConfig,
       brandConfig,
       brandKey,
       batchIndex
     );
-    const subPage = Math.max(1, ((batchIndex - 1) % 12) + 1);
+    const flowSubPage = Math.max(1, ((batchIndex - 1) % 30) + 1);
     const seenIds = new Set<string>();
     const combinedRaw: Record<string, unknown>[] = [];
     let totalEstimate = 50000;
 
-    // Fetch multiple distinct subcategories/keywords IN PARALLEL using DEFAULT/RELEVANCE sort (never price_asc!)
-    const fetchJobs: Promise<void>[] = keywords.map(async (kw) => {
+    // Run keyword queries in gentle waves of 3 (WAF-friendly) and stop early if cooldown activates
+    const WAVE_SIZE = 3;
+    for (let w = 0; w < jobs.length; w += WAVE_SIZE) {
+      if (isSheinCooldownActive()) break;
+      const wave = jobs.slice(w, w + WAVE_SIZE);
+      await Promise.allSettled(
+        wave.map(async ({ kw, subPage }) => {
+          try {
+            const res = await fetchRawKeywordProducts(
+              kw,
+              subPage,
+              'default',
+              jobs.length >= 4 ? 40 : 60,
+              true
+            );
+            if (res.totalEstimate > 0) {
+              totalEstimate = Math.max(totalEstimate, res.totalEstimate);
+            }
+            for (const r of res.rawProducts) {
+              const gid = String(r.goods_id ?? '').trim();
+              if (!/^\d{4,20}$/.test(gid) || seenIds.has(gid)) continue;
+              seenIds.add(gid);
+              combinedRaw.push(r);
+            }
+          } catch {
+            // Ignore single subcategory hiccup so remaining subcategories still populate diverse pool
+          }
+        })
+      );
+    }
+
+    // For channel departments with native SHEIN channelId (women, men, kids, etc.), mix in flow items too
+    if (!subConfig && !brandKey && channelConfig.channelId && !isSheinCooldownActive()) {
       try {
-        const res = await fetchRawKeywordProducts(
-          kw,
-          subPage,
-          'default',
-          keywords.length >= 4 ? 40 : 60,
+        const flowRaw = await fetchInformationFlowRawProducts(
+          channelConfig.channelId,
+          channelConfig.realCateIds || '',
+          0,
+          flowSubPage,
+          48,
           true
         );
-        if (res.totalEstimate > 0) {
-          totalEstimate = Math.max(totalEstimate, res.totalEstimate);
-        }
-        for (const r of res.rawProducts) {
+        for (const r of flowRaw) {
           const gid = String(r.goods_id ?? '').trim();
           if (!/^\d{4,20}$/.test(gid) || seenIds.has(gid)) continue;
           seenIds.add(gid);
           combinedRaw.push(r);
         }
       } catch {
-        // Ignore single subcategory hiccup so remaining subcategories still populate diverse pool
+        // non-fatal
       }
-    });
-
-    // For channel departments with native SHEIN channelId (women, men, kids, etc.), mix in flow items too
-    if (!subConfig && !brandKey && channelConfig.channelId && !isSheinCooldownActive()) {
-      fetchJobs.push(
-        fetchInformationFlowRawProducts(
-          channelConfig.channelId,
-          channelConfig.realCateIds || '',
-          0,
-          subPage,
-          48,
-          true
-        )
-          .then((flowRaw) => {
-            for (const r of flowRaw) {
-              const gid = String(r.goods_id ?? '').trim();
-              if (!/^\d{4,20}$/.test(gid) || seenIds.has(gid)) continue;
-              seenIds.add(gid);
-              combinedRaw.push(r);
-            }
-          })
-          .catch(() => {})
-      );
     }
-
-    await Promise.allSettled(fetchJobs);
 
     // Cap raw normalization batch to preserve fast mobile response & stay gentle on SHEIN API
     const cappedRaw = combinedRaw.slice(0, 220);
@@ -3109,12 +3229,13 @@ async function fetchOrBuildCheapDiversePoolFresh(
       : [];
     if (normalized.length > 0) {
       indexProducts(normalized);
+      normalized = filterItemsStrictlyForChannel(normalized, channelConfig.id);
       normalized = await verifyItemsLiveStockFast(normalized, 650, 20);
       scheduleBackgroundStockVerification(normalized, 16, 40);
     }
 
-    // Seed additional cached items from liveProductIndex for batch 1 when browsing full department
-    // so variety is rich immediately even if one live SHEIN call timed out
+    // Seed additional strictly matching cached items from liveProductIndex for batch 1
+    // so variety is rich immediately while keeping 100% category purity
     const mergedMap = new Map<string, LiveSheinCatalogItem>();
     for (const it of normalized) {
       if (brandKey && !it.subBrand) {
@@ -3123,8 +3244,9 @@ async function fetchOrBuildCheapDiversePoolFresh(
       mergedMap.set(it.goodsId, it);
     }
     if (!subConfig && !brandKey && batchIndex === 1) {
-      const idxMatches = applySyncedStockToItems(
-        Array.from(liveProductIndex.values()).filter((it) => it.channelHint === channelConfig.id)
+      const idxMatches = filterItemsStrictlyForChannel(
+        applySyncedStockToItems(Array.from(liveProductIndex.values())),
+        channelConfig.id
       );
       for (const it of idxMatches) {
         if (!mergedMap.has(it.goodsId)) {
@@ -3159,7 +3281,7 @@ async function fetchCheapDiverseCategoryPage(params: {
   brandConfig?: SheinBrandConfig;
   brandKey: string;
   safePage: number;
-}): Promise<{ items: LiveSheinCatalogItem[]; hasMore: boolean; totalEstimate: number }> {
+}): Promise<{ items: LiveSheinCatalogItem[]; hasMore: boolean; totalEstimate: number; cooldown?: boolean }> {
   const PAGE_SIZE = 60;
   const { channelConfig, subConfig, brandConfig, brandKey, safePage } = params;
 
@@ -3177,13 +3299,16 @@ async function fetchCheapDiverseCategoryPage(params: {
     return {
       items: slice,
       hasMore: slice.length > 0 && safePage < 5000,
-      totalEstimate: Math.max(primaryPool.totalEstimate, primaryPool.items.length),
+      totalEstimate: Math.max(50000, primaryPool.totalEstimate, primaryPool.items.length),
     };
   }
 
-  // Deep pagination: fetch next diverse batch across rotated subcategories (still default sort!)
+  // Deep pagination: ALWAYS reset offset within each rotated batch (fixes cutoff bug!)
   const poolLen = Math.max(PAGE_SIZE, primaryPool.items.length);
-  const batchIndex = Math.floor((start - poolLen) / 140) + 2;
+  const deepPageIdx = Math.max(0, Math.floor((start - poolLen) / PAGE_SIZE));
+  const batchIndex = Math.floor(deepPageIdx / 2) + 2;
+  const offsetInBatch = (deepPageIdx % 2) * PAGE_SIZE;
+
   const nextPool = await fetchOrBuildCheapDiversePool({
     channelConfig,
     subConfig,
@@ -3191,12 +3316,67 @@ async function fetchCheapDiverseCategoryPage(params: {
     brandKey,
     batchIndex,
   });
-  const localStart = (start - poolLen) % Math.max(1, nextPool.items.length);
-  const slice = nextPool.items.slice(localStart, localStart + PAGE_SIZE);
+
+  const seen = new Set<string>();
+  const collected: LiveSheinCatalogItem[] = [];
+  const pushUnique = (list: LiveSheinCatalogItem[]) => {
+    for (const it of list) {
+      if (it && it.goodsId && !seen.has(it.goodsId)) {
+        seen.add(it.goodsId);
+        collected.push(it);
+      }
+    }
+  };
+
+  if (offsetInBatch < nextPool.items.length) {
+    pushUnique(nextPool.items.slice(offsetInBatch, offsetInBatch + PAGE_SIZE));
+  }
+
+  // If this deep batch slice is smaller than a full page, seamlessly top up from
+  // rotated live SHEIN keyword pages (still strictly filtered to this exact department!)
+  if (collected.length < 40 && !isSheinCooldownActive()) {
+    try {
+      const kwPage = await fetchKeywordCategoryPage(
+        channelConfig,
+        safePage,
+        true,
+        subConfig?.keyword,
+        'default',
+        80
+      );
+      const filtered = filterItemsStrictlyForChannel(kwPage.items, channelConfig.id);
+      pushUnique(filtered);
+    } catch {
+      // ignore single fetch failure
+    }
+  }
+  if (collected.length < 30 && !isSheinCooldownActive()) {
+    try {
+      const extraPool = await fetchOrBuildCheapDiversePool({
+        channelConfig,
+        subConfig,
+        brandConfig,
+        brandKey,
+        batchIndex: batchIndex + 1,
+      });
+      pushUnique(extraPool.items);
+    } catch {
+      // ignore
+    }
+  }
+
+  const finalSlice = sortCategoryCheapAndDiverse(collected, {
+    channelHint: channelConfig.id,
+    minGap: 5,
+  }).slice(0, PAGE_SIZE);
+
+  // Never permanently kill infinite scroll when SHEIN is only in a brief WAF cooldown!
+  const cooldownNow = finalSlice.length === 0 && isSheinCooldownActive();
   return {
-    items: slice,
-    hasMore: slice.length > 0 && safePage < 5000,
-    totalEstimate: Math.max(primaryPool.totalEstimate, nextPool.totalEstimate),
+    items: finalSlice,
+    hasMore: (finalSlice.length > 0 || cooldownNow) && safePage < 5000,
+    totalEstimate: Math.max(50000, primaryPool.totalEstimate, nextPool.totalEstimate),
+    ...(cooldownNow ? { cooldown: true } : {}),
   };
 }
 
@@ -3211,6 +3391,7 @@ async function computeSheinCatalogPage(params: {
   items: LiveSheinCatalogItem[];
   hasMore: boolean;
   totalEstimate: number;
+  cooldown?: boolean;
 }> {
   const { channelKey, subKey, brandKey, sortMode, safePage, cacheKey } = params;
   const existingInflight = inflightPageRequests.get(cacheKey);
@@ -3223,6 +3404,7 @@ async function computeSheinCatalogPage(params: {
       items: LiveSheinCatalogItem[];
       hasMore: boolean;
       totalEstimate: number;
+      cooldown?: boolean;
     };
 
     if (channelKey.startsWith('trend-')) {
@@ -3444,33 +3626,77 @@ async function computeSheinCatalogPage(params: {
       }
     }
 
+    // Strictly filter to products belonging to the selected category (never leak unrelated items)
+    if (channelKey && channelKey !== 'all' && !channelKey.startsWith('trend-')) {
+      result.items = filterItemsStrictlyForChannel(result.items, channelKey);
+    }
+
     result.items = await verifyItemsLiveStockFast(result.items, 650, 16);
     scheduleBackgroundStockVerification(result.items, 16, 32);
 
-    // If <4 stock filtering reduced a page too sharply, top it up cleanly from endless SHEIN flow
-    if (result.items.length < 10 && safePage < 5000 && !isSheinCooldownActive()) {
+    // Low-stock top-up: ONLY pull from the same category (NEVER random unrelated flows!)
+    if (
+      result.items.length < 10 &&
+      safePage < 5000 &&
+      !isSheinCooldownActive() &&
+      channelKey !== 'all' &&
+      !channelKey.startsWith('trend-')
+    ) {
+      try {
+        const chCfgTop = CORE_SHEIN_CHANNELS.find((c) => c.id === channelKey);
+        if (chCfgTop) {
+          const existingIds = new Set(result.items.map((x) => x.goodsId));
+          let supItems: LiveSheinCatalogItem[] = [];
+          if (chCfgTop.channelId) {
+            const supRaw = await fetchInformationFlowRawProducts(
+              chCfgTop.channelId,
+              chCfgTop.realCateIds || '',
+              0,
+              safePage + 1,
+              60,
+              true
+            );
+            supItems = await normalizeRawCatalogItemsWithRealPrices(
+              supRaw.filter((r) => !existingIds.has(String(r.goods_id ?? '').trim())).slice(0, 48),
+              channelKey
+            );
+          } else if (chCfgTop.keywordsPool && chCfgTop.keywordsPool.length > 0) {
+            const kwTop = chCfgTop.keywordsPool[(safePage) % chCfgTop.keywordsPool.length];
+            const supKw = await fetchRawKeywordProducts(kwTop, safePage + 1, 'default', 48, true);
+            supItems = await normalizeRawCatalogItemsWithRealPrices(
+              supKw.rawProducts.filter((r) => !existingIds.has(String(r.goods_id ?? '').trim())).slice(0, 48),
+              channelKey
+            );
+          }
+          supItems = filterItemsStrictlyForChannel(supItems, channelKey);
+          const supVerified = await verifyItemsLiveStockFast(supItems, 650, 16);
+          scheduleBackgroundStockVerification(supVerified, 16, 24);
+          for (const it of supVerified) {
+            if (!existingIds.has(it.goodsId)) {
+              existingIds.add(it.goodsId);
+              result.items.push(it);
+            }
+          }
+          if (result.items.length > 0) {
+            result.hasMore = safePage < 5000;
+          }
+        }
+      } catch {
+        // Keep primary result
+      }
+    } else if (
+      result.items.length < 10 &&
+      channelKey === 'all' &&
+      safePage < 5000 &&
+      !isSheinCooldownActive()
+    ) {
       try {
         const flowCh = ENDLESS_FLOW_CHANNEL_IDS[(safePage - 1) % ENDLESS_FLOW_CHANNEL_IDS.length];
-        const supRaw = await fetchInformationFlowRawProducts(
-          channelKey === 'women' || channelKey === 'modest'
-            ? '1'
-            : channelKey === 'men'
-              ? '2'
-              : channelKey === 'kids'
-                ? '3'
-                : channelKey === 'plussize'
-                  ? '4'
-                  : flowCh,
-          '',
-          0,
-          safePage + 1,
-          60,
-          true
-        );
+        const supRaw = await fetchInformationFlowRawProducts(flowCh, '', 0, safePage + 1, 60, true);
         const existingIds = new Set(result.items.map((x) => x.goodsId));
         const supNormalized = await normalizeRawCatalogItemsWithRealPrices(
           supRaw.filter((r) => !existingIds.has(String(r.goods_id ?? '').trim())).slice(0, 48),
-          channelKey
+          'all'
         );
         const supVerified = await verifyItemsLiveStockFast(supNormalized, 650, 16);
         scheduleBackgroundStockVerification(supVerified, 16, 24);
@@ -3488,7 +3714,7 @@ async function computeSheinCatalogPage(params: {
       }
     }
 
-    // Fallback to persisted/indexed catalog when SHEIN is temporarily cooling down or rate-limited
+    // Fallback to strictly filtered indexed catalog when SHEIN is temporarily cooling down or rate-limited
     if (result.items.length === 0) {
       const idxFallback = queryIndexedCatalogFallback({
         channelKey,
@@ -3532,7 +3758,7 @@ function scheduleNextCatalogPagePrefetch(params: {
 }): void {
   const { channelKey, subKey, brandKey, sortMode, nextPage } = params;
   if (nextPage > 100 || isSheinCooldownActive()) return;
-  const nextCacheKey = `${channelKey}::${subKey}::${brandKey.toLowerCase()}::${sortMode}::${nextPage}`;
+  const nextCacheKey = `${channelKey}::${subKey}::${brandKey.toLowerCase()}::${sortMode}::${nextPage}::endless_v5`;
   const existing = pageCache.get(nextCacheKey);
   if (existing && Date.now() < existing.freshUntil) return;
   if (inflightPageRequests.has(nextCacheKey)) return;
@@ -3578,7 +3804,7 @@ export async function fetchSheinCatalogPage(params: {
   const subKey = (params.sub || '').trim();
   const brandKey = (params.brand || '').trim();
   const sortMode = normalizeCatalogSortMode(params.sort);
-  const cacheKey = `${channelKey}::${subKey}::${brandKey.toLowerCase()}::${sortMode}::${safePage}`;
+  const cacheKey = `${channelKey}::${subKey}::${brandKey.toLowerCase()}::${sortMode}::${safePage}::endless_v5`;
 
   const now = Date.now();
   const cached = pageCache.get(cacheKey);
@@ -3604,7 +3830,10 @@ export async function fetchSheinCatalogPage(params: {
         nextPage: safePage + 1,
       });
     }
-    const immediateItems = applySyncedStockToItems(cached.value.items);
+    const immediateItems =
+      channelKey && channelKey !== 'all' && !channelKey.startsWith('trend-')
+        ? filterItemsStrictlyForChannel(applySyncedStockToItems(cached.value.items), channelKey)
+        : applySyncedStockToItems(cached.value.items);
     return {
       ...cached.value,
       items: sortCatalogItems(immediateItems, sortMode, channelKey),

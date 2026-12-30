@@ -41,7 +41,7 @@
     <link rel="preconnect" href="https://securetoken.googleapis.com" crossorigin />
     <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Playfair+Display:ital,wght@1,500;1,600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
       rel="stylesheet"
     />
     <style>
@@ -988,8 +988,11 @@
       }
 
       .dept-tab {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
         height: 38px;
-        padding: 0 16px;
+        padding: 0 15px;
         border-radius: 12px;
         border: 0;
         background: var(--surface-muted);
@@ -1000,6 +1003,13 @@
         flex-shrink: 0;
         cursor: pointer;
         transition: background-color 0.15s ease, color 0.15s ease;
+      }
+
+      .dept-tab svg {
+        width: 14px;
+        height: 14px;
+        stroke-width: 1.85;
+        flex-shrink: 0;
       }
 
       .dept-tab:hover {
@@ -1075,56 +1085,256 @@
         border-color: var(--ink);
       }
 
-      .brands-strip {
-        display: flex;
-        align-items: center;
-        gap: 7px;
-        overflow-x: auto;
-        padding: 7px 0 3px;
-        border-top: 1px dashed #ecece4;
-        scrollbar-width: none;
+      @keyframes vndrBrandsReveal {
+        from {
+          opacity: 0;
+          transform: translateY(6px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
       }
 
-      .brands-strip::-webkit-scrollbar {
-        display: none;
+      .brands-strip {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        margin: 10px 0 4px;
+        padding: 12px 14px 13px;
+        border-radius: 16px;
+        background: linear-gradient(135deg, #111110 0%, #191916 58%, #111110 100%);
+        border: 1px solid rgba(250, 204, 21, 0.28);
+        box-shadow: 0 10px 26px rgba(13, 13, 13, 0.14);
+        overflow: hidden;
+      }
+
+      .brands-strip.brands-animate {
+        animation: vndrBrandsReveal 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .brands-strip.brands-animate {
+          animation: none;
+        }
+      }
+
+      .brands-showcase-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        min-width: 0;
+      }
+
+      .brands-showcase-title-wrap {
+        display: flex;
+        align-items: baseline;
+        flex-wrap: wrap;
+        gap: 6px 10px;
+        min-width: 0;
       }
 
       .brands-label {
-        font-size: 11.5px;
-        font-weight: 700;
-        color: #5e5e58;
+        font-size: 13.5px;
+        font-weight: 800;
+        color: #ffffff;
         white-space: nowrap;
         flex-shrink: 0;
         display: inline-flex;
         align-items: center;
-        gap: 5px;
+        gap: 6px;
+        letter-spacing: -0.01em;
       }
 
-      .brand-filter-btn {
+      .brands-label svg {
+        color: #facc15;
+      }
+
+      .brands-showcase-sub {
+        font-size: 11.5px;
+        font-weight: 500;
+        color: rgba(255, 255, 255, 0.68);
+        white-space: nowrap;
+      }
+
+      .brands-reset-link {
         height: 30px;
-        padding: 0 11px;
+        padding: 0 12px;
         border-radius: 8px;
-        border: 1px solid #d9d9cf;
-        background: #fafaf7;
-        color: #1c1c19;
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        background: rgba(255, 255, 255, 0.06);
+        color: #f5f5f0;
         font-size: 11.5px;
         font-weight: 700;
-        letter-spacing: 0.02em;
         white-space: nowrap;
         flex-shrink: 0;
         cursor: pointer;
-        transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+        transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+      }
+
+      .brands-reset-link:hover {
+        background: rgba(255, 255, 255, 0.14);
+        border-color: rgba(250, 204, 21, 0.55);
+      }
+
+      .brands-reset-link.is-filtering {
+        background: #facc15;
+        color: #0d0d0d;
+        border-color: #facc15;
+      }
+
+      .brands-track {
+        display: flex;
+        align-items: stretch;
+        gap: 9px;
+        overflow-x: auto;
+        padding: 2px 2px 4px;
+        scrollbar-width: none;
+        scroll-snap-type: x proximity;
+        -webkit-overflow-scrolling: touch;
+      }
+
+      .brands-track::-webkit-scrollbar {
+        display: none;
+      }
+
+      .brand-filter-btn {
+        scroll-snap-align: start;
+        min-width: 96px;
+        max-width: 118px;
+        min-height: 98px;
+        padding: 9px 9px 8px;
+        border-radius: 12px;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        background: rgba(255, 255, 255, 0.06);
+        color: #ffffff;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-start;
+        gap: 6px;
+        text-align: center;
+        flex-shrink: 0;
+        cursor: pointer;
+        transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
       }
 
       .brand-filter-btn:hover {
-        border-color: #0d0d0d;
-        background: #ffffff;
+        transform: translateY(-2px);
+        background: rgba(255, 255, 255, 0.12);
+        border-color: rgba(250, 204, 21, 0.65);
+      }
+
+      .brand-filter-btn:focus-visible {
+        outline: 2px solid #facc15;
+        outline-offset: 2px;
       }
 
       .brand-filter-btn.active {
+        background: #facc15;
+        color: #0d0d0d;
+        border-color: #facc15;
+        transform: translateY(-2px);
+      }
+
+      .brand-tile-media {
+        position: relative;
+        width: 50px;
+        height: 50px;
+        border-radius: 10px;
+        overflow: hidden;
+        background: #232320;
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+      }
+
+      .brand-filter-btn.active .brand-tile-media {
         background: #0d0d0d;
-        color: #facc15;
         border-color: #0d0d0d;
+      }
+
+      .brand-tile-media img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+        background: #ffffff;
+      }
+
+      .brand-tile-monogram {
+        width: 100%;
+        height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-family: 'Plus Jakarta Sans', sans-serif;
+        font-size: 16px;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+        color: #facc15;
+        background: linear-gradient(145deg, #272723 0%, #151513 100%);
+      }
+
+      .brand-filter-btn.active .brand-tile-monogram {
+        color: #facc15;
+        background: #0d0d0d;
+      }
+
+      .brand-tile-name {
+        font-size: 11.5px;
+        font-weight: 800;
+        letter-spacing: 0.02em;
+        line-height: 1.2;
+        color: #ffffff;
+        max-width: 100%;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .brand-filter-btn.active .brand-tile-name {
+        color: #0d0d0d;
+      }
+
+      .brand-tile-meta {
+        font-size: 10px;
+        font-weight: 600;
+        line-height: 1.1;
+        color: rgba(255, 255, 255, 0.62);
+        max-width: 100%;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .brand-filter-btn.active .brand-tile-meta {
+        color: rgba(13, 13, 13, 0.78);
+      }
+
+      @media (max-width: 640px) {
+        .brands-strip {
+          padding: 11px 11px 12px;
+          border-radius: 14px;
+        }
+        .brands-showcase-sub {
+          display: none;
+        }
+        .brand-filter-btn {
+          min-width: 88px;
+          max-width: 108px;
+          min-height: 92px;
+          padding: 8px 7px 7px;
+        }
+        .brand-tile-media {
+          width: 46px;
+          height: 46px;
+        }
       }
 
       .product-brand-badge {
@@ -1205,331 +1415,220 @@
         gap: 14px;
       }
 
-      .hero-bento {
-        display: grid;
-        grid-template-columns: 1fr;
-        gap: 10px;
-      }
-
-      @media (min-width: 700px) and (max-width: 1023px) {
-        .hero-bento {
-          grid-template-columns: repeat(2, minmax(0, 1fr));
-          gap: 12px;
-        }
-        .hero-main-card {
-          grid-column: 1 / -1;
-          order: -1;
-        }
-      }
-
-      @media (min-width: 1024px) {
-        .hero-bento {
-          grid-template-columns: 224px minmax(0, 1fr) 224px;
-          gap: 14px;
-          align-items: stretch;
-        }
-      }
-
-      .hero-side-col {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 8px;
-      }
-
-      @media (min-width: 1024px) {
-        .hero-side-col {
-          display: flex;
-          flex-direction: column;
-          justify-content: space-between;
-          gap: 10px;
-        }
-      }
-
-      .hero-mini-card {
+      /* Editorial Full-Bleed Hero Slider (3 Slides — Warm Luxury VNDR Aesthetic) */
+      .hero-editorial-slider {
         position: relative;
         width: 100%;
-        min-height: 74px;
-        padding: 8px 10px;
-        border-radius: 14px;
-        border: 1px solid #e4e4dc;
-        background: #ffffff;
-        color: var(--ink);
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        text-align: right;
-        cursor: pointer;
+        border-radius: 20px;
         overflow: hidden;
-        transition: border-color 0.18s ease, transform 0.18s ease, background-color 0.18s ease;
+        background: #141414;
+        border: 1px solid rgba(250, 204, 21, 0.22);
+        box-shadow: 0 18px 44px rgba(14, 12, 10, 0.16);
+        isolation: isolate;
+        touch-action: pan-y;
+        user-select: none;
       }
 
-      .hero-mini-card:hover {
-        border-color: var(--ink);
-        transform: translateY(-1px);
+      .hero-editorial-track {
+        display: flex;
+        width: 100%;
+        direction: ltr;
+        transition: transform 0.52s cubic-bezier(0.22, 1, 0.36, 1);
+        will-change: transform;
       }
 
-      .hero-mini-card.is-gold {
-        background: linear-gradient(135deg, #fdf9ec 0%, #faf1d6 100%);
-        border-color: #e6c364;
-      }
-
-      .hero-mini-card.is-dark {
-        background: linear-gradient(135deg, #861626 0%, #5c0d19 100%);
-        border-color: rgba(245, 200, 76, 0.36);
-        color: #ffffff;
-      }
-
-      .hero-mini-thumb {
-        width: 50px;
-        height: 54px;
-        border-radius: 10px;
-        object-fit: cover;
-        flex-shrink: 0;
-        background: #f2f2ec;
-        border: 1px solid rgba(13, 13, 13, 0.08);
-      }
-
-      .hero-mini-icon-box {
-        width: 44px;
-        height: 44px;
-        border-radius: 10px;
+      .hero-editorial-slide {
+        position: relative;
+        flex: 0 0 100%;
+        width: 100%;
+        min-height: 290px;
+        direction: rtl;
         display: flex;
         align-items: center;
         justify-content: center;
-        flex-shrink: 0;
-      }
-
-      .hero-mini-title {
-        font-size: 12.5px;
-        font-weight: 700;
-        line-height: 1.3;
-      }
-
-      .hero-mini-sub {
-        margin-top: 2px;
-        font-size: 11px;
-        color: #6b6b64;
-        line-height: 1.3;
-      }
-
-      .hero-mini-card.is-dark .hero-mini-sub {
-        color: #d4d4ce;
-      }
-
-      @media (max-width: 699px) {
-        .hero-mini-card {
-          flex-direction: column;
-          align-items: center;
-          text-align: center;
-          padding: 9px 6px;
-          gap: 6px;
-        }
-        .hero-mini-thumb {
-          width: 46px;
-          height: 46px;
-          border-radius: 10px;
-        }
-        .hero-mini-icon-box {
-          width: 38px;
-          height: 38px;
-        }
-        .hero-mini-title {
-          font-size: 11px;
-        }
-        .hero-mini-sub {
-          display: none;
-        }
-      }
-
-      .hero-main-card {
-        position: relative;
-        border-radius: 18px;
-        background:
-          radial-gradient(circle at 18% 20%, rgba(245, 200, 76, 0.2), transparent 52%),
-          radial-gradient(circle at 85% 85%, rgba(159, 27, 44, 0.24), transparent 50%),
-          linear-gradient(135deg, #091a11 0%, #112d1f 58%, #1a1f16 100%);
-        border: 1px solid rgba(245, 200, 76, 0.42);
-        color: #ffffff;
-        padding: 20px 44px 36px;
-        min-height: 244px;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 18px;
+        padding: 36px 24px 48px;
+        text-align: center;
         overflow: hidden;
-        box-shadow: 0 14px 36px rgba(9, 26, 17, 0.18);
-      }
-
-      .hero-holiday-bg {
-        position: absolute;
-        top: 0;
-        right: 0;
-        bottom: 0;
-        left: 0;
-        inset: 0;
-        width: 100%;
-        height: 100%;
-        object-fit: cover;
-        object-position: left center;
-        z-index: 0;
-        opacity: 0.9;
-        pointer-events: none;
-      }
-
-      .hero-holiday-scrim {
-        position: absolute;
-        top: 0;
-        right: 0;
-        bottom: 0;
-        left: 0;
-        inset: 0;
-        z-index: 1;
-        background: linear-gradient(
-          270deg,
-          rgba(8, 23, 15, 0.94) 0%,
-          rgba(11, 31, 20, 0.86) 44%,
-          rgba(11, 31, 20, 0.46) 74%,
-          rgba(8, 23, 15, 0.2) 100%
-        );
-        pointer-events: none;
-      }
-
-      @media (max-width: 639px) {
-        .hero-main-card {
-          padding: 18px 34px 34px;
-          min-height: 212px;
-          flex-direction: column;
-          align-items: flex-start;
-        }
-        .hero-holiday-scrim {
-          background: linear-gradient(
-            270deg,
-            rgba(8, 23, 15, 0.92) 0%,
-            rgba(11, 31, 20, 0.84) 64%,
-            rgba(11, 31, 20, 0.56) 100%
-          );
-        }
-        .hero-visual-collage {
-          display: none !important;
-        }
-      }
-
-      .hero-main-copy {
-        position: relative;
-        flex: 1;
-        min-width: 0;
-        display: flex;
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 9px;
-        z-index: 2;
-      }
-
-      .hero-eyebrow {
-        font-size: 11.5px;
-        font-weight: 700;
-        color: var(--gold);
-        letter-spacing: 0.01em;
-      }
-
-      .hero-headline {
-        margin: 0;
-        font-size: 22px;
-        font-weight: 800;
-        line-height: 1.32;
-        color: #ffffff;
-        text-wrap: balance;
       }
 
       @media (min-width: 640px) {
-        .hero-headline {
-          font-size: 25px;
+        .hero-editorial-slide {
+          min-height: 360px;
+          padding: 44px 56px 56px;
         }
       }
 
-      .hero-subcopy {
-        margin: 0;
-        font-size: 12.5px;
-        color: #dce4de;
-        line-height: 1.62;
-        max-width: 440px;
+      @media (min-width: 1024px) {
+        .hero-editorial-slide {
+          min-height: 410px;
+        }
       }
 
-      .hero-cta-row {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 8px;
-        margin-top: 4px;
-      }
-
-      .hero-cta-btn {
-        height: 40px;
-        padding: 0 18px;
-        border-radius: 10px;
-        border: 0;
-        background: var(--gold);
-        color: var(--ink);
-        font-size: 12.5px;
-        font-weight: 800;
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        cursor: pointer;
-        transition: background-color 0.15s ease;
-      }
-
-      .hero-cta-btn:hover {
-        background: var(--gold-hover);
-      }
-
-      .hero-cta-ghost {
-        height: 40px;
-        padding: 0 14px;
-        border-radius: 10px;
-        border: 1px solid rgba(255, 255, 255, 0.24);
-        background: rgba(255, 255, 255, 0.07);
-        color: #ffffff;
-        font-size: 12px;
-        font-weight: 600;
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        cursor: pointer;
-      }
-
-      .hero-cta-ghost:hover {
-        border-color: var(--gold);
-        color: var(--gold);
-      }
-
-      .hero-visual-collage {
-        position: relative;
-        width: 196px;
-        height: 172px;
-        flex-shrink: 0;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        z-index: 2;
-      }
-
-      .hero-collage-card {
+      .hero-editorial-bg {
         position: absolute;
-        width: 102px;
-        height: 134px;
-        border-radius: 12px;
-        overflow: hidden;
-        border: 2px solid rgba(255, 255, 255, 0.85);
-        background: #ffffff;
-        box-shadow: 0 12px 24px rgba(0, 0, 0, 0.35);
-      }
-
-      .hero-collage-card img {
+        inset: 0;
         width: 100%;
         height: 100%;
         object-fit: cover;
-        display: block;
+        object-position: center;
+        z-index: 0;
+        pointer-events: none;
+      }
+
+      .hero-editorial-scrim {
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        pointer-events: none;
+        background:
+          radial-gradient(ellipse at 50% 48%, rgba(20, 16, 12, 0.38) 0%, rgba(14, 12, 10, 0.68) 100%),
+          linear-gradient(180deg, rgba(14, 12, 10, 0.42) 0%, rgba(14, 12, 10, 0.24) 46%, rgba(14, 12, 10, 0.72) 100%);
+      }
+
+      .hero-editorial-body {
+        position: relative;
+        z-index: 2;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        max-width: 600px;
+      }
+
+      .hero-editorial-eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 11.5px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        color: #facc15;
+        text-shadow: 0 2px 12px rgba(0, 0, 0, 0.55);
+      }
+
+      .hero-editorial-eyebrow::before,
+      .hero-editorial-eyebrow::after {
+        content: '';
+        width: 18px;
+        height: 1px;
+        background: rgba(250, 204, 21, 0.68);
+      }
+
+      .hero-editorial-title-row {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        max-width: 100%;
+      }
+
+      .hero-editorial-vertical {
+        writing-mode: vertical-rl;
+        transform: rotate(180deg);
+        font-size: 13px;
+        font-weight: 800;
+        letter-spacing: 0.04em;
+        color: #facc15;
+        line-height: 1;
+        text-shadow: 0 2px 12px rgba(0, 0, 0, 0.6);
+      }
+
+      .hero-editorial-headline {
+        margin: 0;
+        font-size: 40px;
+        font-weight: 900;
+        line-height: 1.06;
+        letter-spacing: -0.02em;
+        color: #ffffff;
+        text-shadow: 0 6px 26px rgba(0, 0, 0, 0.52);
+        white-space: nowrap;
+      }
+
+      @media (min-width: 640px) {
+        .hero-editorial-vertical {
+          font-size: 16px;
+        }
+        .hero-editorial-headline {
+          font-size: 62px;
+        }
+      }
+
+      .hero-editorial-badge {
+        margin-top: 4px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        min-height: 42px;
+        padding: 0 24px;
+        border-radius: 999px;
+        border: 1px solid rgba(250, 204, 21, 0.55);
+        background: #141414;
+        color: #ffffff;
+        font-size: 14px;
+        font-weight: 800;
+        letter-spacing: 0.01em;
+        box-shadow: 0 10px 24px rgba(0, 0, 0, 0.34);
+        cursor: pointer;
+        transition: transform 0.16s ease, background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+      }
+
+      .hero-editorial-badge:hover {
+        transform: translateY(-1px);
+        background: #facc15;
+        border-color: #facc15;
+        color: #141414;
+      }
+
+      .hero-editorial-badge.is-yellow {
+        background: #facc15;
+        border-color: #facc15;
+        color: #141414;
+      }
+
+      .hero-editorial-badge.is-yellow:hover {
+        background: #ffffff;
+        border-color: #ffffff;
+        color: #141414;
+      }
+
+      .hero-editorial-badge.is-white {
+        background: #ffffff;
+        border-color: #ffffff;
+        color: #141414;
+      }
+
+      .hero-editorial-badge.is-white:hover {
+        background: #facc15;
+        border-color: #facc15;
+        color: #141414;
+      }
+
+      .hero-editorial-code {
+        font-family: 'Plus Jakarta Sans', sans-serif;
+        letter-spacing: 0.1em;
+        color: #facc15;
+        font-weight: 800;
+      }
+
+      .hero-editorial-badge:hover .hero-editorial-code {
+        color: #141414;
+      }
+
+      .hero-editorial-sub {
+        margin: 2px 0 0;
+        font-size: 13.5px;
+        font-weight: 600;
+        line-height: 1.5;
+        color: rgba(255, 255, 255, 0.92);
+        text-shadow: 0 2px 12px rgba(0, 0, 0, 0.55);
+      }
+
+      @media (min-width: 640px) {
+        .hero-editorial-sub {
+          font-size: 15px;
+        }
       }
 
       .hero-arrow-btn {
@@ -1537,41 +1636,49 @@
         top: 50%;
         transform: translateY(-50%);
         z-index: 4;
-        width: 32px;
-        height: 32px;
+        width: 38px;
+        height: 38px;
         border-radius: 999px;
-        border: 1px solid rgba(255, 255, 255, 0.24);
-        background: rgba(13, 13, 13, 0.65);
+        border: 1px solid rgba(255, 255, 255, 0.28);
+        background: rgba(20, 20, 20, 0.52);
+        backdrop-filter: blur(6px);
+        -webkit-backdrop-filter: blur(6px);
         color: #ffffff;
-        display: flex;
+        display: none;
         align-items: center;
         justify-content: center;
         cursor: pointer;
-        transition: background-color 0.15s ease, border-color 0.15s ease;
+        transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+      }
+
+      @media (min-width: 640px) {
+        .hero-arrow-btn {
+          display: flex;
+        }
       }
 
       .hero-arrow-btn:hover {
-        background: var(--gold);
-        color: var(--ink);
-        border-color: var(--gold);
+        background: #facc15;
+        color: #141414;
+        border-color: #facc15;
       }
 
       .hero-arrow-btn.prev {
-        right: 8px;
+        right: 14px;
       }
 
       .hero-arrow-btn.next {
-        left: 8px;
+        left: 14px;
       }
 
       .hero-slide-dots {
         position: absolute;
-        bottom: 12px;
+        bottom: 14px;
         left: 50%;
         transform: translateX(-50%);
         display: flex;
         align-items: center;
-        gap: 6px;
+        gap: 7px;
         z-index: 4;
       }
 
@@ -1581,24 +1688,25 @@
         padding: 0;
         border: 0;
         border-radius: 999px;
-        background: rgba(255, 255, 255, 0.35);
+        background: rgba(255, 255, 255, 0.45);
         cursor: pointer;
-        transition: width 0.2s ease, background-color 0.2s ease;
+        transition: width 0.22s ease, background-color 0.2s ease;
       }
 
       .hero-dot-btn.active {
-        width: 24px;
-        background: var(--gold);
+        width: 26px;
+        background: #facc15;
       }
 
-      /* Circular Department Medallions Carousel */
+      /* Unified Monoline Category Icons Strip (All 18 Departments — Straight Top Alignment) */
       .hero-medallions-row {
         display: flex;
         align-items: flex-start;
-        gap: 12px;
+        gap: 10px;
         overflow-x: auto;
-        padding: 6px 2px 4px;
+        padding: 8px 2px 4px;
         scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
       }
 
       .hero-medallions-row::-webkit-scrollbar {
@@ -1612,70 +1720,82 @@
         display: flex;
         flex-direction: column;
         align-items: center;
-        gap: 7px;
-        min-width: 74px;
+        justify-content: flex-start;
+        gap: 8px;
+        width: 72px;
+        min-width: 72px;
         flex-shrink: 0;
         cursor: pointer;
-        color: var(--ink);
+        color: #18181b;
       }
 
       .hero-medallion-ring {
-        width: 68px;
-        height: 68px;
+        width: 56px;
+        height: 56px;
+        min-width: 56px;
+        min-height: 56px;
         border-radius: 999px;
         background: #ffffff;
-        border: 1.5px solid #e2e2da;
-        padding: 4px;
-        overflow: hidden;
+        border: 1px solid #e5e7eb;
+        color: #18181b;
+        padding: 0;
         display: flex;
         align-items: center;
         justify-content: center;
-        transition: border-color 0.16s ease, transform 0.16s ease;
+        box-shadow: 0 2px 6px rgba(17, 17, 17, 0.04);
+        transition: border-color 0.18s ease, background-color 0.18s ease, color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
+      }
+
+      .hero-medallion-ring svg {
+        width: 23px;
+        height: 23px;
+        stroke-width: 1.75;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        flex-shrink: 0;
       }
 
       @media (min-width: 640px) {
         .hero-medallions-row {
-          gap: 16px;
+          gap: 14px;
         }
         .hero-medallion-btn {
-          min-width: 84px;
-        }
-        .hero-medallion-ring {
-          width: 76px;
-          height: 76px;
+          width: 78px;
+          min-width: 78px;
         }
       }
 
       .hero-medallion-btn:hover .hero-medallion-ring {
-        border-color: var(--ink);
+        border-color: #18181b;
+        background: #fafafa;
         transform: translateY(-2px);
+        box-shadow: 0 6px 14px rgba(17, 17, 17, 0.08);
       }
 
       .hero-medallion-btn.active .hero-medallion-ring {
-        border-color: var(--gold-hover);
-        border-width: 2.5px;
-        background: #fefce8;
-      }
-
-      .hero-medallion-ring img {
-        width: 100%;
-        height: 100%;
-        border-radius: 999px;
-        object-fit: cover;
-        display: block;
+        background: #111111;
+        border-color: #facc15;
+        border-width: 2px;
+        color: #facc15;
+        box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.22), 0 6px 16px rgba(17, 17, 17, 0.16);
       }
 
       .hero-medallion-label {
-        font-size: 11.5px;
+        font-size: 11px;
         font-weight: 600;
-        color: #2a2a27;
+        color: #27272a;
         text-align: center;
-        line-height: 1.3;
-        max-width: 84px;
+        line-height: 1.25;
+        min-height: 2.5em;
+        width: 100%;
+        display: flex;
+        align-items: flex-start;
+        justify-content: center;
+        word-break: break-word;
       }
 
       .hero-medallion-btn.active .hero-medallion-label {
-        color: var(--ink);
+        color: #111111;
         font-weight: 800;
       }
 
@@ -2582,110 +2702,273 @@
         touch-action: pan-y;
       }
 
-      /* Welcome & Rotating Entry Offers Popup — Editorial Luxury Boutique */
+      /* Welcome & Rotating Entry Campaign Popups — Warm Full-Bleed Editorial Banner (3 Slides) */
       #welcome-modal.modal-backdrop {
         align-items: center;
-        padding: 14px;
-        background: rgba(10, 10, 9, 0.74);
+        justify-content: center;
+        padding: 16px;
+        background: rgba(14, 10, 8, 0.72);
         backdrop-filter: blur(8px);
         -webkit-backdrop-filter: blur(8px);
       }
 
       .modal-card.welcome {
         width: 100%;
-        max-width: 380px;
-        background: #ffffff;
-        border-radius: 24px;
-        border: 1px solid #e6e6e0;
-        box-shadow: 0 28px 80px rgba(0, 0, 0, 0.42);
+        max-width: 392px;
+        background: #1a120d;
+        border-radius: 14px;
+        border: 1px solid rgba(232, 196, 106, 0.24);
+        box-shadow: 0 34px 90px rgba(0, 0, 0, 0.56);
         position: relative;
         overflow: hidden;
-        animation: welcomePopIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        animation: welcomePopIn 0.32s cubic-bezier(0.16, 1, 0.3, 1) forwards;
       }
 
-      .gift-modal-body {
-        padding: 34px 24px 24px;
+      @media (min-width: 680px) {
+        .modal-card.welcome {
+          max-width: 660px;
+        }
+      }
+
+      .campaign-poster {
+        position: relative;
+        width: 100%;
+        min-height: 360px;
         display: flex;
         flex-direction: column;
         align-items: center;
+        justify-content: center;
+        padding: 46px 22px 44px;
+        overflow: hidden;
+        isolation: isolate;
         text-align: center;
-        gap: 16px;
-        background: #ffffff;
+        background: #1c130d;
       }
 
-      .gift-modal-accent-bar {
-        height: 5px;
+      @media (min-width: 680px) {
+        .campaign-poster {
+          min-height: 372px;
+          aspect-ratio: 16 / 9.2;
+          padding: 42px 40px 46px;
+        }
+      }
+
+      .campaign-poster-img {
+        position: absolute;
+        inset: 0;
         width: 100%;
-        background: linear-gradient(90deg, #0d0d0d 0%, #f5c84c 50%, #0d0d0d 100%);
+        height: 100%;
+        object-fit: cover;
+        object-position: center;
+        z-index: 0;
+        transform: scale(1.02);
+        transition: transform 0.8s cubic-bezier(0.16, 1, 0.3, 1);
       }
 
-      .gift-modal-kicker {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        padding: 5px 12px;
-        border-radius: 999px;
-        background: #0d0d0d;
-        color: #f5c84c;
-        font-size: 11.5px;
-        font-weight: 800;
-        letter-spacing: 0.01em;
+      .campaign-poster-scrim {
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        pointer-events: none;
+        background:
+          radial-gradient(ellipse at 50% 48%, rgba(46, 24, 13, 0.52) 0%, rgba(22, 13, 9, 0.72) 100%),
+          linear-gradient(180deg, rgba(24, 14, 9, 0.34) 0%, rgba(20, 12, 8, 0.14) 48%, rgba(16, 9, 6, 0.68) 100%);
       }
 
-      .gift-modal-amount {
-        font-size: 36px;
-        font-weight: 900;
-        line-height: 1.1;
-        color: #0d0d0d;
-        letter-spacing: -0.02em;
+      .campaign-poster[data-slide-key="deposit"] .campaign-poster-scrim {
+        background:
+          radial-gradient(ellipse at 50% 48%, rgba(20, 15, 11, 0.34) 0%, rgba(12, 10, 8, 0.68) 100%),
+          linear-gradient(180deg, rgba(16, 12, 9, 0.32) 0%, rgba(12, 9, 7, 0.18) 46%, rgba(10, 8, 6, 0.72) 100%);
       }
 
-      .gift-modal-code-box {
-        width: 100%;
+      .campaign-poster[data-slide-key="free_delivery"] .campaign-poster-scrim {
+        background:
+          radial-gradient(ellipse at 50% 48%, rgba(48, 28, 15, 0.56) 0%, rgba(20, 13, 9, 0.72) 100%),
+          linear-gradient(180deg, rgba(28, 16, 10, 0.36) 0%, rgba(20, 12, 8, 0.18) 45%, rgba(15, 9, 6, 0.72) 100%);
+      }
+
+      .campaign-poster-body {
+        position: relative;
+        z-index: 2;
         display: flex;
+        flex-direction: column;
         align-items: center;
-        justify-content: space-between;
-        gap: 10px;
-        padding: 10px 12px;
-        border-radius: 14px;
-        background: #f6f6f2;
-        border: 1.5px dashed #d4d4cc;
+        justify-content: center;
+        gap: 6px;
+        width: 100%;
+        max-width: 560px;
       }
 
-      .gift-modal-code {
-        font-size: 20px;
-        font-weight: 900;
-        letter-spacing: 0.14em;
-        color: #0d0d0d;
-        padding-inline: 6px;
-      }
-
-      .gift-modal-copy-btn {
-        height: 36px;
-        padding: 0 14px;
-        border-radius: 10px;
-        border: 0;
-        background: #f5c84c;
-        color: #0d0d0d;
-        font-size: 12.5px;
-        font-weight: 800;
-        cursor: pointer;
+      .campaign-serif-row {
         display: inline-flex;
         align-items: center;
-        gap: 6px;
+        justify-content: center;
+        gap: 14px;
+        margin-bottom: 2px;
+        color: #fff6e6;
+        text-shadow: 0 2px 14px rgba(0, 0, 0, 0.48);
+      }
+
+      .campaign-serif-year {
+        font-family: 'Plus Jakarta Sans', sans-serif;
+        font-size: 9.5px;
+        font-weight: 600;
+        letter-spacing: 0.18em;
+        color: rgba(255, 240, 206, 0.88);
+        line-height: 1;
+      }
+
+      .campaign-serif-title {
+        font-family: 'Playfair Display', Georgia, serif;
+        font-style: italic;
+        font-weight: 600;
+        font-size: 27px;
+        line-height: 1.05;
+        letter-spacing: 0.01em;
+        color: #ffffff;
+        direction: ltr;
+        white-space: nowrap;
+      }
+
+      @media (min-width: 680px) {
+        .campaign-serif-title {
+          font-size: 34px;
+        }
+        .campaign-serif-row {
+          gap: 20px;
+        }
+      }
+
+      .campaign-headline-wrap {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        max-width: 100%;
+      }
+
+      .campaign-vertical-label {
+        writing-mode: vertical-rl;
+        transform: rotate(180deg);
+        font-size: 13px;
+        font-weight: 800;
+        letter-spacing: 0.04em;
+        color: #f6d583;
+        line-height: 1;
+        text-shadow: 0 2px 12px rgba(0, 0, 0, 0.55);
+        user-select: none;
+      }
+
+      .campaign-poster-headline {
+        margin: 0;
+        font-size: 46px;
+        font-weight: 900;
+        line-height: 1.04;
+        letter-spacing: -0.025em;
+        color: #ffffff;
+        text-shadow: 0 6px 28px rgba(0, 0, 0, 0.45);
+        white-space: nowrap;
+      }
+
+      @media (min-width: 680px) {
+        .campaign-poster-headline {
+          font-size: 62px;
+        }
+        .campaign-vertical-label {
+          font-size: 16px;
+        }
+      }
+
+      .campaign-poster-strip {
+        margin-top: 6px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        min-height: 36px;
+        padding: 7px 26px;
+        background: #3d1d10;
+        border: 1px solid rgba(232, 196, 106, 0.38);
+        border-radius: 3px;
+        color: #fffaf0;
+        font-size: 16px;
+        font-weight: 800;
+        letter-spacing: 0.03em;
+        box-shadow: 0 8px 22px rgba(0, 0, 0, 0.36);
+        line-height: 1.2;
+      }
+
+      button.campaign-poster-strip {
+        cursor: pointer;
+        transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.15s ease;
+      }
+
+      button.campaign-poster-strip:hover {
+        background: #532716;
+        border-color: #e8c46a;
+        transform: translateY(-1px);
+      }
+
+      button.campaign-poster-strip .campaign-code-latin {
+        font-family: 'Plus Jakarta Sans', sans-serif;
+        letter-spacing: 0.09em;
+        color: #f6d583;
+        font-weight: 800;
+      }
+
+      .campaign-poster-strip svg {
+        width: 14px;
+        height: 14px;
+        color: #f6d583;
         flex-shrink: 0;
       }
 
-      .gift-modal-cta {
-        width: 100%;
-        height: 46px;
-        border-radius: 14px;
+      .campaign-poster-tagline {
+        margin: 8px 0 0;
+        font-size: 13.5px;
+        font-weight: 600;
+        line-height: 1.55;
+        color: rgba(255, 250, 240, 0.96);
+        text-shadow: 0 2px 12px rgba(0, 0, 0, 0.58);
+        max-width: 440px;
+      }
+
+      @media (min-width: 680px) {
+        .campaign-poster-tagline {
+          font-size: 15px;
+        }
+      }
+
+      .campaign-poster-dots {
+        position: absolute;
+        inset-inline: 0;
+        bottom: 16px;
+        z-index: 4;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+      }
+
+      .campaign-poster-dot {
+        width: 8px;
+        height: 8px;
+        padding: 0;
         border: 0;
-        background: #0d0d0d;
-        color: #ffffff;
-        font-size: 14px;
-        font-weight: 800;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.52);
         cursor: pointer;
+        transition: width 0.24s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.2s ease;
+      }
+
+      .campaign-poster-dot:hover {
+        background: rgba(255, 255, 255, 0.82);
+      }
+
+      .campaign-poster-dot.active {
+        width: 26px;
+        background: #ffffff;
+        box-shadow: 0 1px 6px rgba(0, 0, 0, 0.28);
       }
 
       .welcome-close-float {
@@ -2693,11 +2976,11 @@
         top: 12px;
         left: 12px;
         z-index: 10;
-        width: 36px;
-        height: 36px;
-        border-radius: 12px;
-        border: 1px solid rgba(255, 255, 255, 0.24);
-        background: rgba(13, 13, 13, 0.68);
+        width: 32px;
+        height: 32px;
+        border-radius: 999px;
+        border: 1px solid rgba(255, 255, 255, 0.34);
+        background: rgba(16, 11, 8, 0.42);
         color: #ffffff;
         backdrop-filter: blur(8px);
         -webkit-backdrop-filter: blur(8px);
@@ -2705,25 +2988,21 @@
         align-items: center;
         justify-content: center;
         cursor: pointer;
-        transition: background-color 0.16s ease, transform 0.16s ease, border-color 0.16s ease;
+        transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
       }
 
       .welcome-close-float:hover {
-        background: #0d0d0d;
-        border-color: var(--gold);
-        color: var(--gold);
+        background: rgba(255, 255, 255, 0.94);
+        border-color: rgba(255, 255, 255, 0.94);
+        color: #11110f;
       }
 
-      @media (min-width: 740px) {
-        .welcome-close-float {
-          background: #f5f5f0;
-          color: #0d0d0d;
-          border-color: #e4e4dc;
-        }
-        .welcome-close-float:hover {
-          background: #0d0d0d;
-          color: #facc15;
-          border-color: #0d0d0d;
+      @media (prefers-reduced-motion: reduce) {
+        .modal-card.welcome,
+        .campaign-poster-img,
+        .campaign-poster-dot {
+          animation: none;
+          transition: none;
         }
       }
 
@@ -9878,16 +10157,20 @@
           beauty: [
             { id: 'maange', label: 'MAANGE', keyword: 'MAANGE مكياج' },
             { id: 'sheglam', label: 'SHEGLAM', keyword: 'SHEGLAM' },
+            { id: 'medicube', label: 'MEDICUBE', keyword: 'MEDICUBE' },
+            { id: 'beauty_glazed', label: 'BEAUTY GLAZED', keyword: 'BEAUTY GLAZED مكياج' },
+            { id: 'sadoer', label: 'SADOER', keyword: 'SADOER' },
             { id: 'focallure', label: 'FOCALLURE', keyword: 'FOCALLURE مكياج' },
             { id: 'pinkflash', label: 'PINKFLASH', keyword: 'PINKFLASH مكياج' },
             { id: 'lameila', label: 'LAMEILA', keyword: 'LAMEILA مكياج' },
             { id: 'otwoo', label: 'O.TWO.O', keyword: 'O.TWO.O مكياج' },
-            { id: 'sace_lady', label: 'SACE LADY', keyword: 'SACE LADY مكياج' },
             { id: 'handaiyan', label: 'HANDAIYAN', keyword: 'HANDAIYAN مكياج' },
-            { id: 'fsjf_fix', label: 'FSJF FIX', keyword: 'FSJF FIX فرش مكياج' },
           ],
           women: [
+            { id: 'modelyn', label: 'MODELYN', keyword: 'MODELYN نسائي' },
             { id: 'dazy', label: 'DAZY', keyword: 'DAZY ملابس نسائية' },
+            { id: 'elenzga', label: 'ELENZGA', keyword: 'ELENZGA نسائي' },
+            { id: 'feyla', label: 'FEYLA', keyword: 'FEYLA نسائي' },
             { id: 'emery_rose', label: 'EMERY ROSE', keyword: 'EMERY ROSE نسائي' },
             { id: 'motf', label: 'MOTF', keyword: 'MOTF نسائي' },
             { id: 'frenchy', label: 'FRENCHY', keyword: 'FRENCHY نسائي' },
@@ -9897,35 +10180,55 @@
           ],
           men: [
             { id: 'manfinity', label: 'Manfinity', keyword: 'Manfinity رجالي' },
+            { id: 'calvornis', label: 'CALVORNIS', keyword: 'CALVORNIS رجالي' },
             { id: 'romwe', label: 'ROMWE', keyword: 'ROMWE رجالي' },
+            { id: 'mainfolk', label: 'MAINFOLK', keyword: 'MAINFOLK رجالي' },
             { id: 'dazy', label: 'DAZY', keyword: 'DAZY رجالي' },
             { id: 'vientiro', label: 'Vientiro', keyword: 'Vientiro رجالي' },
             { id: 'coreblaze', label: 'Coreblaze', keyword: 'Coreblaze رجالي' },
           ],
           kids: [
+            { id: 'minkoja', label: 'MINKOJA', keyword: 'MINKOJA أطفال' },
+            { id: 'cozy_pixies', label: 'COZY PIXIES', keyword: 'COZY PIXIES أطفال' },
+            { id: 'dazy_kids', label: 'DAZY KIDS', keyword: 'DAZY KIDS' },
             { id: 'sweetheart', label: 'Sweetheart', keyword: 'Sweetheart أطفال' },
-            { id: 'young_boy', label: 'Young Boy', keyword: 'Young Boy أطفال' },
             { id: 'kids_cool', label: 'Kids Cool', keyword: 'Kids Cool أطفال' },
           ],
           shoes: [
             { id: 'cuccoo', label: 'CUCCOO', keyword: 'CUCCOO حذاء' },
+            { id: 'shuzia', label: 'SHUZIA', keyword: 'SHUZIA حذاء' },
+            { id: 'camel_crown', label: 'CAMEL CROWN', keyword: 'CAMEL CROWN حذاء' },
             { id: 'kaxa', label: 'KAXA', keyword: 'KAXA حذاء' },
-            { id: 'camel', label: 'CAMEL', keyword: 'CAMEL حذاء' },
+            { id: 'starnovo', label: 'STARNOVO', keyword: 'STARNOVO حذاء' },
             { id: 'aumu', label: 'AUMU', keyword: 'AUMU حذاء' },
           ],
           bags: [
+            { id: 'newhey', label: 'NEWHEY', keyword: 'NEWHEY حقيبة' },
+            { id: 'peach_tree', label: 'PEACH TREE', keyword: 'PEACH TREE حقيبة' },
+            { id: 'miyin', label: 'MIYIN', keyword: 'MIYIN حقيبة' },
             { id: 'shilan', label: 'SHILAN', keyword: 'SHILAN حقيبة' },
             { id: 'bagsmart', label: 'BAGSMART', keyword: 'BAGSMART حقيبة' },
             { id: 'lovevook', label: 'LOVEVOOK', keyword: 'LOVEVOOK حقيبة' },
             { id: 'mva', label: 'MVA', keyword: 'MVA حقيبة' },
           ],
+          shoes_bags: [
+            { id: 'cuccoo', label: 'CUCCOO', keyword: 'CUCCOO حذاء' },
+            { id: 'newhey', label: 'NEWHEY', keyword: 'NEWHEY حقيبة' },
+            { id: 'bagsmart', label: 'BAGSMART', keyword: 'BAGSMART حقيبة' },
+            { id: 'lovevook', label: 'LOVEVOOK', keyword: 'LOVEVOOK حقيبة' },
+            { id: 'camel_crown', label: 'CAMEL CROWN', keyword: 'CAMEL CROWN حذاء' },
+            { id: 'shuzia', label: 'SHUZIA', keyword: 'SHUZIA حذاء' },
+          ],
           electronics: [
+            { id: 'lenovo', label: 'LENOVO', keyword: 'LENOVO سماعة' },
             { id: 'remax', label: 'REMAX', keyword: 'REMAX' },
             { id: 'baseus', label: 'BASEUS', keyword: 'BASEUS' },
             { id: 'anker', label: 'ANKER', keyword: 'ANKER' },
             { id: 'ugreen', label: 'UGREEN', keyword: 'UGREEN' },
-            { id: 'lenovo', label: 'LENOVO', keyword: 'LENOVO سماعة' },
             { id: 'attack_shark', label: 'ATTACK SHARK', keyword: 'ATTACK SHARK' },
+            { id: 'acer', label: 'ACER', keyword: 'ACER' },
+            { id: 'microwear', label: 'MICROWEAR', keyword: 'MICROWEAR' },
+            { id: 'teckwe', label: 'TECKWE', keyword: 'TECKWE' },
             { id: 'essager', label: 'ESSAGER', keyword: 'ESSAGER' },
             { id: 'hoco', label: 'HOCO', keyword: 'HOCO' },
           ],
@@ -9936,27 +10239,81 @@
             { id: 'lige', label: 'LIGE', keyword: 'LIGE ساعة' },
             { id: 'skmei', label: 'SKMEI', keyword: 'SKMEI ساعة' },
             { id: 'olevs', label: 'OLEVS', keyword: 'OLEVS ساعة' },
+            { id: 'disney', label: 'DISNEY', keyword: 'DISNEY ساعة' },
           ],
           sports: [
             { id: 'glowmode', label: 'GLOWMODE', keyword: 'GLOWMODE رياضي' },
             { id: 'coreblaze', label: 'Coreblaze', keyword: 'Coreblaze رياضي' },
+            { id: 'camel_crown', label: 'CAMEL CROWN', keyword: 'CAMEL CROWN رياضي' },
+            { id: 'nike', label: 'NIKE', keyword: 'NIKE رياضي' },
           ],
           modest: [
-            { id: 'modely', label: 'MODELY', keyword: 'MODELY فستان عباية' },
-            { id: 'najma', label: 'Najma', keyword: 'Najma عباية فستان' },
+            { id: 'al_najma', label: 'Al Najma', keyword: 'Al Najma عباية فستان' },
+            { id: 'modelyn', label: 'MODELYN', keyword: 'MODELYN فستان عباية' },
+            { id: 'feyla', label: 'FEYLA', keyword: 'FEYLA فستان' },
             { id: 'mulvari', label: 'Mulvari', keyword: 'Mulvari فستان' },
-            { id: 'dazy', label: 'DAZY', keyword: 'DAZY فستان طويل' },
+            { id: 'elenzga', label: 'ELENZGA', keyword: 'ELENZGA فستان' },
+            { id: 'yasmyna', label: 'YASMYNA', keyword: 'YASMYNA فستان' },
+            { id: 'rafferiza', label: 'RAFFERIZA', keyword: 'RAFFERIZA فستان' },
+            { id: 'veilorie', label: 'VEILORIE', keyword: 'VEILORIE فستان' },
           ],
           plussize: [
-            { id: 'emery_rose', label: 'EMERY ROSE', keyword: 'EMERY ROSE مقاس كبير' },
             { id: 'al_najma', label: 'Al Najma', keyword: 'Al Najma مقاس كبير' },
-            { id: 'modely', label: 'MODELY', keyword: 'MODELY مقاس كبير' },
-            { id: 'dazy', label: 'DAZY', keyword: 'DAZY مقاس كبير' },
+            { id: 'auveirra', label: 'AUVEIRRA', keyword: 'AUVEIRRA مقاس كبير' },
+            { id: 'lacomfia', label: 'LACOMFIA', keyword: 'LACOMFIA مقاس كبير' },
+            { id: 'emery_rose', label: 'EMERY ROSE', keyword: 'EMERY ROSE مقاس كبير' },
+            { id: 'modelyn', label: 'MODELYN', keyword: 'MODELYN مقاس كبير' },
+            { id: 'veilorie', label: 'VEILORIE', keyword: 'VEILORIE مقاس كبير' },
           ],
           appliances: [
-            { id: 'sulvgo', label: 'SULVGO', keyword: 'SULVGO' },
-            { id: 'konka', label: 'KONKA', keyword: 'KONKA' },
             { id: 'sokany', label: 'SOKANY', keyword: 'SOKANY' },
+            { id: 'raf', label: 'RAF', keyword: 'RAF أجهزة كهربائية' },
+            { id: 'leviatech', label: 'LEVIATECH', keyword: 'LEVIATECH' },
+            { id: 'teckwe', label: 'TECKWE', keyword: 'TECKWE' },
+            { id: 'cliton', label: 'CLITON', keyword: 'CLITON' },
+            { id: 'konka', label: 'KONKA', keyword: 'KONKA' },
+            { id: 'sulvgo', label: 'SULVGO', keyword: 'SULVGO' },
+          ],
+          home: [
+            { id: 'choxila', label: 'CHOXILA', keyword: 'CHOXILA مطبخ' },
+            { id: 'cirelle', label: 'CIRELLE', keyword: 'CIRELLE منزل' },
+            { id: 'meoky', label: 'MEOKY', keyword: 'MEOKY كوب' },
+            { id: 'haus_hana', label: 'HAUS HANA', keyword: 'HAUS HANA منزل' },
+            { id: 'disney', label: 'DISNEY', keyword: 'DISNEY مطبخ كوب' },
+            { id: 'shoxil', label: 'SHOXIL', keyword: 'SHOXIL منزل' },
+          ],
+          home_decor: [
+            { id: 'guanova', label: 'GUANOVA', keyword: 'GUANOVA ديكور' },
+            { id: 'memnun', label: 'MEMNUN', keyword: 'MEMNUN ديكور' },
+            { id: 'glimwiel', label: 'GLIMWIEL', keyword: 'GLIMWIEL ديكور' },
+            { id: 'haus_hana', label: 'HAUS HANA', keyword: 'HAUS HANA ديكور' },
+            { id: 'mehelany', label: 'MEHELANY', keyword: 'MEHELANY ديكور' },
+            { id: 'cirelle', label: 'CIRELLE', keyword: 'CIRELLE ديكور' },
+          ],
+          toys: [
+            { id: 'lego', label: 'LEGO', keyword: 'LEGO ألعاب تركيب' },
+            { id: 'minkoja', label: 'MINKOJA', keyword: 'MINKOJA ألعاب' },
+            { id: 'gamesir', label: 'GAMESIR', keyword: 'GAMESIR تحكم' },
+            { id: 'tokqi', label: 'TOKQI', keyword: 'TOKQI لعبة' },
+            { id: 'pokoja_land', label: 'POKOJA LAND', keyword: 'POKOJA LAND ألعاب' },
+          ],
+          auto: [
+            { id: 'remax', label: 'REMAX', keyword: 'REMAX سيارة' },
+            { id: 'baseus', label: 'BASEUS', keyword: 'BASEUS سيارة' },
+            { id: 'ugreen', label: 'UGREEN', keyword: 'UGREEN سيارة' },
+            { id: 'hoco', label: 'HOCO', keyword: 'HOCO سيارة' },
+          ],
+          office: [
+            { id: 'deli', label: 'DELI', keyword: 'DELI قرطاسية' },
+            { id: 'mg', label: 'M&G', keyword: 'M&G أقلام' },
+            { id: 'staedtler', label: 'STAEDTLER', keyword: 'STAEDTLER أقلام' },
+            { id: 'casio', label: 'CASIO', keyword: 'CASIO حاسبة' },
+          ],
+          pets: [
+            { id: 'petsin', label: 'PETSIN', keyword: 'PETSIN قطط' },
+            { id: 'pawz', label: 'PAWZ', keyword: 'PAWZ حيوانات' },
+            { id: 'catit', label: 'CATIT', keyword: 'CATIT قطط' },
+            { id: 'kong', label: 'KONG', keyword: 'KONG كلاب' },
           ],
         };
 
@@ -11140,14 +11497,17 @@
           });
         }
 
-        function icon(name, size) {
+        function icon(name, size, strokeWidth) {
           var s = size || 16;
+          var sw = strokeWidth || 2;
           var common =
             'width="' +
             s +
             '" height="' +
             s +
-            '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
+            '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' +
+            sw +
+            '" stroke-linecap="round" stroke-linejoin="round"';
           switch (name) {
             case 'bag':
               return '<svg ' + common + '><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>';
@@ -11209,6 +11569,8 @@
               return '<svg ' + common + ' class="animate-spin"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>';
             case 'user':
               return '<svg ' + common + '><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>';
+            case 'userCheck':
+              return '<svg ' + common + '><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><polyline points="16 11 18 13 22 9"/></svg>';
             case 'mapPin':
               return '<svg ' + common + '><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg>';
             case 'logOut':
@@ -11229,11 +11591,83 @@
               return '<svg ' + common + '><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>';
             case 'lamp':
               return '<svg ' + common + '><path d="M8 2h8l4 10H4L8 2Z"/><path d="M12 12v6"/><path d="M8 22v-2c0-1.1.9-2 2-2h4a2 2 0 0 1 2 2v2H8Z"/></svg>';
+            case 'grid':
+            case 'layoutGrid':
+              return '<svg ' + common + '><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>';
+            case 'utensilsCrossed':
+              return '<svg ' + common + '><path d="m16 2-2.3 2.3a3 3 0 0 0 0 4.2l1.8 1.8a3 3 0 0 0 4.2 0L22 8"/><path d="M15 15 3.3 3.3a4.2 4.2 0 0 0 0 6l7.3 7.3c.7.7 2 .7 2.8 0L15 15Zm0 0 7 7"/><path d="m2.1 21.8 6.4-6.3"/><path d="m19 5-7 7"/></svg>';
+            case 'plugZap':
+              return '<svg ' + common + '><path d="M6.3 20.3a2.4 2.4 0 0 0 3.4 0L12 18l-6-6-2.3 2.3a2.4 2.4 0 0 0 0 3.4Z"/><path d="m2 22 3-3"/><path d="M7.5 13.5 10 11"/><path d="M10.5 16.5 13 14"/><path d="m18 3-4 4h6l-4 4"/></svg>';
+            case 'baby':
+              return '<svg ' + common + '><path d="M9 12h.01"/><path d="M15 12h.01"/><path d="M10 16c.5.3 1.2.5 2 .5s1.5-.2 2-.5"/><path d="M19 6.3a9 9 0 0 1 1.8 3.9 2 2 0 0 1 0 3.6 9 9 0 0 1-17.6 0 2 2 0 0 1 0-3.6A9 9 0 0 1 12 3c2 0 3.5 1.1 3.5 2.5s-.9 2.5-2 2.5c-.8 0-1.5-.4-1.5-1"/></svg>';
+            case 'penTool':
+              return '<svg ' + common + '><path d="M15.707 21.293a1 1 0 0 1-1.414 0l-1.586-1.586a1 1 0 0 1 0-1.414l5.586-5.586a1 1 0 0 1 1.414 0l1.586 1.586a1 1 0 0 1 0 1.414z"/><path d="m18 13-1.375-6.874a1 1 0 0 0-.746-.776L3.235 2.028a1 1 0 0 0-1.207 1.207L5.35 15.879a1 1 0 0 0 .776.746L13 18"/><path d="m2.3 2.3 7.286 7.286"/><circle cx="11" cy="11" r="2"/></svg>';
+            case 'smartphone':
+              return '<svg ' + common + '><rect x="6" y="2" width="12" height="20" rx="2.5"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>';
+            case 'gamepad':
+              return '<svg ' + common + '><line x1="6" y1="11" x2="10" y2="11"/><line x1="8" y1="9" x2="8" y2="13"/><line x1="15" y1="12" x2="15.01" y2="12"/><line x1="18" y1="10" x2="18.01" y2="10"/><path d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59c-.006.052-.01.101-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258-.007-.05-.011-.1-.017-.151A4 4 0 0 0 17.32 5z"/></svg>';
+            case 'home':
+              return '<svg ' + common + '><path d="m3 9.5 9-7 9 7V20a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M9 22V12h6v10"/></svg>';
+            case 'plug':
+              return '<svg ' + common + '><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v4a6 6 0 0 1-12 0V8Z"/></svg>';
+            case 'dress':
+              return '<svg ' + common + '><path d="M9 3 7 8l2 4-4 9h14l-4-9 2-4-2-5"/><path d="M9 3a3 3 0 0 0 6 0"/><path d="M9 12h6"/></svg>';
+            case 'shirt':
+              return '<svg ' + common + '><path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"/></svg>';
+            case 'smile':
+              return '<svg ' + common + '><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>';
+            case 'sparkles':
+              return '<svg ' + common + '><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3Z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16Z"/></svg>';
+            case 'footprints':
+              return '<svg ' + common + '><path d="M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0Z"/><path d="M20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0Z"/></svg>';
+            case 'watch':
+              return '<svg ' + common + '><circle cx="12" cy="12" r="6"/><polyline points="12 10 12 12 13.5 13.5"/><path d="m16.13 7.66-.81-4.05a2 2 0 0 0-2-1.61h-2.68a2 2 0 0 0-2 1.61l-.78 4.05"/><path d="m7.88 16.36.8 4a2 2 0 0 0 2 1.61h2.72a2 2 0 0 0 2-1.61l.81-4.05"/></svg>';
+            case 'dumbbell':
+              return '<svg ' + common + '><path d="M14.4 14.4 9.6 9.6"/><path d="M18.657 21.485a2 2 0 1 1-2.829-2.828l-1.767 1.768a2 2 0 1 1-2.829-2.829l6.364-6.364a2 2 0 1 1 2.829 2.829l-1.768 1.767a2 2 0 1 1 2.828 2.829z"/><path d="m21.5 21.5-1.4-1.4"/><path d="M3.9 3.9 2.5 2.5"/><path d="M6.404 12.768a2 2 0 1 1-2.829-2.829l1.768-1.767a2 2 0 1 1-2.828-2.829l2.828-2.828a2 2 0 1 1 2.829 2.828l1.767-1.768a2 2 0 1 1 2.829 2.829z"/></svg>';
+            case 'moon':
+              return '<svg ' + common + '><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>';
+            case 'layers':
+              return '<svg ' + common + '><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></svg>';
+            case 'car':
+              return '<svg ' + common + '><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/></svg>';
+            case 'bookOpen':
+              return '<svg ' + common + '><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>';
+            case 'pawPrint':
+              return '<svg ' + common + '><circle cx="11" cy="4" r="2"/><circle cx="18" cy="8" r="2"/><circle cx="20" cy="16" r="2"/><path d="M9 10a5 5 0 0 1 5 5v3.5a3.5 3.5 0 0 1-6.84 1.045Q6.52 17.48 4.46 16.84A3.5 3.5 0 0 1 5.5 10Z"/></svg>';
             case 'google':
               return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/><path fill="#34A853" d="M12 24c3.3 0 6.08-1.09 8.1-2.96l-3.88-3.05c-1.1.74-2.51 1.18-4.22 1.18-3.25 0-6-2.19-6.98-5.14H1.01v3.14C3.05 21.21 7.24 24 12 24Z"/><path fill="#FBBC05" d="M5.02 14.03c-.25-.74-.39-1.53-.39-2.34 0-.81.14-1.6.39-2.34V6.21H1.01A11.98 11.98 0 0 0 0 11.69c0 1.94.46 3.77 1.01 5.48l4.01-3.14Z"/><path fill="#EA4335" d="M12 4.75c1.8 0 3.41.62 4.68 1.84l3.51-3.51C18.07 1.19 15.3 0 12 0 7.24 0 3.05 2.79 1.01 6.21l4.01 3.14C6 6.94 8.75 4.75 12 4.75Z"/></svg>';
+            case 'award':
+              return '<svg ' + common + '><circle cx="12" cy="8" r="6"/><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/></svg>';
             default:
               return '';
           }
+        }
+
+        var CATEGORY_ICON_MAP = {
+          all: 'layoutGrid',
+          electronics: 'headphones',
+          toys: 'gamepad',
+          home: 'utensilsCrossed',
+          home_decor: 'lamp',
+          appliances: 'plugZap',
+          women: 'shirt',
+          men: 'userCheck',
+          kids: 'baby',
+          beauty: 'sparkles',
+          shoes: 'footprints',
+          bags: 'bag',
+          watches_jewelry: 'watch',
+          sports: 'dumbbell',
+          modest: 'dress',
+          plussize: 'ruler',
+          auto: 'car',
+          office: 'penTool',
+          pets: 'pawPrint',
+        };
+
+        function getCategoryIconName(deptId) {
+          var key = String(deptId || '').trim().toLowerCase();
+          return CATEGORY_ICON_MAP[key] || 'tag';
         }
 
         function loadSavedCart() {
@@ -17254,13 +17688,10 @@
           }
           var normalizedCh = channelId === 'shoes_bags' ? 'shoes' : channelId;
           var base =
-            !normalizedCh || normalizedCh === 'all'
+            !normalizedCh || normalizedCh === 'all' || String(normalizedCh).indexOf('trend-') === 0
               ? all.slice()
               : all.filter(function (it) {
-                  return (
-                    (Array.isArray(it.channels) && it.channels.indexOf(normalizedCh) !== -1) ||
-                    it.channelHint === normalizedCh
-                  );
+                  return matchesChannelStrictlyClient(it, normalizedCh);
                 });
           if (subId && normalizedCh && normalizedCh !== 'all') {
             var subObj = getActiveSubcategoryObj(normalizedCh, subId);
@@ -17271,33 +17702,198 @@
                 .filter(function (t) {
                   return t.length >= 2;
                 });
-              var matchedSub = base.filter(function (it) {
+              base = base.filter(function (it) {
                 var hay = (it.name + ' ' + it.categoryName + ' ' + (it.subBrand || '')).toLowerCase();
                 return kwTokens.some(function (tk) {
                   return hay.indexOf(tk) !== -1;
                 });
               });
-              if (matchedSub.length > 0) base = matchedSub;
             }
           }
           if (brandFilter) {
             var bLow = String(brandFilter).trim().toLowerCase();
-            var matchedBrand = base.filter(function (it) {
+            base = base.filter(function (it) {
               var bName = extractProductBrand(it).toLowerCase();
               var hay = (bName + ' ' + (it.name || '') + ' ' + (it.subBrand || '')).toLowerCase();
               return bName === bLow || hay.indexOf(bLow) !== -1;
             });
-            if (matchedBrand.length === 0) {
-              matchedBrand = all.filter(function (it) {
-                var bName = extractProductBrand(it).toLowerCase();
-                var hay = (bName + ' ' + (it.name || '') + ' ' + (it.subBrand || '')).toLowerCase();
-                return bName === bLow || hay.indexOf(bLow) !== -1;
-              });
-            }
-            base = matchedBrand;
           }
           base = sortProductsList(base, state.sortMode || 'smart');
           return base;
+        }
+
+        var SHARED_APPAREL_NOISE_CATS_CLIENT = {
+          '1865':1,'1869':1,'1863':1,'2442':1,'3679':1,'3682':1,'3686':1,'3699':1,'4447':1,'7469':1,'9658':1,'9659':1,'11083':1,'14212':1,'8989':1,'3383':1,
+          '3338':1,'3306':1,'3305':1,'2276':1,'8965':1,'2289':1,'3311':1,'3706':1,'2284':1,'9704':1,'8956':1,'1925':1,'3333':1,'13520':1,
+          '4630':1,'5426':1,'4676':1,'4569':1,'3687':1,'5433':1,'3689':1,'12238':1,'12279':1,'3998':1,'7133':1,'6101':1,'8691':1,'9701':1,
+          '13546':1,'4519':1,'5371':1,'3893':1,'4674':1,'13884':1,'6902':1,'9781':1,'11086':1,'13888':1,'4477':1,'3891':1,
+          '1965':1,'3916':1,'4148':1,'1966':1,'4149':1,'7994':1,'4144':1,'1964':1,'2271':1,'3675':1,'3677':1,'14514':1,'7040':1,
+          '2964':1,'3848':1,'2921':1,'2925':1,'12585':1,'2982':1,'2959':1,'2912':1,'2924':1,'2941':1,'2961':1,'14292':1,'2960':1,'11794':1,
+          '3952':1,'3937':1,'3484':1,'3562':1,'3567':1,'3542':1,'3595':1,'7928':1,'6855':1,'3558':1,'1943':1,
+          '1947':1,'1955':1,'4022':1,'9545':1,'1957':1,'3548':1,'12198':1,'3581':1,'4968':1,'2306':1,'2519':1,'4928':1,'4961':1,'2314':1,'4624':1,'3370':1,
+          '3555':1,'4207':1,'4200':1,'4218':1,'1755':1,'1756':1,'4211':1,'1920':1,'6222':1,'3929':1,'3927':1,'1770':1,'5859':1,
+          '7370':1,'2855':1,'2850':1,'7178':1,'7321':1,'2858':1,'11531':1,'7317':1,'6185':1,'7313':1,'6184':1,'13820':1,
+          '4338':1,'4343':1,'4378':1
+        };
+
+        var STRICT_CHANNEL_RULES_CLIENT = {
+          electronics: {
+            wl: {'3338':1,'3306':1,'2276':1,'3305':1,'8965':1,'2289':1,'3311':1,'3706':1,'2284':1,'9704':1,'8956':1,'1925':1,'3333':1,'13520':1,'4674':1,'13884':1,'9781':1,'3700':1,'2282':1,'3328':1,'3331':1,'12758':1},
+            bl: {'1869':1,'1865':1,'1863':1,'2442':1,'3679':1,'3682':1,'3686':1,'3699':1,'4447':1,'7469':1,'9658':1,'9659':1,'11083':1,'14212':1,'3952':1,'3937':1,'3484':1,'3595':1,'1943':1,'1947':1,'1955':1,'4022':1,'3548':1,'4968':1,'4928':1,'4961':1,'3555':1,'13820':1,'2964':1,'3848':1,'2921':1,'2925':1,'5371':1,'4519':1,'14514':1,'1965':1,'4338':1,'7040':1,'13546':1,'3891':1,'3025':1,'3026':1,'1924':1,'12476':1,'1733':1,'1934':1,'1880':1,'1738':1,'1979':1,'1989':1,'1981':1,'1976':1,'1764':1,'2152':1,'2155':1,'3184':1,'2093':1,'1913':1,'4630':1,'5426':1,'4676':1,'4569':1,'3687':1,'5433':1,'3689':1,'7133':1,'6101':1},
+            inc: /(سماعه بلوتوث|سماعات بلوتوث|سماعه لاسلكيه|سماعات لاسلكيه|سماعه اذن|سماعات اذن|ايربودز|شاحن سريع|شاحن لاسلكي|شواحن|باور بانك|كابل شحن|كابلات|واقي كابل|حمايه الكابلات|واقي شاشه|واقيات شاشه|حافظه هاتف|حافظات هاتف|اغلفه الهواتف|كفر جوال|كفر ايفون|جراب هاتف|ساعه ذكيه|ساعات ذكيه|سوار ذكي|ماوس|كيبورد|لوحه مفاتيح|ميكروفون|رينج لايت|ترايبود|مكبر صوت|سبيكر بلوتوث|فلاش ميموري|كارت ذاكره|بطاقه ذاكره|محول usb|لوحه العاب|bluetooth|earbud|earphone|headphone|headset|airpod|wireless\s*charg|fast\s*charg|charger|power\s*bank|charging\s*cable|usb\s*cable|type\s*c|hdmi|phone\s*case|screen\s*protector|smart\s*watch|smartwatch|\bmouse\b|keyboard|webcam|microphone|tripod|ring\s*light|bluetooth\s*speaker|\bspeaker\b|magsafe|\botg\b|usb\s*hub|sd\s*card|tws)/i,
+            exc: /(فستان|فساتين|بلوزه|بلوزات|بنطلون|بناطيل|جينز|تنوره|عبايه|حجاب|بيجامه|مكياج|احمر شفاه|ظلال عيون|فرش مكياج|مناكير|اظافر|سيروم|شامبو|عطر|مزهريه|وساده|بطانيه|مفرش|سجاده|ستاره|سكين مطبخ|قطاعه|صحن|كوب قهوه|ملابس اطفال|ملابس رجالي|ملابس نسائي|حذاء رياضي|كعب عالي|قطط|كلاب|حيوانات اليفه|صنبور|خلاط|مطحنه|مكنسه كهربائ|مكواه بخار|قلايه|dress|blouse|skirt|abaya|hijab|pajama|lipstick|eyeshadow|makeup\s*brush|nail\s*polish|serum|shampoo|perfume|vase|cushion|blanket|carpet|curtain|dog|cat\s*toy|pet|blender|grinder|vacuum|steamer)/i,
+          },
+          beauty: {
+            wl: {'1863':1,'1865':1,'14212':1,'2442':1,'4447':1,'3679':1,'4829':1,'7469':1,'3682':1,'6227':1,'9658':1,'8989':1,'3383':1,'3686':1,'1869':1,'9659':1,'11083':1,'3699':1,'2251':1,'6007':1,'2263':1,'2261':1,'4832':1,'3867':1,'3019':1,'3018':1},
+            bl: {'7321':1,'7317':1,'6184':1,'3555':1,'3952':1,'13820':1,'13546':1,'3891':1,'5371':1,'4519':1,'7040':1,'14514':1,'1965':1,'4338':1,'2964':1,'4630':1,'5426':1,'4676':1,'4569':1,'3687':1,'5433':1,'3689':1,'7133':1,'6101':1,'3338':1,'3306':1,'3305':1,'2276':1,'2289':1,'8965':1,'3311':1,'3706':1,'2284':1,'3025':1,'3026':1,'1924':1,'12476':1,'1733':1,'1934':1,'1880':1,'1738':1,'1979':1,'1989':1,'1981':1,'1976':1,'1764':1,'2152':1,'2155':1,'2151':1,'2159':1,'2154':1,'3184':1,'2093':1,'1913':1,'1955':1,'4022':1,'1947':1,'1943':1},
+            inc: /(مكياج|تجميل|فرش مكياج|فراش مكياج|فرشاه مكياج|فراشه المكياج|فرش تجميل|اسفنجه مكياج|بيوتي بلندر|باف مكياج|احمر شفاه|ملمع شفاه|مرطب شفاه|محدد شفاه|ليب غلوس|ليب جلوس|(?:^|[\s,\-/])روج(?=$|[\s,\-/])|رموش صناعيه|رموش|ماسكارا|مسكره|ايلاينر|كحل|ظلال العيون|ظلال عيون|ايشادو|حواجب|بلاشر|احمر خدود|هايلايتر|كونتور|برونزر|بودره وجه|فاونديشن|كريم اساس|كونسيلر|برايمر|مثبت مكياج|باليت ظلال|اظافر صناعيه|فن الاظافر|مناكير|مانيكير|باديكير|طلاء اظافر|مبرد اظافر|مثقاب اظافر|قص اظافر|سيروم|كريم وجه|ماسك وجه|قناع وجه|اقنعه وجه|غسول وجه|تونر|مقشر بشره|واقي شمس|مرطب بشره|لوشن جسم|عطر|عطور|بادي سبلاش|رذاذ الجسم|معطر جسم|فرشاه فرد الشعر|مكواه شعر|مجعد شعر|استشوار|سشوار|مشط شعر|مشابك شعر|ربطه شعر|شامبو|بلسم شعر|منظم مكياج|منظمات المكياج|حقيبه مكياج|حقائب مكياج|مراه مكياج|مرايا مكياج|ملقط حواجب|ازاله شعر|شفره حلاقه|عنايه بالوجه|عنايه بالبشره|makeup|cosmetic|makeup\s*brush|nail\s*brush|hair\s*brush|beauty\s*sponge|beauty\s*blender|lipstick|lip\s*gloss|lip\s*balm|lip\s*tint|lip\s*liner|eyelash|\blash\b|mascara|eyeliner|eyeshadow|eyebrow|blush|highlighter|contour|bronzer|foundation|concealer|primer|setting\s*spray|nail\s*art|press\s*on\s*nail|manicure|pedicure|gel\s*polish|nail\s*file|nail\s*clipper|skincare|face\s*serum|\bserum\b|face\s*mask|sheet\s*mask|cleanser|toner|moisturizer|sunscreen|perfume|fragrance|body\s*mist|hair\s*curler|hair\s*straightener|shampoo|conditioner|vanity\s*mirror|makeup\s*organizer|tweezer|sadoer|maange|sheglam|focallure|pinkflash|lameila|otwoo|handaiyan)/i,
+            exc: /(العاب مكياج|مكياج العاب|مكياج للاطفال|مكياج اطفال|مجوهرات الاطفال|صندوق مجوهرات|شوايه|خلاط|غلايه|مكنسه|مقلاه|فرن|قطاعه بطاطس|كابل|شاحن|حمايه الكابلات|واقي شاشه|ساعه ذكيه|سماعات بلوتوث|فستان|بنطلون|جينز|حذاء|سنيكرز|لعبه سياره|ليغو|قطط|كلاب|قماش لتنظيف السياره|مفك براغي|دفتر ملاحظات|قلم جاف|هودي|تي شيرت|بلوزات|دميه|مجسم انمي|حجاب|وشاح|toy\s*makeup|pretend\s*play|jewelry\s*box|kitchen\s*appliance|potato\s*cutter|toaster|blender|vacuum|cable|charger|phone\s*case|screen\s*protector|smart\s*watch|earbud|dress|jeans|sneaker|rc\s*car|lego|dog|cat\s*collar|screwdriver|notebook|car\s*clean|doll|hijab|scarf)/i,
+          },
+          home_decor: {
+            wl: {'1947':1,'1955':1,'4022':1,'1957':1,'3548':1,'12198':1,'3581':1,'4968':1,'2306':1,'2519':1,'4928':1,'4961':1,'2314':1,'4624':1,'3370':1,'2310':1,'11534':1,'3439':1,'6710':1,'9341':1,'6483':1,'3465':1,'7790':1,'6536':1,'12024':1,'7875':1,'9407':1},
+            bl: {'3555':1,'1865':1,'1863':1,'1869':1,'2442':1,'3679':1,'3682':1,'3699':1,'3952':1,'3595':1,'3937':1,'13546':1,'3891':1,'13820':1,'3338':1,'3306':1,'3305':1,'2276':1,'2289':1,'8965':1,'3311':1,'3706':1,'2284':1,'5371':1,'4519':1,'2964':1,'4338':1,'11083':1,'9659':1,'7469':1,'4630':1,'5426':1,'4676':1,'4569':1,'3687':1,'5433':1,'3689':1,'7133':1,'6101':1,'3025':1,'3026':1,'1924':1,'12476':1,'1733':1,'1934':1,'1880':1,'1738':1,'1979':1,'1989':1,'1764':1,'2152':1,'2155':1,'3184':1,'2093':1,'1913':1,'4343':1,'5859':1,'3888':1,'3898':1,'13898':1,'3000':1,'4200':1,'3604':1,'1965':1,'6222':1,'7310':1,'6711':1,'1958':1,'7178':1,'12762':1,'7891':1,'3567':1,'2327':1,'9666':1,'7190':1},
+            inc: /(ديكور منزل|ديكور جدار|زخرفي|لوحه جداريه|لوحات جداريه|رسم زخرفي|فن جداري|فنون الخط|بوستر|اطار صور|ساعه حائط|مفروشات جداريه|معلقات جداريه|زينه زخرفيه|تحفه|تحف|تمثال|مصباح طاوله|مصباح مكتب|مصباح ليلي|مصباح حائط|مصابيح مكتبيه|لمبه طاوله|اضاءه ديكور|اباجوره|نيون|ثريا|فانوس|اغطيه وسائد|غطاء وساده|وساده ديكور|كوشن|مزهريه|مزهريات|فازه|نبات صناعي|نباتات صناعيه|زهور صناعيه|ورد صناعي|اصيص|مراه جداريه|مراه ديكور|حامل شموع|شموع معطره|شموع ديكور|مبخره|فواحه|سجاده|سجاد|موكيت|ستاره|ستائر|رف تخزين|رفوف تخزين|مكتبات|طاوله اريكه|طاوله جانبيه|منضده سرير|صناديق ومنظمات تخزين|حاملات ورفوف تخزين|wall\s*art|canvas\s*print|poster|wall\s*painting|photo\s*frame|wall\s*clock|tapestry|table\s*lamp|desk\s*lamp|night\s*light|wall\s*lamp|neon\s*light|lantern|sconce|cushion\s*cover|pillow\s*cover|throw\s*pillow|throw\s*blanket|table\s*runner|\bvase\b|vases|artificial\s*plant|artificial\s*flower|planter|wall\s*mirror|decorative\s*mirror|figurine|sculpture|statue|candle\s*holder|scented\s*candle|diffuser|incense|area\s*rug|carpet|curtain|bookshelf|side\s*table|coffee\s*table|nightstand|storage\s*shelf|storage\s*rack)/i,
+            exc: /(فستان|فساتين|بلوزه|بنطلون|جينز|تنوره|تيشيرت|تي شيرت|هودي|بيجامه|عبايه|حجاب|مكياج|روج|احمر شفاه|ماسكارا|رموش|مناكير|جليتر الاظافر|سيروم|شامبو|مرآه مكياج|قناع وجه|سماعات اذن|ايربودز|حافظه هاتف|كفر جوال|واقي شاشه|شاحن جوال|كابل|ساعه ذكيه|ساعه كوارتز|ساعه يد|حذاء|سنيكرز|كعب|شنطه يد|حقيبه ظهر|صندوق مجوهرات|سكين مطبخ|قطاعه|مقلاه|قدر|خلاط|مطحنه|مكنسه|قماش لتنظيف السياره|زخرف السياره|سجاد.*سيار|قواعد اكواب.*سيار|مرآه.*سيار|مفك براغي|قطط|كلاب|حبل قفز|نظارات|سوار|خاتم|ورق ملاحظات|مخطط حلزوني|دميه|بيت الدمى|1:12|انمي|dress|blouse|jeans|skirt|t\s*shirt|hoodie|pajama|abaya|lipstick|mascara|serum|shampoo|vanity\s*mirror|face\s*mask|earbud|phone\s*case|screen\s*protector|smartwatch|sneaker|high\s*heel|backpack|jewelry\s*box|kitchen\s*knife|blender|vacuum|car\s*clean|car\s*ornament|screwdriver|cat|dog|jump\s*rope|doll|dollhouse|anime)/i,
+          },
+          home: {
+            wl: {'1943':1,'3937':1,'3484':1,'3562':1,'3567':1,'3542':1,'3595':1,'7928':1,'6855':1,'3558':1,'3952':1,'2327':1,'3547':1,'11620':1,'6619':1,'3958':1,'3600':1,'3408':1,'3973':1,'3953':1,'6669':1,'6661':1,'3415':1,'7975':1,'11819':1,'11617':1,'5418':1,'3462':1,'8095':1,'3568':1,'6614':1,'3970':1,'6670':1,'3479':1,'6853':1,'3478':1,'8367':1,'1945':1,'11823':1,'11854':1},
+            bl: {'3555':1,'3699':1,'13546':1,'3679':1,'1755':1,'13820':1,'9659':1,'1955':1,'2442':1,'3891':1,'1869':1,'1865':1,'1863':1,'3682':1,'4447':1,'7469':1,'4022':1,'1957':1,'12198':1,'2519':1,'4968':1,'4928':1,'4961':1,'1947':1,'2306':1,'2314':1,'4624':1,'3370':1,'3338':1,'3306':1,'3305':1,'2276':1,'2289':1,'8965':1,'3311':1,'3706':1,'2284':1,'5371':1,'4519':1,'2964':1,'4338':1,'11083':1,'7040':1,'14514':1,'1965':1,'3025':1,'3026':1,'1924':1,'12476':1,'1733':1,'1934':1,'1880':1,'1738':1,'1979':1,'1989':1,'1764':1,'2152':1,'2155':1,'3184':1,'2093':1,'1913':1,'3411':1,'2959':1,'2941':1,'12585':1,'10562':1,'11798':1,'2924':1,'3000':1,'3001':1,'11086':1,'5274':1,'4653':1,'4514':1,'5506':1,'4162':1,'6311':1,'9781':1,'3866':1,'8438':1},
+            inc: /(ادوات المطبخ|ادوات الطبخ|ادوات اخري للمطبخ|اطقم ادوات الطبخ|تقطيع|مقطعه|قطاعه|سكين مطبخ|مقص مطبخ|خفاقه|مقشره|مبشره|قالب سيليكون|مقلاه|قدر|طنجره|صواني|صينيه تقديم|اطباق|صحون|صحن|فناجين|اكواب قهوه|كوب قهوه|اكواب بدون مقابض|قوارير|ترمس|حافظ حراره|ابريق|ملاعق|شوك|سفره طعام|منظمات الادراج|سلال تخزين|سله غسيل|رفوف وحوامل|علبه حفظ|حفظ الطعام|اكياس هواء|اغطيه اللحاف|طقم سرير|لحاف|شرشف|مفروشات سرير|منشفه حمام|مناشف|موزع صابون|ستاره حمام|ممسحه|مكنسه يدويه|فرشاه تنظيف|شماعات ملابس|منشر غسيل|مشبك غسيل|kitchen\s*tool|kitchen\s*utensil|cooking\s*utensil|baking\s*mold|spatula|peeler|chopper|grater|whisk|cutting\s*board|serving\s*tray|\btray\b|\bmug\b|coffee\s*cup|tumbler|thermos|teapot|plate|bowl|cutlery|tableware|duvet\s*cover|bedding|bed\s*sheet|bath\s*towel|towel|soap\s*dispenser|shower\s*curtain|drawer\s*organizer|storage\s*basket|laundry\s*basket|clothes\s*hanger|drying\s*rack|\bmop\b|cleaning\s*brush|food\s*container)/i,
+            exc: /(فستان|فساتين|بنطلون|جينز|تنوره|عبايه|حجاب|مكياج|احمر شفاه|ماسكارا|ظلال عيون|رموش|مناكير|مبرد اظافر|قصافه اظافر|اظافر|سيروم|كريم وجه|مكواه شعر|مجعد شعر|قناع وجه|العنايه بالوجه|العنايه بالبشره|سماعات بلوتوث|ايربودز|كفر جوال|واقي شاشه|شاحن هاتف|ساعه ذكيه|حذاء رياضي|كعب|سياره تحكم|ليغو|لعبه|صندوق مجوهرات|قلاده|خاتم|سوار|تنظيف السياره|زخرف السياره|رسم زخرفي|لوحه جداريه|مزهريه|مصباح طاوله|نموذج ديكور|مفك|الحيوانات الاليفه|قطط|كلاب|هامستر|ماشيه|قبعه نوم|دراجه|تيشيرت|dress|jeans|skirt|abaya|lipstick|mascara|eyeshadow|serum|nail\s*file|nail\s*clipper|hair\s*curler|face\s*mask|earbud|phone\s*case|screen\s*protector|smartwatch|sneaker|rc\s*car|squishy|jewelry\s*box|necklace|ring|bracelet|car\s*clean|car\s*ornament|wall\s*art|vase|table\s*lamp|screwdriver|pet|cat|dog|hamster)/i,
+          },
+          appliances: {
+            wl: {'4630':1,'5426':1,'4676':1,'4569':1,'3687':1,'5433':1,'3689':1,'12238':1,'12279':1,'3998':1,'7133':1,'6101':1,'8691':1,'9701':1,'5436':1,'8655':1,'4633':1,'8665':1,'4649':1,'5810':1,'12258':1,'5453':1,'12274':1},
+            bl: {'3952':1,'3555':1,'2442':1,'4378':1,'5371':1,'7040':1,'1869':1,'13546':1,'3679':1,'1865':1,'1863':1,'3682':1,'3686':1,'4447':1,'13820':1,'11083':1,'9659':1,'3699':1,'14212':1,'7469':1,'4519':1,'3891':1,'2964':1,'4338':1,'1947':1,'1955':1,'4022':1,'1943':1,'3484':1,'3562':1,'6855':1,'3558':1,'1755':1,'4218':1,'1920':1,'6222':1,'3025':1,'3026':1,'1924':1,'12476':1,'1733':1,'1934':1,'1880':1,'1738':1,'1979':1,'1989':1,'1764':1,'2152':1,'2155':1,'3184':1,'2093':1,'1913':1,'3338':1,'3306':1,'3305':1,'2276':1,'2289':1,'8965':1,'3311':1,'3706':1,'2284':1,'3587':1,'3567':1,'12745':1,'7790':1,'7750':1,'8438':1,'7843':1,'7911':1,'6100':1,'6076':1},
+            inc: /(خلاط كهربائ|خلاطات صغيره|خلاط عصير|عصاره كهربائ|ماكينات عصاره|مطحنه كهربائ|مطاحن كهربائ|مطحنه قهوه|ماكينه قهوه|صانعه ساندويتش|صانعه وافل|صانعه قهوه|صانعه ثلج|مكنسه كهربائ|مكانس كهربائ|مكانس محموله|منافض الغبار والمكانس|مروحه محموله|مراوح محموله|مراوح الطاوله|مروحه تبريد|مكيف هواء|مدفاه|دفايه|شوايه كهربائ|قلايه هوائ|مقلاه هوائ|فرن كهربائ|ميكروويف|غلايه كهربائ|كاتل|مكواه بخار|جهاز كي بالبخار|مكابس بخاريه|طباخ كهربائ|محضره طعام|خفاقه كهربائ|ميزان مطبخ|المطبخ الكهربائ|مرطب هواء|منقي هواء|موزع ماء|مقبس ذكي|blender|juicer|electric\s*grinder|coffee\s*grinder|coffee\s*maker|espresso\s*machine|sandwich\s*maker|waffle\s*maker|toaster|electric\s*kettle|\bkettle\b|vacuum\s*cleaner|handheld\s*vacuum|car\s*vacuum|portable\s*fan|desk\s*fan|electric\s*fan|air\s*cooler|heater|air\s*fryer|electric\s*grill|microwave|garment\s*steamer|steam\s*iron|food\s*processor|electric\s*mixer|humidifier|air\s*purifier|smart\s*plug|kitchen\s*scale|sokany|konka|sulvgo)/i,
+            exc: /(فستان|بلوزه|بنطلون|جينز|تيشيرت|هودي|عبايه|حجاب|حذاء|شنطه|مكياج|روج|ظلال عيون|كريم|سيروم|مناكير|رموش|اظافر|مبرد اظافر|مثقاب اظافر|مقشره|قطاعه بطاطس|تقطيع البطاطس|قفازات|رف تخزين|وحده تحكم العاب|صندوق مجوهرات|قناع وجه|شفره حلاقه|مقعد دراجه|مفك|ادوات يدويه|ملصقات|قماش لتنظيف السياره|خاتم|قلاده|سوار|نظاره|قطط|كلاب|لعبه تركيب|سماعات بلوتوث|ساعه ذكيه|نبات.*اصطناعي|اوراق الاوكالبتوس|زينه معدنيه|حامل شموع|حاويات تخزين الطعام|ابريق حليب|كوب قهوه سيراميك|dress|blouse|jeans|hoodie|abaya|lipstick|eyeshadow|nail\s*polish|nail\s*file|nail\s*drill|potato\s*cutter|oven\s*mitt|gloves|storage\s*rack|game\s*controller|jewelry\s*box|face\s*mask|razor|bike\s*seat|screwdriver|sticker|car\s*clean|ring|necklace|bracelet|sunglass|cat|dog|earbud|smartwatch|candle\s*holder|artificial\s*plant)/i,
+          },
+          toys: {
+            wl: {'3700':1,'7370':1,'2855':1,'2850':1,'7178':1,'7321':1,'2858':1,'11531':1,'7317':1,'6185':1,'7313':1,'6184':1,'13820':1},
+            bl: {'1863':1,'1865':1,'1869':1,'2442':1,'3679':1,'4829':1,'7469':1,'3682':1,'4447':1,'3699':1,'14212':1,'3338':1,'3306':1,'3305':1,'2276':1,'2289':1,'8965':1,'3311':1,'2284':1,'3706':1,'4630':1,'5426':1,'4676':1,'4569':1,'3687':1,'5433':1,'3689':1,'7133':1,'6101':1,'3025':1,'3026':1,'1924':1,'12476':1,'1733':1,'1934':1,'1880':1,'1738':1,'1979':1,'1989':1,'1764':1,'2152':1,'2155':1,'3184':1,'2093':1,'1913':1,'13546':1,'5371':1,'4519':1,'3893':1,'6902':1,'3555':1,'1947':1,'1955':1,'4022':1,'1943':1},
+            inc: /(لعبه|العاب اطفال|مكعبات البناء|مكعبات تركيب|ليغو|تحكم عن بعد|سياره درفت|سياره سباق|سيارات اطفال|درون|طائره لعبه|روبوت|العاب تعليميه|مونتيسوري|دميه|دمي|عروسه|تماثيل ومجسمات|شخصيه انمي|محشو|دبدوب|قطيفه|بازل|احجيه|العاب لوحيه|ورق لعب|شطرنج|لوحات العاب|العاب فيديو|كونسول|خيمه اطفال|فقاعات|مسدس ماء|صلصال|مكياج العاب|مكياج اطفال|مطبخ الاطفال|سكويشي|toy|toys|building\s*block|lego|brick|building\s*set|rc\s*car|remote\s*control|drift\s*car|drone|robot|educational\s*toy|montessori|doll|action\s*figure|playset|plush|stuffed\s*toy|teddy|puzzle|board\s*game|card\s*game|chess|maze|bubble|water\s*gun|scooter|slime|play\s*doh|dollhouse|squishy|gamepad|controller)/i,
+            exc: /(فستان نسائي|ملابس نسائيه|ملابس رجاليه|بلوزه|بنطلون جينز|عبايه|حجاب|سيروم|فاونديشن|كونسيلر|ماسكارا|روج|شاحن هاتف|كابل usb|حمايه الكابلات|واقي شاشه|حافظه هاتف|مقلاه|خلاط|مكنسه|عطر|ساعه يد|سنيكرز|كعب عالي|حقيبه يد نسائيه|لعبه قطط|لعبه كلاب|women\s*dress|serum|foundation|concealer|mascara|lipstick|phone\s*case|screen\s*protector|usb\s*cable|blender|vacuum|perfume|high\s*heel|cat\s*toy|dog\s*toy)/i,
+          },
+          shoes: {
+            wl: {'3184':1,'2093':1,'6987':1,'2072':1,'1913':1,'2094':1,'3186':1,'2092':1,'4425':1,'12458':1,'3192':1,'6255':1},
+            bl: {'1764':1,'2152':1,'2155':1,'2151':1,'2159':1,'2154':1,'2126':1,'4257':1,'2844':1,'4455':1,'1909':1,'4263':1,'4282':1,'9071':1,'3025':1,'3026':1,'1924':1,'12476':1,'1733':1,'1934':1,'1880':1,'1738':1,'1979':1,'1989':1,'1863':1,'1865':1,'1869':1,'2442':1,'3679':1,'3338':1,'3306':1,'3305':1,'2276':1,'1947':1,'1955':1,'4022':1,'1943':1,'3555':1},
+            inc: /(حذاء|احذيه|سنيكرز|صندل|صنادل|كعب عالي|بوت|ابوات|جزمه|شبشب|شباشب|سليبر|لوفر|موكاسين|شحاطه|نعال|حذاء رياضي|حذاء جري|حذاء مسطح|باليرينا|خف منزلي|ضبان حذاء|\bshoe\b|\bshoes\b|sneaker|sandal|high\s*heel|\bheels\b|\bboot\b|\bboots\b|slipper|loafer|\bmule\b|flat\s*shoe|slide|flip\s*flop|wedge|clog|espadrille|trainer|running\s*shoe|footwear|insole|cuccoo|kaxa|camel|aumu)/i,
+            exc: /(حقيبه|شنطه|محفظه|فستان|بلوزه|بنطلون|جينز|تنوره|تيشيرت|هودي|عبايه|حجاب|ساعه يد|خاتم|قلاده|مكياج|روج|سيروم|فرش مكياج|سماعات|كفر جوال|شاحن|مصباح|مزهريه|وساده|منظم|صندوق|رف|طاوله|جوارب|شراب|dress|blouse|jeans|skirt|hoodie|abaya|bag|wallet|watch|ring|necklace|makeup|lipstick|serum|earbud|phone\s*case|lamp|vase|pillow|socks)/i,
+          },
+          bags: {
+            wl: {'1764':1,'2152':1,'2155':1,'2151':1,'2159':1,'2154':1,'2126':1,'4257':1,'2844':1,'4455':1,'1909':1,'4263':1,'4282':1,'9071':1,'2385':1,'6024':1,'4456':1,'11104':1,'4457':1,'8831':1,'3578':1,'13343':1,'13341':1},
+            bl: {'3555':1,'1865':1,'1863':1,'1869':1,'2442':1,'3679':1,'3682':1,'3699':1,'4447':1,'7469':1,'11083':1,'9659':1,'3952':1,'3937':1,'3484':1,'3595':1,'1943':1,'1947':1,'1955':1,'4022':1,'3548':1,'4968':1,'13820':1,'7370':1,'2855':1,'4338':1,'4343':1,'4378':1,'5371':1,'4519':1,'13546':1,'3893':1,'6902':1,'13888':1,'2964':1,'3848':1,'2921':1,'2925':1,'2982':1,'7040':1,'14514':1,'1965':1,'3338':1,'3306':1,'3305':1,'2276':1,'2289':1,'8965':1,'3311':1,'3706':1,'2284':1,'3184':1,'2093':1,'1913':1,'2072':1,'3025':1,'3026':1,'1924':1,'12476':1,'1733':1,'1934':1,'1880':1,'1738':1,'1979':1,'1989':1,'12020':1,'6185':1,'12640':1,'2960':1,'14347':1,'2961':1,'11416':1,'10459':1,'14510':1,'7321':1,'12767':1,'11085':1,'3866':1,'2470':1,'8242':1,'9076':1,'6716':1,'5438':1,'3572':1,'4871':1,'3544':1,'8438':1,'8026':1,'4583':1,'3939':1,'7842':1,'6085':1,'7593':1,'2328':1},
+            inc: /(حقيبه|حقائب|شنطه|شنط|محفظه|محافظ|حامل بطاقات|كروس بودي|كروسبودي|باك باك|توت باج|كلتش|كيس تسوق|حقيبه يد|حقيبه كتف|حقيبه ظهر|حقيبه سفر|حقيبه مكياج|حقيبه خصر|حقيبه لابتوب|حقيبه دافل|حقيبه مدرسيه|\bbag\b|\bbags\b|handbag|purse|tote\s*bag|\btote\b|crossbody|shoulder\s*bag|backpack|clutch|wallet|card\s*holder|satchel|duffel|luggage|suitcase|travel\s*bag|fanny\s*pack|waist\s*bag|messenger\s*bag|laptop\s*bag|makeup\s*bag|cosmetic\s*bag|pouch|shilan|bagsmart|lovevook|mva)/i,
+            exc: /(صندوق مجوهرات|منظم مكياج|فرش مكياج|فراش مكياج|قناع وجه|اظافر|مبرد اظافر|قطاعه بطاطس|شفره حلاقه|سكويشي|حبل مقاومه|ادوات تمارين|مفك براغي|ادوات يدويه|مقود حيوانات|طوق كلب|حيوانات اليفه|قطط|كلاب|مطبخ الاطفال|مكياج لعب|خيمه لعب|سلم الرشاقه|تخزين السياره|مقعد السياره|زجاجه مياه|كم زجاجه|ملصقات|ستيكرات|قماش لتنظيف|مجفف ملابس|شبكه غسيل|مشابك الغسيل|سله غسيل|شماعه ملابس|رف معاطف|حامل سكاكين|حامل هاتف.*جيتار|بخاخ عطر|العنايه بالبشره|تنظيف الوجه|تدليك الوجه|بطاقه تتبع|حذاء|احذيه|سنيكرز|صندل|كعب|بوت|شبشب|فستان|بلوزه|بنطلون|جينز|تنوره|تيشيرت|هودي|عبايه|حجاب|ساعه ذكيه|ساعه يد|خاتم|قلاده|سوار|سماعات|كفر جوال|شاحن|واقي شاشه|مصباح|مزهريه|وساده|مقلاه|خلاط|jewelry\s*box|makeup\s*brush|face\s*mask|nail|potato\s*cutter|razor|squishy|resistance\s*band|screwdriver|pet\s*leash|pet\s*carrier|collar|sticker|laundry\s*bag|clothes\s*dryer|coat\s*rack|knife\s*holder|play\s*tent|perfume|shoe|sneaker|sandal|heel|boot|slipper|dress|blouse|jeans|skirt|hoodie|abaya|watch|ring|necklace|earbud|phone\s*case|lamp|vase|pillow|blender|cat|dog)/i,
+          },
+          watches_jewelry: {
+            wl: {'1920':1,'4200':1,'6222':1,'4218':1,'1755':1,'3929':1,'1756':1,'3927':1,'1770':1,'3555':1,'4211':1,'4207':1,'5859':1},
+            bl: {'3338':1,'3306':1,'3305':1,'2276':1,'2289':1,'8965':1,'3311':1,'3706':1,'2284':1,'1863':1,'1865':1,'1869':1,'2442':1,'3679':1,'3682':1,'4447':1,'7469':1,'3025':1,'3026':1,'1924':1,'12476':1,'1733':1,'1934':1,'1880':1,'1738':1,'1979':1,'1989':1,'1764':1,'2152':1,'2155':1,'3184':1,'2093':1,'1913':1,'1947':1,'1955':1,'4022':1,'1943':1,'3595':1,'3937':1,'13546':1,'5371':1},
+            inc: /(ساعه يد|ساعه كوارتز|ساعات كوارتز|ساعات يد|خاتم|خواتم|اطقم خواتم|سوار|اساور|قلاده|قلائد|عقد|عقود|سلسله|سلاسل|اقراط|قرط|حلق|خلخال|بروش|مجوهرات|صناديق المجوهرات|صندوق مجوهرات|تاج|طقم مجوهرات|نظاره شمسيه|نظارات شمسيه|نظارات ازياء|اطار نظاره|quartz\s*watch|wrist\s*watch|\bwatch\b|\bwatches\b|\bring\b|\brings\b|bracelet|bangle|necklace|pendant|chain|choker|earring|anklet|brooch|jewelry|jewellery|sunglass|eyewear|crown|tiara|cuff|locket|naviforce|curren|poedagar|lige|skmei|olevs)/i,
+            exc: /(ساعه ذكيه|ساعات ذكيه|ساعه حائط|ساعات حائط|فستان|بلوزه|بنطلون|جينز|تيشيرت|هودي|بيجامه|حذاء|سنيكرز|شنطه يد|مكياج|روج|سيروم|كريم|شامبو|سماعات|كفر جوال|شاحن|مصباح|مزهريه|وساده|مقلاه|smart\s*watch|smartwatch|wall\s*clock|dress|blouse|jeans|hoodie|pajama|sneaker|lipstick|serum|shampoo|earbud|phone\s*case)/i,
+          },
+          sports: {
+            wl: {'4343':1,'1895':1,'3568':1,'5337':1,'3566':1,'2452':1,'5235':1,'2447':1,'2172':1,'12691':1,'5274':1,'4338':1,'4378':1,'2450':1},
+            bl: {'1863':1,'1865':1,'1869':1,'2442':1,'3679':1,'4829':1,'7469':1,'3682':1,'4447':1,'3025':1,'3026':1,'1924':1,'12476':1,'1955':1,'4022':1,'1947':1,'3555':1,'4630':1,'5426':1,'3689':1,'13546':1,'5371':1,'2964':1,'14514':1,'1965':1},
+            inc: /(طقم رياضي|بدلات رياضيه|ملابس رياضيه|تيشيرتات رياضيه|شورت رياضي|ليغينغ رياضي|جيم|لياقه|يوجا|بيلاتس|ادوات تمارين|حبال قفز|حبل قفز|حبل مقاومه|دمبل|بساط يوجا|حصيره يوجا|مشد رياضي|قفازات جيم|تدريب قوه القبضه|تخييم|فوانيس تخييم|مصباح التخييم|خيمه|زجاجه رياضيه|زجاجات مياه|حقيبه اللياقه|حقيبه الخصر الرياضيه|دراجه هوائيه|مصابيح اماميه للدراجات|خوذه دراجه|سباحه|نظاره سباحه|كره قدم|كره سله|تنس|ملاكمه|sports|sportswear|activewear|gym|fitness|workout|yoga|pilates|resistance\s*band|dumbbell|jump\s*rope|camping|tent|hiking|cycling|bicycle|\bbike\b|helmet|swimming|soccer|basketball|tennis|boxing|athletic|legging|glowmode|coreblaze)/i,
+            exc: /(فستان سهره|عبايه|حجاب|مكياج|احمر شفاه|ظلال عيون|فرش مكياج|مناكير|سيروم|رموش|مزهريه|لوحه جداريه|شموع|ستاره|سجاده صلاه|خلاط|مقلاه|قطط|كلاب|لعبه تركيب|دفتر|قلم|evening\s*dress|abaya|lipstick|eyeshadow|makeup|nail\s*polish|serum|vase|wall\s*art|candle|blender|notebook)/i,
+          },
+          auto: {
+            wl: {'13546':1,'3000':1,'4519':1,'5371':1,'3893':1,'4674':1,'13884':1,'6902':1,'9781':1,'11086':1,'13888':1,'4477':1,'2310':1,'2999':1,'3891':1},
+            bl: {'7370':1,'2855':1,'2850':1,'13820':1,'1863':1,'1865':1,'1869':1,'2442':1,'3679':1,'4829':1,'7469':1,'4447':1,'3025':1,'3026':1,'1924':1,'12476':1,'1733':1,'1934':1,'1880':1,'1738':1,'1979':1,'1989':1,'1764':1,'2152':1,'2155':1,'3184':1,'2093':1,'1913':1,'2964':1,'3848':1,'3555':1},
+            inc: /(تنظيف السياره|منظمات ظهر مقعد السياره|تخزين السياره|فجوات مقعد السياره|شاحن سياره|شاحن لاسلكي للسياره|حامل جوال سياره|اكسسوارات الكترونيه للسياره|مقود سياره|دركسيون|معطر سياره|ممسحه سياره|غسيل سياره|مظله سياره|شمسيه سياره|غطاء سياره|دواسه سياره|اضاءه سياره|مفك براغي|مفكات كهربائيه|اطقم ادوات يدويه|مفتاح ربط|كماشه|زراديه|شريط قياس|مثقاب كهربائ|دريل|عده صيانه|اطار سياره|دراجه ناريه|car\s*clean|car\s*organizer|seat\s*gap|car\s*charger|car\s*mount|car\s*accessory|automotive|dashboard|steering\s*wheel|seat\s*cover|windshield|wiper|tire|wrench|screwdriver|plier|tool\s*set|toolkit|drill|hammer|tape\s*measure|motorcycle|motorbike)/i,
+            exc: /(لعبه سياره|سياره تحكم|سيارات اطفال|سياره درفت|فستان|بلوزه|بنطلون|جينز|تنوره|عبايه|حجاب|مكياج|روج|ظلال عيون|فرش مكياج|مناكير|سيروم|شامبو|عطر|حذاء كعب|صندل|شنطه يد نسائيه|قطط|كلاب|وساده سرير|بطانيه|toy\s*car|rc\s*car|remote\s*control|dress|blouse|jeans|skirt|abaya|lipstick|eyeshadow|makeup|nail\s*polish|serum|shampoo|high\s*heel|cat|dog)/i,
+          },
+          office: {
+            wl: {'1965':1,'3916':1,'4148':1,'1966':1,'4149':1,'7994':1,'4144':1,'1964':1,'2271':1,'3675':1,'3677':1,'14514':1,'7040':1,'9545':1},
+            bl: {'1863':1,'1865':1,'1869':1,'2442':1,'3679':1,'4829':1,'7469':1,'4447':1,'3025':1,'3026':1,'1924':1,'12476':1,'1733':1,'1934':1,'1880':1,'1738':1,'1979':1,'1989':1,'1764':1,'2152':1,'2155':1,'3184':1,'2093':1,'1913':1,'3338':1,'3306':1,'3305':1,'2276':1,'4630':1,'5426':1,'3689':1,'2964':1,'3555':1,'13546':1},
+            inc: /(قرطاسيه|ادوات مكتبيه|دفتر|دفاتر|مخططات|مذكره|مفكره|اجنده|كراسه|ورق ملاحظات|قلم جل|اقلام تحديد|اقلام تلوين|اقلام رصاص|قلم رصاص|هايلايتر|ماركر|ممحاه|مساحه|مبراه|مسطره|ملف اوراق|مجلد حفظ|جيوب ملفات|منظم مكتب|حامل اقلام|مشابك ورق|دباسه|دبابيس|خرامة|واشي تيب|ستيكرات|ملصقات|مقص ورق|اله حاسبه|سبوره|مقلمه|stationery|notebook|journal|diary|planner|notepad|sticky\s*note|gel\s*pen|ballpoint|pencil|marker|highlighter|ruler|eraser|sharpener|folder|binder|desk\s*organizer|pen\s*holder|stapler|paper\s*clip|washi|sticker|calculator|whiteboard|pencil\s*case|office\s*suppl|school\s*suppl)/i,
+            exc: /(فستان|بلوزه|بنطلون|جينز|تنوره|تيشيرت|هودي|عبايه|حجاب|مكياج|روج|ظلال عيون|فرش مكياج|ماسكارا|مناكير|سيروم|شامبو|حذاء|سنيكرز|كعب|سماعات|ايربودز|كفر جوال|شاحن|مقلاه|خلاط|قطط|كلاب|dress|blouse|jeans|skirt|hoodie|abaya|lipstick|eyeshadow|mascara|makeup\s*brush|nail\s*polish|serum|shampoo|sneaker|heel|earbud|phone\s*case|blender)/i,
+          },
+          pets: {
+            wl: {'2964':1,'3848':1,'2921':1,'2925':1,'12585':1,'2982':1,'2959':1,'2912':1,'2924':1,'2941':1,'2961':1,'14292':1,'2960':1,'11794':1},
+            bl: {'1863':1,'1865':1,'1869':1,'2442':1,'3679':1,'4829':1,'7469':1,'4447':1,'3025':1,'3026':1,'1924':1,'12476':1,'1733':1,'1934':1,'1880':1,'1738':1,'1979':1,'1989':1,'1764':1,'2152':1,'2155':1,'3184':1,'2093':1,'1913':1,'3338':1,'3306':1,'3305':1,'2276':1,'4630':1,'5426':1,'3689':1,'3555':1,'13546':1,'5371':1},
+            inc: /(حيوانات اليفه|قطط|قطه|كلب|كلاب|مقاود قياسية|مقاود قابله للسحب|مقود|لجام حيوانات|طوق كلب|طوق قطه|اشجار لعب للقطط|برج قطط|العاب خدش للقطط|خداشه|سرير حيوانات|حصيره حيوانات|تقديم الطعام حيوانات|اوعيه الحيوانات|مزيل شعر الحيوانات|ملحقات تنظيف حيوانات|امشاط وفرش شعر حيوانات|حاملات الحيوانات|اغطيه مقاعد الحيوانات|لعبه قطط|لعبه كلاب|صندوق رمل|حوض سمك|قفص طيور|pet\s*bed|pet\s*bowl|pet\s*carrier|pet\s*grooming|pet\s*leash|cat\s*tree|cat\s*scratcher|cat\s*toy|dog\s*toy|dog\s*leash|dog\s*collar|cat\s*collar|harness|litter\s*box|aquarium|fish\s*tank|bird\s*cage|hamster|catnip|chew\s*toy)/i,
+            exc: /(فستان نسائي|ملابس نسائيه|ملابس رجاليه|جينز|تنوره|عبايه|حجاب|مكياج|روج|ظلال عيون|ماسكارا|رموش|مناكير|سيروم|شامبو بشره|كريم وجه|سماعات|ايربودز|كفر جوال|شاحن|حمايه الكابلات|واقي شاشه|ساعه ذكيه|سنيكرز|كعب|مقلاه|خلاط|women\s*dress|jeans|skirt|abaya|lipstick|eyeshadow|mascara|nail\s*polish|serum|earbud|phone\s*case|screen\s*protector|smartwatch|sneaker|high\s*heel|blender)/i,
+          },
+          women: {
+            wl: {'1733':1,'1934':1,'1880':1,'1738':1,'1780':1,'1889':1,'1735':1,'2977':1,'3051':1,'2338':1,'12476':1,'1928':1,'1727':1,'1891':1,'1893':1},
+            bl: SHARED_APPAREL_NOISE_CATS_CLIENT,
+            inc: /(نسائي|نسائيه|للنساء|فستان|فساتين|بلوزه|بلوزات|قميص نسائي|تي شيرت نسائ|تنوره|تنانير|بنطلون نسائ|جينز نسائ|بناطيل|ليغينغ|شورت نسائ|جاكيت نسائ|معطف نسائ|بليزر|بالطو|كارديغان|هودي نسائ|سويتشيرت|بلوفر|تريكو|بيجامه نسائ|اطقم بيجامات نسائ|اطقم بدلات نسائ|اطقم قطعتين نسائ|اطقم منزليه نسائ|لانجري|جمبسوت|رومبر|ملابس سباحه|عبايه|قفطان|women|woman|female|ladies|\bdress\b|blouse|skirt|legging|cardigan|blazer|pajama|sleepwear|lingerie|jumpsuit|romper|bikini|swimwear|dazy|emery\s*rose|motf|frenchy|romwe|ezwear|honeyspot)/i,
+            exc: /(رجالي|للرجال|للاطفال|اولاد|مواليد|رضع|حافظه هاتف|كفر جوال|واقي شاشه|شاحن|كابل|حمايه الكابلات|سماعات بلوتوث|ساعه ذكيه|ماوس|كيبورد|مقلاه|خلاط|مكنسه|مزهريه|لوحه جداريه|مصباح طاوله|قطط|كلاب|سياره|مفك|دفتر|قلم|مكياج|اظافر|رموش|for\s*men|mens|boys|toddler|baby|newborn|phone\s*case|screen\s*protector|charger|cable|earbud|smartwatch|keyboard|mouse|blender|vacuum|vase|wall\s*art|dog|cat|screwdriver|lipstick|nail)/i,
+          },
+          men: {
+            wl: {'1979':1,'1989':1,'1981':1,'1976':1,'9034':1,'8869':1,'13777':1,'1983':1,'2452':1,'2450':1,'9042':1,'2449':1,'2447':1},
+            bl: Object.assign({}, SHARED_APPAREL_NOISE_CATS_CLIENT, {'12476':1,'2005':1,'1733':1,'1934':1,'1880':1,'1738':1,'1727':1,'1889':1,'3025':1,'3026':1,'1924':1}),
+            inc: /(رجالي|رجاليه|للرجال|قمصان رجال|جينز رجال|قمصان بولو رجال|شورتات رجال|هودي للرجال|ستره هودي.*رجال|بلوزات رجال|سترات ومعاطف رجال|طقم بدلات رياضيه للرجال|سروال قصير رياضي للرجال|ملابس خارجيه رجال|تيشيرت رجال|تي شيرت رجال|بنطلون رجال|بدله رجال|بيجامه رجال|for\s*men|\bmens\b|\bmen\s*s\b|manfinity|vientiro|coreblaze)/i,
+            exc: /(نسائي|نسائيه|للنساء|فستان|فساتين|فتاه|تنوره|تنانير|بلوزه|لانجري|حماله صدر|عبايه|حجاب|مكياج|روج|ظلال عيون|فرش مكياج|ماسكارا|مناكير|رموش|حافظه هاتف|كفر جوال|واقي شاشه|شاحن|سماعات بلوتوث|خلاط|مكنسه|مزهريه|قطط|كلاب|مواليد|رضع|dress|skirt|blouse|lingerie|bra|abaya|lipstick|eyeshadow|makeup|mascara|phone\s*case|screen\s*protector|charger|earbud|blender|vacuum|vase|cat|dog|newborn)/i,
+          },
+          kids: {
+            wl: {'2385':1,'2072':1,'4767':1,'13044':1,'2108':1,'4764':1,'2008':1,'3021':1,'6255':1,'6450':1,'13046':1,'14014':1,'14023':1,'2000':1,'2005':1},
+            bl: SHARED_APPAREL_NOISE_CATS_CLIENT,
+            inc: /(اطفال|للاطفال|طفل|طفله|فتاه صغيره|طفل صغير|طفله صغيره|بنات|بناتي|اولاد|ولادي|حديثي الولاده|مواليد|رضع|رضيع|بيبي|بوديسوت|رومبر|سالوبيت|فستان بنات|طقم اطفال|بيجامه اطفال|ملابس اطفال|حذاء اطفال|احذيه رياضيه للاطفال|حقيبه ظهر للاطفال|kids|child|children|\bgirls\b|\bboys\b|toddler|\bbaby\b|newborn|infant|romper|bodysuit|onesie|junior)/i,
+            exc: /(حافظه هاتف|كفر جوال|واقي شاشه|شاحن|كابل|حمايه الكابلات|سماعات بلوتوث|ماوس|كيبورد|مكياج|روج|فاونديشن|سيروم|كريم تجاعيد|مقلاه|خلاط|مكنسه|سياره تحكم|مفك|قطط|كلاب|phone\s*case|screen\s*protector|charger|cable|earbud|keyboard|mouse|foundation|serum|retinol|blender|vacuum|screwdriver|cat|dog)/i,
+          },
+          modest: {
+            wl: {'3025':1,'1924':1,'3026':1,'12476':1,'13401':1,'2987':1,'13400':1,'9132':1,'9549':1,'1889':1,'14480':1,'12478':1},
+            bl: Object.assign({}, SHARED_APPAREL_NOISE_CATS_CLIENT, {'5819':1,'1872':1,'5820':1,'5905':1,'4301':1,'3184':1,'2093':1,'1913':1,'2072':1,'1751':1,'1881':1,'2094':1,'1764':1,'2152':1,'2155':1,'2151':1,'2159':1,'2154':1,'2126':1,'4257':1,'2844':1,'4455':1,'1909':1,'4263':1,'4282':1,'9071':1,'1733':1,'1934':1,'1880':1,'1738':1,'1780':1,'1735':1,'2338':1,'1891':1,'1893':1,'2351':1,'1890':1,'6311':1,'2055':1,'3178':1,'1979':1,'1989':1,'1981':1,'1976':1,'9034':1,'8869':1,'13777':1,'1983':1,'7310':1,'1958':1,'2885':1,'2327':1,'2005':1,'2135':1,'2546':1,'13053':1,'14028':1}),
+            inc: /(عبايه|عبايات|قفطان|قفاطين|جلابيه|جلابيات|فستان|فساتين|دشداشه|جلباب|ماكسي|ثوب نسائي|abaya|abayas|kaftan|caftan|jalabiya|jilbab|\bdress\b|\bdresses\b|maxi\s*dress|midi\s*dress|long\s*dress|arabic\s*dress|evening\s*gown|\bgown\b|modely|najma|mulvari)/i,
+            exc: /(اظافر|ظفر|مناكير|فرشاه|فرش|فراشه المكياج|مكياج|روج|ايلاينر|ماسكارا|رموش|ظلال|سيروم|كريم|شامبو|عطر|اقراط|قرط|حلق|خاتم|قلاده|سوار|ساعه|نظاره|نظارات|حقيبه|شنطه|محفظه|حذاء|صندل|صنادل|سنيكرز|كعب|بوت|شبشب|جوارب|شراب|قبعه|كاب|وشاح|حجاب|شال|شيله|خمار|دفتر|مذكره|قلم|ستيكر|اضاءه|مصباح|شريط ليد|ستاره ضوء|بيجامه|ملابس نوم|لانجري|بيكيني|كروب توب|ميني سكيرت|بنطلون|جينز|شورت|رجالي|للرجال|سماعات|كفر جوال|شاحن|مزهريه|وساده|خلاط|قطط|كلاب|لعبه|دميه|انمي|مجسم|تخزين|nail|lash|eyelash|makeup|brush|lipstick|mascara|serum|perfume|earring|ring|necklace|bracelet|watch|glasses|sunglass|\bbag\b|purse|wallet|shoe|sandal|sneaker|heel|boot|slipper|socks|\bhat\b|\bcap\b|beanie|hijab|scarf|shawl|khimar|notebook|planner|sticker|led\s*light|curtain\s*light|pajama|lingerie|bikini|crop\s*top|jeans|shorts|for\s*men|mens|earbud|phone\s*case|charger|vase|pillow|blender|cat|dog|doll|anime|figure)/i,
+          },
+          plussize: {
+            wl: {'1891':1,'1889':1,'1893':1,'2351':1,'1890':1,'6311':1,'2055':1,'3178':1,'2987':1,'2233':1,'2492':1,'9132':1,'9549':1,'13401':1,'13400':1,'1928':1},
+            bl: Object.assign({}, SHARED_APPAREL_NOISE_CATS_CLIENT, {'5864':1}),
+            inc: /(مقاس كبير|مقاسات كبيره|حجم كبير|بلس سايز|0xl|1xl|2xl|3xl|4xl|5xl|plus\s*size|curve|curvy|oversize|xxl|xxxl)/i,
+            exc: /(رجالي|للرجال|مواليد|رضع|حافظه هاتف|كفر جوال|واقي شاشه|شاحن|كابل|سماعات|خلاط|مكنسه|مزهريه|قطط|كلاب|سياره|مكياج|روج|سيروم|مناكير|اظافر|لعبه|قفازات|for\s*men|newborn|phone\s*case|charger|earbud|blender|vacuum|vase|cat|dog|lipstick|serum|nail\s*polish|rc\s*car|gloves)/i,
+          },
+        };
+
+        var FOREIGN_WHITELIST_CAT_IDS_CLIENT = {};
+        (function () {
+          var keys = Object.keys(STRICT_CHANNEL_RULES_CLIENT);
+          for (var i = 0; i < keys.length; i++) {
+            var chKey = keys[i];
+            var own = STRICT_CHANNEL_RULES_CLIENT[chKey].wl || {};
+            var foreign = {};
+            for (var j = 0; j < keys.length; j++) {
+              if (i === j) continue;
+              var otherWl = STRICT_CHANNEL_RULES_CLIENT[keys[j]].wl;
+              if (!otherWl) continue;
+              for (var cid in otherWl) {
+                if (Object.prototype.hasOwnProperty.call(otherWl, cid) && !own[cid]) {
+                  foreign[cid] = 1;
+                }
+              }
+            }
+            FOREIGN_WHITELIST_CAT_IDS_CLIENT[chKey] = foreign;
+          }
+        })();
+
+        function matchesChannelStrictlyClient(item, channelId) {
+          var ch = String(channelId || '').trim().toLowerCase();
+          if (!ch || ch === 'all' || ch.indexOf('trend-') === 0) return true;
+          if (!item) return false;
+          var rule = STRICT_CHANNEL_RULES_CLIENT[ch];
+          if (!rule) return true;
+          var catId = String(item.catId || item.cat_id || '').trim();
+          if (catId && rule.bl && rule.bl[catId]) return false;
+          var foreign = FOREIGN_WHITELIST_CAT_IDS_CLIENT[ch];
+          if (catId && foreign && foreign[catId]) return false;
+          var normCat = normalizeArEnTextClient(item.subCategory || item.productType || item.categoryName || '');
+          var normName = normalizeArEnTextClient(item.name || '');
+          var hay = (normCat + ' ' + normName).trim();
+          if (hay && rule.exc && rule.exc.test(hay)) {
+            if (!(ch === 'modest' && /(فستان|فساتين|عبايه|قفطان|جلابيه|\bdress\b|abaya|kaftan)/i.test(normName) && !/(اظافر|مكياج|حقيبه|شنطه|حذاء|صندل|جوارب|دفتر|قبعه|وشاح|حجاب|شال|اقراط|قرط|ساعه|نظار|اضاءه|ليد|بيجامه|بنطلون|جينز|دميه|انمي|مجسم|تخزين|nail|lash|makeup|bag|shoe|sandal|socks|notebook|hat|hijab|scarf|shawl|earring|watch|glasses|led|pajama|jeans|doll|anime|figure)/i.test(hay))) {
+              return false;
+            }
+          }
+          if (catId && rule.wl && rule.wl[catId]) return true;
+          if (hay && rule.inc && rule.inc.test(hay)) {
+            if (ch === 'modest' && !/(فستان|فساتين|عبايه|عبايات|قفطان|قفاطين|جلابيه|جلابيات|دشداشه|جلباب|ثوب نسائي|abaya|kaftan|caftan|jalabiya|jilbab|\bdress\b|\bgown\b)/i.test(hay)) {
+              return false;
+            }
+            return true;
+          }
+          return false;
         }
 
         function getDisplayedProducts() {
@@ -17420,9 +18016,11 @@
               '" data-channel="' +
               escapeHtml(dept.id) +
               '">' +
-              (dept.id === 'home_decor'
-                ? '<span style="display:inline-flex;align-items:center;gap:5px;">' + icon('lamp', 14) + '<span>' + escapeHtml(dept.label) + '</span></span>'
-                : escapeHtml(dept.label)) +
+              '<span style="display:inline-flex;align-items:center;gap:5px;">' +
+              icon(getCategoryIconName(dept.id), 14) +
+              '<span>' +
+              escapeHtml(dept.label) +
+              '</span></span>' +
               '</button>';
           });
           els.departmentsStrip.innerHTML = deptHtml;
@@ -17465,16 +18063,29 @@
             var activeBrandDept = !state.activeSearchQuery ? activeDeptObj : null;
             if (activeBrandDept && activeBrandDept.id && activeBrandDept.id !== 'all') {
               var brandCounts = Object.create(null);
+              var brandRealQty = Object.create(null);
               var brandDisplay = Object.create(null);
-              var addBrandCandidate = function (label, weight) {
+              var brandThumbs = Object.create(null);
+              var seenBrandGoods = Object.create(null);
+              var addBrandCandidate = function (label, weight, imgUrl, goodsId, isRealItem) {
                 var cleanL = String(label || '').trim();
                 if (!cleanL || cleanL.length < 2) return;
                 var key = cleanL.toLowerCase();
                 if (!brandDisplay[key]) brandDisplay[key] = cleanL;
                 brandCounts[key] = (brandCounts[key] || 0) + (weight || 1);
+                if (isRealItem && goodsId) {
+                  var dedupK = key + '::' + String(goodsId);
+                  if (!seenBrandGoods[dedupK]) {
+                    seenBrandGoods[dedupK] = 1;
+                    brandRealQty[key] = (brandRealQty[key] || 0) + 1;
+                  }
+                }
+                if (imgUrl && !brandThumbs[key] && /^https?:\/\//i.test(String(imgUrl))) {
+                  brandThumbs[key] = String(imgUrl);
+                }
               };
 
-              // 1. Dynamically discover brands actually present in loaded & embedded products of this category
+              // 1. Dynamically discover brands, preview photos & real item counts from loaded & embedded products
               var staticCatPool = getStaticFilteredItems(
                 activeBrandDept.id,
                 '',
@@ -17483,25 +18094,31 @@
               );
               (state.products || []).forEach(function (p) {
                 var b = extractProductBrand(p);
-                if (b) addBrandCandidate(b, 3);
+                if (b) addBrandCandidate(b, 3, p && (p.image || p.hoverImage), p && p.goodsId, true);
               });
               staticCatPool.forEach(function (p) {
                 var b = extractProductBrand(p);
-                if (b) addBrandCandidate(b, 2);
+                if (b) addBrandCandidate(b, 2, p && (p.image || p.hoverImage), p && p.goodsId, true);
               });
 
-              // 2. Include curated real brands for this category (e.g., MAANGE, SHEGLAM under beauty)
+              // 2. Include curated real brands for this category (all 18 categories populated)
               var curatedBrands =
                 (Array.isArray(activeBrandDept.brands) && activeBrandDept.brands.length > 0
                   ? activeBrandDept.brands
                   : DEPARTMENT_BRANDS[activeBrandDept.id]) || [];
               curatedBrands.forEach(function (bObj) {
-                if (bObj && bObj.label) addBrandCandidate(bObj.label, 1);
+                if (bObj && bObj.label) addBrandCandidate(bObj.label, 1, '', '', false);
               });
 
               var brandList = Object.keys(brandDisplay)
                 .map(function (k) {
-                  return { key: k, label: brandDisplay[k], score: brandCounts[k] || 0 };
+                  return {
+                    key: k,
+                    label: brandDisplay[k],
+                    score: brandCounts[k] || 0,
+                    qty: brandRealQty[k] || 0,
+                    thumb: brandThumbs[k] || '',
+                  };
                 })
                 .sort(function (a, b) {
                   if (b.score !== a.score) return b.score - a.score;
@@ -17511,33 +18128,76 @@
 
               if (brandList.length > 0) {
                 var activeBrandLow = String(state.activeBrand || '').trim().toLowerCase();
+                var getMonogram = function (name) {
+                  var words = String(name || '').replace(/[^A-Za-z0-9\s]/g, ' ').trim().split(/\s+/).filter(Boolean);
+                  if (words.length >= 2) return (words[0].charAt(0) + words[1].charAt(0)).toUpperCase();
+                  return String(name || '').replace(/\s+/g, '').slice(0, 2).toUpperCase() || 'VN';
+                };
                 var brHtml =
-                  '<span class="brands-label">' +
-                  icon('tag', 12) +
-                  '<span>شركات وماركات ' +
-                  escapeHtml(activeBrandDept.label) +
-                  ':</span></span>' +
-                  '<button type="button" class="brand-filter-btn' +
-                  (!activeBrandLow ? ' active' : '') +
-                  '" data-brand-filter="">الكل</button>';
+                  '<div class="brands-showcase-head">' +
+                    '<div class="brands-showcase-title-wrap">' +
+                      '<span class="brands-label">' +
+                        icon('award', 14) +
+                        '<span>شركات وماركات ' + escapeHtml(activeBrandDept.label) + '</span>' +
+                      '</span>' +
+                      '<span class="brands-showcase-sub">' +
+                        (activeBrandLow
+                          ? 'تصفية حالية: ' + escapeHtml(state.activeBrand)
+                          : brandList.length + ' ماركة مختارة · اضغط للتصفية الفورية') +
+                      '</span>' +
+                    '</div>' +
+                    '<button type="button" class="brands-reset-link' +
+                      (activeBrandLow ? ' is-filtering' : '') +
+                      '" data-brand-filter="">' +
+                      (activeBrandLow ? 'عرض كل الماركات ×' : 'عرض الكل') +
+                    '</button>' +
+                  '</div>' +
+                  '<div class="brands-track" role="list" aria-label="شركات وماركات ' + escapeHtml(activeBrandDept.label) + '">' +
+                    '<button type="button" role="listitem" class="brand-filter-btn' +
+                      (!activeBrandLow ? ' active' : '') +
+                      '" data-brand-filter="">' +
+                      '<span class="brand-tile-media">' +
+                        '<span class="brand-tile-monogram">' + icon('grid', 20) + '</span>' +
+                      '</span>' +
+                      '<span class="brand-tile-name">كل الماركات</span>' +
+                      '<span class="brand-tile-meta">' + escapeHtml(activeBrandDept.label) + '</span>' +
+                    '</button>';
+
                 brandList.forEach(function (br) {
                   var isBrAct = activeBrandLow === br.key;
+                  var mono = escapeHtml(getMonogram(br.label));
+                  var mediaHtml = br.thumb
+                    ? '<img src="' + escapeHtml(br.thumb) + '" alt="' + escapeHtml(br.label) + '" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display=\'none\';if(this.nextElementSibling)this.nextElementSibling.style.display=\'flex\';" />' +
+                      '<span class="brand-tile-monogram" style="display:none;">' + mono + '</span>'
+                    : '<span class="brand-tile-monogram">' + mono + '</span>';
+                  var metaLabel = br.qty > 0 ? br.qty + ' منتج' : 'ماركة معتمدة';
                   brHtml +=
-                    '<button type="button" class="brand-filter-btn font-latin' +
-                    (isBrAct ? ' active' : '') +
-                    '" dir="ltr" data-brand-filter="' +
-                    escapeHtml(br.label) +
-                    '">' +
-                    escapeHtml(br.label) +
+                    '<button type="button" role="listitem" class="brand-filter-btn' +
+                      (isBrAct ? ' active' : '') +
+                      '" data-brand-filter="' + escapeHtml(br.label) + '">' +
+                      '<span class="brand-tile-media">' + mediaHtml + '</span>' +
+                      '<span class="brand-tile-name font-latin" dir="ltr">' + escapeHtml(br.label) + '</span>' +
+                      '<span class="brand-tile-meta">' + escapeHtml(metaLabel) + '</span>' +
                     '</button>';
                 });
+
+                brHtml += '</div>';
+                var deptChanged = state._lastBrandsDeptKey !== activeBrandDept.id;
+                state._lastBrandsDeptKey = activeBrandDept.id;
                 els.brandsStrip.innerHTML = brHtml;
                 els.brandsStrip.classList.remove('hidden');
+                if (deptChanged) {
+                  els.brandsStrip.classList.remove('brands-animate');
+                  void els.brandsStrip.offsetWidth;
+                  els.brandsStrip.classList.add('brands-animate');
+                }
               } else {
+                state._lastBrandsDeptKey = '';
                 els.brandsStrip.innerHTML = '';
                 els.brandsStrip.classList.add('hidden');
               }
             } else {
+              state._lastBrandsDeptKey = '';
               els.brandsStrip.innerHTML = '';
               els.brandsStrip.classList.add('hidden');
             }
@@ -17575,50 +18235,58 @@
 
         var HERO_SLIDES = [
           {
-            eyebrow: 'موسم أعياد الكرسمس ورأس السنة 2027',
-            title: 'هدايا وعروض الكرسمس ورأس السنة بأقل الأسعار في العراق',
-            sub: 'توصيل لجميع محافظات العراق · العربون 10% فقط والباقي عند الاستلام.',
-            ctaText: 'تسوق عروض الأعياد',
-            ctaAttr: 'data-hero-action="catalog"',
-            ghostText: 'تحديد محافظتي وعنواني',
-            ghostAttr: 'data-hero-action="address"',
+            key: 'gift',
+            image: './promo/vndr_hero_gift.jpg',
+            eyebrow: 'فندر · 2027',
+            vertical: 'هدية',
+            headline: '5,000 د.ع',
+            badgeHtml:
+              '<button type="button" class="hero-editorial-badge copy-small-btn" data-copy-text="VNDR" data-copy-toast="تم النسخ ✓" title="اضغط لنسخ كود VNDR">' +
+              '<span>كود:</span>' +
+              '<span class="hero-editorial-code" dir="ltr">VNDR</span>' +
+              icon('copy', 14, 1.85) +
+              '</button>',
+            sub: 'أناقة أكثر، بسعر أقل',
           },
           {
-            eyebrow: 'إطلالات الشتاء ورأس السنة · بالأسعار الأصلية المباشرة',
-            title: 'تشكيلات شتوية وهدايا رأس السنة بالأسعار الأصلية وأحدث الموديلات',
-            sub: 'استعرض آلاف المنتجات المرتبة ذكياً مع تثبيت الطلب بعربون 10% فقط والباقي عند الاستلام.',
-            ctaText: 'تصفح أزياء النساء',
-            ctaAttr: 'data-channel="women"',
-            ghostText: 'فتح سلة فندر',
-            ghostAttr: 'data-hero-action="cart"',
+            key: 'sale',
+            image: './promo/vndr_hero_sale.jpg',
+            eyebrow: 'تشكيلة فندر · 2027',
+            vertical: 'لغاية',
+            headline: 'خصم 50%+',
+            badgeHtml:
+              '<button type="button" class="hero-editorial-badge is-yellow" data-hero-action="discounts">' +
+              '<span>تسوّق العروض</span>' +
+              '</button>',
+            sub: 'أحدث التصاميم بأسعار منافسة',
           },
           {
-            eyebrow: 'هدية الأصدقاء · محفظة فندر 3% + حتى 3,000 د.ع',
-            title: 'شارك كودك ليحصل أصدقاؤك على 3% خصم على أي طلب وتربح حتى 3,000 د.ع',
-            sub: 'خصم 3% لأي مبلغ طلب، وتُضاف 1,500 د.ع (للأقل من 100,000 د.ع) أو 3,000 د.ع (لـ 100,000 د.ع فأكثر) لمحفظتك بعد تم التسليم.',
-            ctaText: 'عرض محفظتي وكودي',
-            ctaAttr: 'data-hero-action="wallet"',
-            ghostText: 'تصفح الأقسام',
-            ghostAttr: 'data-hero-action="catalog"',
+            key: 'home_decor',
+            image: './promo/vndr_hero_home.jpg',
+            eyebrow: 'فندر هوم · 2027',
+            vertical: 'لمسة',
+            headline: 'أناقة بيتك',
+            badgeHtml:
+              '<button type="button" class="hero-editorial-badge is-white" data-channel="home_decor" data-hero-scroll="catalog">' +
+              '<span>الديكور والمنزل</span>' +
+              '</button>',
+            sub: 'تفاصيل دافئة لكل زاوية في منزلك',
           },
         ];
 
-        function pickShowcaseThumb(channelId, fallbackIdx) {
-          var pool = (EMBEDDED_CATALOG && Array.isArray(EMBEDDED_CATALOG.items)) ? EMBEDDED_CATALOG.items : [];
-          for (var i = 0; i < pool.length; i++) {
-            var it = pool[i];
-            if (
-              it &&
-              it.image &&
-              (channelId === 'all' || (Array.isArray(it.channels) && it.channels.indexOf(channelId) !== -1))
-            ) {
-              var u = safeImgUrl(it.image);
-              if (u) return u;
-            }
+        function updateHeroSliderActiveDom() {
+          if (!els.heroShowcase) return;
+          var slideIdx = ((state.heroSlideIdx % HERO_SLIDES.length) + HERO_SLIDES.length) % HERO_SLIDES.length;
+          var track = els.heroShowcase.querySelector('.hero-editorial-track');
+          if (track) {
+            track.style.transform = 'translateX(-' + slideIdx * 100 + '%)';
           }
-          if (channelId === 'home_decor') return '';
-          var fb = pool[fallbackIdx % Math.max(1, pool.length)];
-          return fb && fb.image ? safeImgUrl(fb.image) : '';
+          var dots = els.heroShowcase.querySelectorAll('.hero-dot-btn');
+          for (var i = 0; i < dots.length; i++) {
+            var isAct = i === slideIdx;
+            dots[i].classList.toggle('active', isAct);
+            dots[i].setAttribute('aria-pressed', isAct ? 'true' : 'false');
+          }
         }
 
         function renderHeroShowcase() {
@@ -17631,46 +18299,37 @@
 
           var isHomeAll = state.activeChannel === 'all' && !state.activeSubcategory;
           var slideIdx = ((state.heroSlideIdx % HERO_SLIDES.length) + HERO_SLIDES.length) % HERO_SLIDES.length;
-          var sl = HERO_SLIDES[slideIdx];
 
-          var imgElec = pickShowcaseThumb('electronics', 0);
-          var imgToys = pickShowcaseThumb('toys', 1);
-          var imgHome = pickShowcaseThumb('home', 2);
-          var imgWomen = pickShowcaseThumb('women', 4);
-          var imgBeauty = pickShowcaseThumb('beauty', 6);
-          var imgWatches = pickShowcaseThumb('watches_jewelry', 8);
-
-          var bentoHtml = '';
+          var sliderHtml = '';
           if (isHomeAll) {
-            var rightCol =
-              '<div class="hero-side-col">' +
-              '<button type="button" class="hero-mini-card" data-channel="electronics">' +
-              (imgElec ? '<img src="' + escapeHtml(imgElec) + '" alt="" class="hero-mini-thumb" referrerpolicy="no-referrer" />' : '') +
-              '<div><div class="hero-mini-title">إلكترونيات ذكية</div><div class="hero-mini-sub">سماعات، شواحن وأكسسوارات</div></div>' +
-              '</button>' +
-              '<button type="button" class="hero-mini-card" data-channel="toys">' +
-              (imgToys ? '<img src="' + escapeHtml(imgToys) + '" alt="" class="hero-mini-thumb" referrerpolicy="no-referrer" />' : '') +
-              '<div><div class="hero-mini-title">ألعاب وهدايا</div><div class="hero-mini-sub">تشكيلات ممتعة لكل الأعمار</div></div>' +
-              '</button>' +
-              '<button type="button" class="hero-mini-card" data-channel="home">' +
-              (imgHome ? '<img src="' + escapeHtml(imgHome) + '" alt="" class="hero-mini-thumb" referrerpolicy="no-referrer" />' : '') +
-              '<div><div class="hero-mini-title">منزل ومطبخ</div><div class="hero-mini-sub">تنظيم منزلي وأدوات عصرية</div></div>' +
-              '</button>' +
-              '</div>';
-
-            var collageImgs = [imgElec, imgWatches, imgBeauty].filter(Boolean);
-            var collageHtml =
-              '<div class="hero-visual-collage" aria-hidden="true">' +
-              (collageImgs[2]
-                ? '<div class="hero-collage-card" style="left:6px;top:24px;transform:rotate(-8deg);opacity:0.92;"><img src="' + escapeHtml(collageImgs[2]) + '" alt="" referrerpolicy="no-referrer" /></div>'
-                : '') +
-              (collageImgs[1]
-                ? '<div class="hero-collage-card" style="right:6px;top:22px;transform:rotate(8deg);opacity:0.92;"><img src="' + escapeHtml(collageImgs[1]) + '" alt="" referrerpolicy="no-referrer" /></div>'
-                : '') +
-              (collageImgs[0]
-                ? '<div class="hero-collage-card" style="left:46px;top:10px;width:108px;height:144px;border-color:#facc15;z-index:2;"><img src="' + escapeHtml(collageImgs[0]) + '" alt="" referrerpolicy="no-referrer" /></div>'
-                : '') +
-              '</div>';
+            var slidesHtml = HERO_SLIDES.map(function (sl) {
+              return (
+                '<div class="hero-editorial-slide">' +
+                '<img src="' +
+                escapeHtml(sl.image) +
+                '" alt="' +
+                escapeHtml(sl.headline) +
+                '" class="hero-editorial-bg" decoding="async" />' +
+                '<div class="hero-editorial-scrim" aria-hidden="true"></div>' +
+                '<div class="hero-editorial-body">' +
+                '<span class="hero-editorial-eyebrow">' +
+                escapeHtml(sl.eyebrow) +
+                '</span>' +
+                '<div class="hero-editorial-title-row">' +
+                '<span class="hero-editorial-vertical">' +
+                escapeHtml(sl.vertical) +
+                '</span>' +
+                '<h2 class="hero-editorial-headline tabular-nums">' +
+                escapeHtml(sl.headline) +
+                '</h2>' +
+                '</div>' +
+                sl.badgeHtml +
+                '<p class="hero-editorial-sub">' +
+                escapeHtml(sl.sub) +
+                '</p>' +
+                '</div></div>'
+              );
+            }).join('');
 
             var dotsHtml = HERO_SLIDES.map(function (_, i) {
               return (
@@ -17680,68 +18339,28 @@
                 i +
                 '" aria-label="الشريحة ' +
                 (i + 1) +
+                '" aria-pressed="' +
+                (i === slideIdx ? 'true' : 'false') +
                 '"></button>'
               );
             }).join('');
 
-            var mainCard =
-              '<div class="hero-main-card">' +
-              '<img src="/src/assets/images/vndr_holiday_hero_1797809721653.jpg" alt="" aria-hidden="true" class="hero-holiday-bg" referrerpolicy="no-referrer" />' +
-              '<div class="hero-holiday-scrim" aria-hidden="true"></div>' +
+            sliderHtml =
+              '<div class="hero-editorial-slider" id="hero-editorial-slider" aria-roledescription="carousel">' +
+              '<div class="hero-editorial-track" style="transform:translateX(-' +
+              slideIdx * 100 +
+              '%);">' +
+              slidesHtml +
+              '</div>' +
               '<button type="button" class="hero-arrow-btn prev" data-hero-nav="-1" aria-label="الشريحة السابقة">' +
-              icon('chevronRight', 16) +
+              icon('chevronRight', 18, 2) +
               '</button>' +
-              '<div class="hero-main-copy">' +
-              '<span class="hero-eyebrow">' +
-              escapeHtml(sl.eyebrow) +
-              '</span>' +
-              '<h2 class="hero-headline">' +
-              escapeHtml(sl.title) +
-              '</h2>' +
-              '<p class="hero-subcopy">' +
-              escapeHtml(sl.sub) +
-              '</p>' +
-              '<div class="hero-cta-row">' +
-              '<button type="button" class="hero-cta-btn" ' +
-              sl.ctaAttr +
-              '><span>' +
-              escapeHtml(sl.ctaText) +
-              '</span></button>' +
-              '<button type="button" class="hero-cta-ghost" ' +
-              sl.ghostAttr +
-              '><span>' +
-              escapeHtml(sl.ghostText) +
-              '</span></button>' +
-              '</div></div>' +
-              collageHtml +
               '<button type="button" class="hero-arrow-btn next" data-hero-nav="1" aria-label="الشريحة التالية">' +
-              icon('chevronLeft', 16) +
+              icon('chevronLeft', 18, 2) +
               '</button>' +
-              '<div class="hero-slide-dots">' +
+              '<div class="hero-slide-dots" role="tablist" aria-label="شرائح البنر الرئيسي">' +
               dotsHtml +
               '</div></div>';
-
-            var leftCol =
-              '<div class="hero-side-col">' +
-              '<button type="button" class="hero-mini-card is-gold" data-hero-action="address">' +
-              '<span class="hero-mini-icon-box" style="background:#0f2419;color:#f5c84c;">' +
-              icon('truck', 20) +
-              '</span>' +
-              '<div><div class="hero-mini-title">توصيل لجميع محافظات العراق</div></div>' +
-              '</button>' +
-              '<button type="button" class="hero-mini-card" data-channel="women">' +
-              (imgWomen ? '<img src="' + escapeHtml(imgWomen) + '" alt="" class="hero-mini-thumb" referrerpolicy="no-referrer" />' : '') +
-              '<div><div class="hero-mini-title">أزياء بالأسعار الأصلية</div><div class="hero-mini-sub">أحدث إطلالات الشتاء والأعياد بلا زيادة</div></div>' +
-              '</button>' +
-              '<button type="button" class="hero-mini-card is-dark" data-hero-action="wallet">' +
-              '<span class="hero-mini-icon-box" style="background:#f5c84c;color:#0f2419;">' +
-              icon('wallet', 20) +
-              '</span>' +
-              '<div><div class="hero-mini-title">هدية الدعوة 3% + حتى 3,000 د.ع</div><div class="hero-mini-sub">لأي طلب · ربح فوري لمحفظتك بعد التسليم</div></div>' +
-              '</button>' +
-              '</div>';
-
-            bentoHtml = '<div class="hero-bento">' + rightCol + mainCard + leftCol + '</div>';
           }
 
           var depts = (state.departments || []).filter(function (d) {
@@ -17750,8 +18369,7 @@
           var medallionsHtml =
             '<div class="hero-medallions-row" aria-label="تصفح سريع للأقسام">' +
             depts
-              .map(function (dept, idx) {
-                var imgUrl = pickShowcaseThumb(dept.id, idx);
+              .map(function (dept) {
                 var isAct = state.activeChannel === dept.id;
                 return (
                   '<button type="button" class="hero-medallion-btn' +
@@ -17760,11 +18378,7 @@
                   escapeHtml(dept.id) +
                   '" data-hero-scroll="catalog">' +
                   '<span class="hero-medallion-ring">' +
-                  (dept.id === 'home_decor' && !imgUrl
-                    ? icon('lamp', 24)
-                    : imgUrl
-                      ? '<img src="' + escapeHtml(imgUrl) + '" alt="' + escapeHtml(dept.label) + '" loading="lazy" referrerpolicy="no-referrer" />'
-                      : icon(dept.id === 'home_decor' ? 'lamp' : 'bag', 24)) +
+                  icon(getCategoryIconName(dept.id), 23, 1.75) +
                   '</span>' +
                   '<span class="hero-medallion-label">' +
                   escapeHtml(dept.label) +
@@ -17774,7 +18388,7 @@
               .join('') +
             '</div>';
 
-          els.heroShowcase.innerHTML = bentoHtml + medallionsHtml;
+          els.heroShowcase.innerHTML = sliderHtml + medallionsHtml;
         }
 
         var fastGridRenderKey = '';
@@ -17940,7 +18554,7 @@
                       '"'
                   : state.activeBrand
                     ? 'لا توجد منتجات متوفرة حالياً لشركة "' + state.activeBrand + '" في هذا القسم'
-                    : 'لا توجد منتجات في هذا القسم حالياً'
+                    : 'لا توجد منتجات حالياً في هذا التصنيف'
               ) +
               '</p><p style="margin:10px auto 16px;font-size:13px;color:#66665f;max-width:420px;line-height:1.6;">يمكنك تجربة كلمة بحث أخرى، أو استعراض جميع الأقسام المتنوعة أعلاه.</p>' +
               '<button type="button" id="empty-all-btn" style="height:40px;padding:0 20px;border-radius:12px;border:0;background:#0d0d0d;color:#fff;font-size:12px;font-weight:700;cursor:pointer;">عرض جميع المنتجات</button>';
@@ -18324,9 +18938,15 @@
           }
         }
 
+        var activeCatalogAbortCtrl = null;
+
         function fetchChannelPage(channel, targetPage, replace, subId, brandId, autoSkipDepth) {
           var skipDepth = Number(autoSkipDepth) || 0;
           var reqId = replace || skipDepth === 0 ? ++state.reqId : state.reqId;
+          if (replace && activeCatalogAbortCtrl) {
+            try { activeCatalogAbortCtrl.abort(); } catch (e) {}
+            activeCatalogAbortCtrl = null;
+          }
           var effectiveSub = subId !== undefined ? subId : state.activeSubcategory;
           var effectiveBrand = brandId !== undefined ? brandId : state.activeBrand;
           var effectiveSort = state.sortMode || 'smart';
@@ -18432,13 +19052,21 @@
           }
           renderCatalog();
 
-          fetch(apiUrl)
+          var fetchOpts = {};
+          if (typeof AbortController !== 'undefined') {
+            activeCatalogAbortCtrl = new AbortController();
+            fetchOpts.signal = activeCatalogAbortCtrl.signal;
+          }
+          var myAbortCtrl = activeCatalogAbortCtrl;
+
+          fetch(apiUrl, fetchOpts)
             .then(function (res) {
               return res.json().then(function (data) {
                 return { ok: res.ok, data: data };
               });
             })
             .then(function (result) {
+              if (myAbortCtrl && activeCatalogAbortCtrl === myAbortCtrl) activeCatalogAbortCtrl = null;
               if (reqId !== state.reqId) return;
               if (!result.ok) {
                 throw new Error(
@@ -18487,6 +19115,11 @@
                   }
                 });
               }
+              var isTempCooldown = Boolean(result.data && result.data.cooldown);
+              if (isTempCooldown && incoming.length === 0) {
+                state.hasMore = true;
+                return;
+              }
               state.page = targetPage;
               state.hasMore = Boolean(result.data.hasMore);
               setTimeout(runStorefrontMinuteStockCheck, 250);
@@ -18503,6 +19136,7 @@
               }
             })
             .catch(function (err) {
+              if (err && err.name === 'AbortError') return;
               if (reqId !== state.reqId) return;
               if (replace && showedInstantPreview && state.products.length > 0) {
                 state.catalogError = null;
@@ -23716,19 +24350,60 @@
 
         var GIFT_POPUP_DISMISSED_KEY = 'vndr_gift_popup_dismissed_v1';
         var GIFT_POPUP_POST_SIGNUP_PREFIX = 'vndr_gift_post_signup_';
+        var WELCOME_SEEN_GIFT_KEY = 'vndr_welcome_seen_gift_v1';
+        var WELCOME_ROTATE_INDEX_KEY = 'vndr_welcome_rotate_idx_v1';
+        var WELCOME_LAST_KEY = 'vndr_welcome_last_slide_v1';
         var welcomePopupTimer = null;
 
-        function hasDismissedGiftPopup() {
+        var WELCOME_POPUP_SLIDES = [
+          {
+            key: 'gift',
+            isGift: true,
+            image: './promo/vndr_hero_gift.jpg',
+            alt: 'هدية ترحيبية بقيمة 5,000 د.ع من متجر فندر',
+            eyebrow: 'فندر · 2027',
+            sideLabel: 'هدية',
+            headline: '5,000 د.ع',
+            tagline: 'أناقة أكثر، بسعر أقل',
+          },
+        ];
+
+        function hasUsedVndrPromo() {
+          return Boolean(state.userAccountDoc && state.userAccountDoc.vndrPromoUsed === true);
+        }
+
+        function getAvailableWelcomeSlides() {
+          var hideGift = hasUsedVndrPromo();
+          return WELCOME_POPUP_SLIDES.filter(function (s) {
+            return !(hideGift && s.key === 'gift');
+          });
+        }
+
+        function hasSeenGiftPopup() {
           try {
-            return window.localStorage.getItem(GIFT_POPUP_DISMISSED_KEY) === '1';
+            return (
+              window.localStorage.getItem(WELCOME_SEEN_GIFT_KEY) === '1' ||
+              window.localStorage.getItem(GIFT_POPUP_DISMISSED_KEY) === '1'
+            );
           } catch (e) {
             return false;
           }
         }
 
-        function markGiftPopupDismissed() {
+        function hasDismissedGiftPopup() {
+          return hasSeenGiftPopup();
+        }
+
+        function markGiftPopupSeen() {
           try {
+            window.localStorage.setItem(WELCOME_SEEN_GIFT_KEY, '1');
             window.localStorage.setItem(GIFT_POPUP_DISMISSED_KEY, '1');
+          } catch (e) {}
+        }
+
+        function markGiftPopupDismissed() {
+          markGiftPopupSeen();
+          try {
             if (state.authUser && state.authUser.uid && state.giftPopupJustRegistered) {
               window.localStorage.setItem(
                 GIFT_POPUP_POST_SIGNUP_PREFIX + String(state.authUser.uid),
@@ -23737,6 +24412,61 @@
             }
           } catch (e) {}
           state.giftPopupJustRegistered = false;
+        }
+
+        function readWelcomeRotateIndex() {
+          try {
+            var raw = Number(window.localStorage.getItem(WELCOME_ROTATE_INDEX_KEY));
+            return Number.isFinite(raw) && raw >= 0 ? Math.floor(raw) : 0;
+          } catch (e) {
+            return 0;
+          }
+        }
+
+        function writeWelcomeRotateState(nextIndex, shownKey) {
+          try {
+            window.localStorage.setItem(WELCOME_ROTATE_INDEX_KEY, String(nextIndex));
+            window.localStorage.setItem(WELCOME_LAST_KEY, String(shownKey || ''));
+          } catch (e) {}
+        }
+
+        function readWelcomeLastKey() {
+          try {
+            return String(window.localStorage.getItem(WELCOME_LAST_KEY) || '');
+          } catch (e) {
+            return '';
+          }
+        }
+
+        function pickNextWelcomeSlideKey() {
+          var slides = getAvailableWelcomeSlides();
+          if (slides.length === 0) return 'deposit';
+
+          // Priority #1: Brand-new registered user (who hasn't used VNDR) always sees the 5,000 IQD gift
+          var isPostSignup = Boolean(state.authUser && state.giftPopupJustRegistered);
+          if (isPostSignup && !hasUsedVndrPromo()) {
+            markGiftPopupSeen();
+            writeWelcomeRotateState(1, 'gift');
+            return 'gift';
+          }
+
+          // Priority #2: First-time / new guest visitor always sees the 5,000 IQD free gift popup
+          if (!state.authUser && !hasSeenGiftPopup()) {
+            markGiftPopupSeen();
+            writeWelcomeRotateState(1, 'gift');
+            return 'gift';
+          }
+
+          // Returning visitors rotate to a DIFFERENT slide across the 3 offers on every site entry
+          var idx = readWelcomeRotateIndex() % slides.length;
+          var lastKey = readWelcomeLastKey();
+          if (slides.length > 1 && slides[idx].key === lastKey) {
+            idx = (idx + 1) % slides.length;
+          }
+          var picked = slides[idx];
+          if (picked.key === 'gift') markGiftPopupSeen();
+          writeWelcomeRotateState((idx + 1) % slides.length, picked.key);
+          return picked.key;
         }
 
         function scheduleWelcomePopupCheck() {
@@ -23761,23 +24491,17 @@
           ) {
             return;
           }
-          var isPostSignup = Boolean(state.authUser && state.giftPopupJustRegistered);
-          if (isPostSignup) {
-            var alreadyUsed = Boolean(state.userAccountDoc && state.userAccountDoc.vndrPromoUsed === true);
-            if (alreadyUsed) {
-              markGiftPopupDismissed();
-              return;
-            }
-            state.welcomeShownThisLoad = true;
-            state.welcomeOfferKey = 'post_signup_gift';
-            openWelcomeModal();
+          if (hasUsedVndrPromo()) {
+            markGiftPopupDismissed();
             return;
           }
-          if (!state.authUser && !hasDismissedGiftPopup()) {
-            state.welcomeShownThisLoad = true;
-            state.welcomeOfferKey = 'guest_gift';
-            openWelcomeModal();
+          var isPostSignup = Boolean(state.authUser && state.giftPopupJustRegistered);
+          if (!isPostSignup && hasSeenGiftPopup()) {
+            return;
           }
+          state.welcomeShownThisLoad = true;
+          state.welcomeOfferKey = 'gift';
+          openWelcomeModal();
         }
 
         function openWelcomeModal() {
@@ -23794,37 +24518,81 @@
           document.body.style.overflow = '';
         }
 
+        function cycleWelcomeModal(targetKey) {
+          var slides = getAvailableWelcomeSlides();
+          if (slides.length === 0) return;
+          if (targetKey) {
+            var targetIdx = slides.findIndex(function (s) { return s.key === targetKey; });
+            if (targetIdx !== -1) {
+              state.welcomeOfferKey = slides[targetIdx].key;
+              writeWelcomeRotateState((targetIdx + 1) % slides.length, slides[targetIdx].key);
+              renderWelcomeModal();
+              return;
+            }
+          }
+          var curIdx = slides.findIndex(function (s) { return s.key === state.welcomeOfferKey; });
+          var nextIdx = curIdx === -1 ? 0 : (curIdx + 1) % slides.length;
+          state.welcomeOfferKey = slides[nextIdx].key;
+          writeWelcomeRotateState((nextIdx + 1) % slides.length, slides[nextIdx].key);
+          renderWelcomeModal();
+        }
+
+        function preloadWelcomeCampaignImages(currentIdx, slides) {
+          if (!Array.isArray(slides) || slides.length <= 1) return;
+          var nextSlide = slides[(currentIdx + 1) % slides.length];
+          if (nextSlide && nextSlide.image) {
+            try {
+              var img = new Image();
+              img.src = nextSlide.image;
+            } catch (e) {}
+          }
+        }
+
         function renderWelcomeModal() {
           if (!state.welcomeModalOpen || !els.welcomeModalContent) return;
-          var isGuestView = !state.authUser;
-          var ctaLabel = isGuestView ? 'إنشاء حساب' : 'حسناً';
+          var slide = WELCOME_POPUP_SLIDES[0];
+          var displayHeadline = formatIqd(VNDR_COUPON_DISCOUNT_IQD);
+          var isSignedIn = Boolean(state.authUser);
 
           els.welcomeModalContent.innerHTML =
+            '<div class="campaign-poster" data-slide-key="gift">' +
+            '<img class="campaign-poster-img" src="' +
+            escapeHtml(slide.image) +
+            '" alt="' +
+            escapeHtml(slide.alt) +
+            '" decoding="async" />' +
+            '<div class="campaign-poster-scrim"></div>' +
             '<button type="button" id="close-welcome-modal-btn" aria-label="إغلاق" class="welcome-close-float">' +
-            icon('x', 18) +
+            icon('x', 16, 2) +
             '</button>' +
-            '<div class="gift-modal-accent-bar"></div>' +
-            '<div class="gift-modal-body">' +
-            '<span class="gift-modal-kicker">هدية متجر فندر</span>' +
-            '<div class="gift-modal-amount tabular-nums">' +
-            escapeHtml(formatIqd(VNDR_COUPON_DISCOUNT_IQD)) +
+            '<div class="campaign-poster-body" style="gap:10px;">' +
+            '<span class="hero-editorial-eyebrow">' +
+            escapeHtml(slide.eyebrow) +
+            '</span>' +
+            '<div class="campaign-headline-wrap">' +
+            '<span class="campaign-vertical-label" style="color:#facc15;">' +
+            escapeHtml(slide.sideLabel) +
+            '</span>' +
+            '<h2 class="campaign-poster-headline tabular-nums">' +
+            escapeHtml(displayHeadline) +
+            '</h2>' +
             '</div>' +
-            '<div class="gift-modal-code-box">' +
-            '<span class="gift-modal-code font-latin" dir="ltr">' +
+            '<button type="button" class="hero-editorial-badge copy-small-btn" data-copy-text="' +
+            escapeHtml(VNDR_COUPON_CODE) +
+            '" data-copy-toast="تم النسخ ✓" title="اضغط لنسخ كود الخصم">' +
+            '<span>كود:</span>' +
+            '<span class="hero-editorial-code" dir="ltr">' +
             escapeHtml(VNDR_COUPON_CODE) +
             '</span>' +
-            '<button type="button" class="gift-modal-copy-btn copy-small-btn" data-copy-text="' +
-            escapeHtml(VNDR_COUPON_CODE) +
-            '">' +
-            icon('copy', 14) +
-            '<span>نسخ</span></button>' +
-            '</div>' +
-            '<button type="button" id="' +
-            (isGuestView ? 'welcome-guest-signin-btn' : 'welcome-dismiss-btn') +
-            '" class="gift-modal-cta">' +
-            escapeHtml(ctaLabel) +
+            icon('copy', 14, 1.85) +
             '</button>' +
-            '</div>';
+            '<p class="campaign-poster-tagline" style="margin-top:2px;">' +
+            escapeHtml(slide.tagline) +
+            '</p>' +
+            (isSignedIn
+              ? '<button type="button" id="welcome-dismiss-btn" class="hero-editorial-badge is-yellow" style="margin-top:8px;min-width:170px;">تسوّق الآن</button>'
+              : '<button type="button" id="welcome-guest-signin-btn" class="hero-editorial-badge is-yellow" style="margin-top:8px;min-width:170px;">إنشاء حساب</button>') +
+            '</div></div>';
         }
 
         function openReviewModal(orderId, goodsId) {
@@ -28201,6 +28969,48 @@
           true
         );
 
+        var _heroSwipeStartX = 0;
+        var _heroSwipeStartY = 0;
+        var _heroSwipeActive = false;
+
+        document.addEventListener(
+          'touchstart',
+          function (e) {
+            var target = e.target;
+            if (target && target.nodeType === 3) target = target.parentElement;
+            if (!target || !target.closest || !target.closest('#hero-editorial-slider')) {
+              _heroSwipeActive = false;
+              return;
+            }
+            if (!e.touches || e.touches.length !== 1) {
+              _heroSwipeActive = false;
+              return;
+            }
+            _heroSwipeStartX = e.touches[0].clientX;
+            _heroSwipeStartY = e.touches[0].clientY;
+            _heroSwipeActive = true;
+          },
+          { passive: true },
+        );
+
+        document.addEventListener(
+          'touchend',
+          function (e) {
+            if (!_heroSwipeActive) return;
+            _heroSwipeActive = false;
+            if (!e.changedTouches || !e.changedTouches.length) return;
+            var dx = e.changedTouches[0].clientX - _heroSwipeStartX;
+            var dy = e.changedTouches[0].clientY - _heroSwipeStartY;
+            if (Math.abs(dx) < 45 || Math.abs(dx) <= Math.abs(dy)) return;
+            var step = dx < 0 ? 1 : -1;
+            state.heroSlideIdx =
+              (((state.heroSlideIdx + step) % HERO_SLIDES.length) + HERO_SLIDES.length) %
+              HERO_SLIDES.length;
+            updateHeroSliderActiveDom();
+          },
+          { passive: true },
+        );
+
         document.addEventListener('click', function (e) {
           var target = e.target;
           if (target && target.nodeType === 3) target = target.parentElement;
@@ -28212,14 +29022,14 @@
             state.heroSlideIdx =
               (((state.heroSlideIdx + delta) % HERO_SLIDES.length) + HERO_SLIDES.length) %
               HERO_SLIDES.length;
-            renderHeroShowcase();
+            updateHeroSliderActiveDom();
             return;
           }
 
           var heroSlideBtn = target.closest('[data-hero-slide]');
           if (heroSlideBtn) {
             state.heroSlideIdx = Number(heroSlideBtn.getAttribute('data-hero-slide')) || 0;
-            renderHeroShowcase();
+            updateHeroSliderActiveDom();
             return;
           }
 
@@ -28232,6 +29042,15 @@
               openAuthModal('wallet');
             } else if (hAct === 'address') {
               openAuthModal('address');
+            } else if (hAct === 'discounts') {
+              state.activeChannel = 'all';
+              state.activeSubcategory = '';
+              state.activeBrand = '';
+              state.sortMode = 'discount';
+              syncSortControlsUi();
+              fetchChannelPage('all', 1, true, '', '');
+              var discEl = document.getElementById('catalog-heading');
+              if (discEl) discEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
             } else {
               var catEl = document.getElementById('catalog-heading');
               if (catEl) catEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -28927,7 +29746,7 @@
                     if (labelEl) labelEl.textContent = copySmallBtn.getAttribute('data-orig-label') || origText;
                   }, 1800);
                 } else {
-                  showToast('تم النسخ بنجاح');
+                  showToast(copySmallBtn.getAttribute('data-copy-toast') || 'تم النسخ بنجاح');
                 }
               });
             }
@@ -29067,7 +29886,13 @@
             }
             return;
           }
-          if (target.closest('#welcome-next-offer-btn') || target.closest('[data-welcome-offer]')) {
+          if (target.closest('#welcome-next-offer-btn')) {
+            cycleWelcomeModal();
+            return;
+          }
+          var welcomeDotBtn = target.closest('[data-welcome-offer]');
+          if (welcomeDotBtn) {
+            cycleWelcomeModal(welcomeDotBtn.getAttribute('data-welcome-offer'));
             return;
           }
           var welcomeProdBtn = target.closest('[data-welcome-product-id]');
