@@ -125,8 +125,8 @@ function isGeminiQuotaExhaustedError(err: unknown): boolean {
   return /429|RESOURCE_EXHAUSTED/i.test(msg);
 }
 
-const VISUAL_SEARCH_CACHE_TTL_MS = 15 * 60 * 1000;
-const MAX_VISUAL_SEARCH_CACHE = 80;
+const VISUAL_SEARCH_CACHE_TTL_MS = 45 * 60 * 1000; // 45 min SHA-256 visual search cache
+const MAX_VISUAL_SEARCH_CACHE = 120;
 const visualSearchResultCache = new Map<string, { expiresAt: number; payload: Record<string, unknown> }>();
 
 function getVisualSearchCache(hash: string): Record<string, unknown> | null {
@@ -1471,7 +1471,7 @@ async function startServer() {
     const pageRaw = Number(req.query.page || 1);
     const page =
       Number.isFinite(pageRaw) && pageRaw >= 1
-        ? Math.min(200, Math.floor(pageRaw))
+        ? Math.min(500, Math.floor(pageRaw))
         : 1;
     if (!q) {
       res.json({ items: [], suggestions: [], hasMore: false });
@@ -1895,8 +1895,9 @@ async function startServer() {
         model,
         store: false,
         system_instruction:
-          'You are a fast e-commerce visual product matcher for an Arabic store in Iraq. ' +
-          'Identify the main product in the photo and return concise, high-recall shopping search keywords (item type, style, color, gender). ' +
+          'You are a precision e-commerce visual product matcher for an Arabic store in Iraq. ' +
+          'Analyze the photo carefully (garment/item type, brand logo/printed text/code, exact primary & secondary colors, fabric/material, pattern, cut, sleeves/collar/heel/strap details). ' +
+          'Produce 3 tiered English search queries optimized for live catalog search (exact -> medium -> broad) plus one natural Arabic query. ' +
           'Never mention external marketplace names like SHEIN or Amazon.',
         input: [
           {
@@ -1906,7 +1907,7 @@ async function startServer() {
           },
           {
             type: 'text',
-            text: `Identify this product and output search keywords + closest categoryId from: ${allowedChannels.join(', ')}.`,
+            text: `Identify the exact product in this image and output structured search fields + closest categoryId from: ${allowedChannels.join(', ')}.`,
           },
         ],
         generation_config: {
@@ -1925,17 +1926,49 @@ async function startServer() {
                 type: 'string',
                 description: 'Natural short Arabic description of the product (3 to 8 words).',
               },
+              itemTypeEn: {
+                type: 'string',
+                description: 'Exact English product type (e.g. pleated midi dress, wireless earbuds, crossbody bag).',
+              },
+              itemTypeAr: {
+                type: 'string',
+                description: 'Exact Arabic product type.',
+              },
+              primaryColor: {
+                type: 'string',
+                description: 'Main color in English (e.g. beige, black, burgundy).',
+              },
+              secondaryColor: {
+                type: 'string',
+                description: 'Secondary accent color in English, or empty string.',
+              },
+              materialPattern: {
+                type: 'string',
+                description: 'Visible fabric/material and pattern in English (e.g. satin floral, ribbed knit, leather quilted).',
+              },
+              cutDetails: {
+                type: 'string',
+                description: 'Key cut/silhouette details in English (e.g. long sleeve v-neck belted, chunky heel, gold buckle).',
+              },
+              brandOrText: {
+                type: 'string',
+                description: 'Any visible brand name, logo text, or printed code/SKU on the product, or empty string.',
+              },
+              exactQueryEn: {
+                type: 'string',
+                description: 'Tier 1 VERY exact English query: brand/text (if visible) + item type + key details + color + material/pattern (4 to 8 words).',
+              },
+              mediumQueryEn: {
+                type: 'string',
+                description: 'Tier 2 medium English query: item type + color + style/cut (3 to 5 words).',
+              },
+              broadQueryEn: {
+                type: 'string',
+                description: 'Tier 3 broad English fallback query for similar alternatives (2 to 4 words).',
+              },
               primaryQueryAr: {
                 type: 'string',
-                description: 'Best 2 to 4 word Arabic e-commerce search query including item type and key color/gender.',
-              },
-              secondaryQueryEn: {
-                type: 'string',
-                description: 'Best 2 to 5 word English e-commerce search query for the exact product.',
-              },
-              broadQueryAr: {
-                type: 'string',
-                description: 'Broader 2 to 3 word Arabic fallback query if exact color/style is rare.',
+                description: 'Best 2 to 4 word Arabic shopping query (type + color/gender).',
               },
               categoryId: {
                 type: 'string',
@@ -1944,14 +1977,22 @@ async function startServer() {
               attributes: {
                 type: 'array',
                 items: { type: 'string' },
-                description: '2 to 4 concise Arabic product attributes (e.g. color, material, style).',
+                description: '2 to 4 concise Arabic product attributes (color, material, cut/style).',
               },
             },
             required: [
               'arabicSummary',
+              'itemTypeEn',
+              'itemTypeAr',
+              'primaryColor',
+              'secondaryColor',
+              'materialPattern',
+              'cutDetails',
+              'brandOrText',
+              'exactQueryEn',
+              'mediumQueryEn',
+              'broadQueryEn',
               'primaryQueryAr',
-              'secondaryQueryEn',
-              'broadQueryAr',
               'categoryId',
               'attributes',
             ],
@@ -1980,9 +2021,17 @@ async function startServer() {
       const rawJsonText = (interaction.output_text || '').trim();
       let parsed: {
         arabicSummary?: string;
+        itemTypeEn?: string;
+        itemTypeAr?: string;
+        primaryColor?: string;
+        secondaryColor?: string;
+        materialPattern?: string;
+        cutDetails?: string;
+        brandOrText?: string;
+        exactQueryEn?: string;
+        mediumQueryEn?: string;
+        broadQueryEn?: string;
         primaryQueryAr?: string;
-        secondaryQueryEn?: string;
-        broadQueryAr?: string;
         categoryId?: string;
         attributes?: string[];
       } = {};
@@ -2004,10 +2053,20 @@ async function startServer() {
               .slice(0, maxLen)
           : '';
 
+      const exactQueryEn = cleanStr(parsed.exactQueryEn, 96);
+      const mediumQueryEn = cleanStr(parsed.mediumQueryEn, 80);
+      const broadQueryEn = cleanStr(parsed.broadQueryEn, 64);
       const primaryQueryAr = cleanStr(parsed.primaryQueryAr, 80);
-      const secondaryQueryEn = cleanStr(parsed.secondaryQueryEn, 80);
-      const broadQueryAr = cleanStr(parsed.broadQueryAr, 60);
-      const arabicSummary = cleanStr(parsed.arabicSummary, 100) || primaryQueryAr || 'منتج مطابق للصورة';
+      const brandOrText = cleanStr(parsed.brandOrText, 48);
+      const primaryColor = cleanStr(parsed.primaryColor, 32).toLowerCase();
+      const secondaryColor = cleanStr(parsed.secondaryColor, 32).toLowerCase();
+      const itemTypeEn = cleanStr(parsed.itemTypeEn, 64).toLowerCase();
+      const itemTypeAr = cleanStr(parsed.itemTypeAr, 64);
+      const materialPattern = cleanStr(parsed.materialPattern, 64).toLowerCase();
+      const cutDetails = cleanStr(parsed.cutDetails, 64).toLowerCase();
+
+      const arabicSummary =
+        cleanStr(parsed.arabicSummary, 100) || primaryQueryAr || itemTypeAr || 'منتج مطابق للصورة';
       const categoryId = allowedChannels.includes(String(parsed.categoryId || ''))
         ? String(parsed.categoryId)
         : 'all';
@@ -2018,34 +2077,79 @@ async function startServer() {
             .slice(0, 4)
         : [];
 
-      const activeQueries = [primaryQueryAr, secondaryQueryEn].filter(Boolean);
-      if (activeQueries.length === 0 && broadQueryAr) {
-        activeQueries.push(broadQueryAr);
+      // Deduplicated tiered live queries: exact EN -> medium EN -> Arabic -> broad EN fallback
+      const primaryTierQueries: Array<{ q: string; tier: 'exact' | 'medium' | 'ar'; weight: number }> = [];
+      const seenQ = new Set<string>();
+      const pushTierQ = (q: string, tier: 'exact' | 'medium' | 'ar', weight: number) => {
+        const clean = q.trim();
+        if (!clean) return;
+        const k = clean.toLowerCase();
+        if (seenQ.has(k)) return;
+        seenQ.add(k);
+        primaryTierQueries.push({ q: clean, tier, weight });
+      };
+      if (exactQueryEn) pushTierQ(exactQueryEn, 'exact', 170);
+      if (mediumQueryEn) pushTierQ(mediumQueryEn, 'medium', 125);
+      if (primaryQueryAr) pushTierQ(primaryQueryAr, 'ar', 115);
+      if (primaryTierQueries.length === 0 && broadQueryEn) {
+        pushTierQ(broadQueryEn, 'medium', 100);
       }
-      if (activeQueries.length === 0) {
+
+      if (primaryTierQueries.length === 0) {
         res.status(422).json({
           error: 'لم نتمكن من التعرف على منتج واضح في هذه الصورة. يرجى تجربة صورة أوضح للمنتج.',
         });
         return;
       }
 
+      // Execute tiered queries directly against live full SHEIN Kuwait catalog
       const primaryRuns = await Promise.allSettled(
-        activeQueries.map((q, idx) =>
-          searchSheinLive(q, visualSearchSort, 1, {
+        primaryTierQueries.map((entry, idx) =>
+          searchSheinLive(entry.q, visualSearchSort, 1, {
             limit: 44,
             skipSuggestions: idx > 0,
           })
         )
       );
 
-      const scoreMap = new Map<string, { item: any; score: number }>();
+      const scoreMap = new Map<
+        string,
+        { item: any; score: number; hitExact: boolean; hitCount: number }
+      >();
+      const seenSpus = new Set<string>();
       const suggestionSet = new Set<string>();
       let anyHasMore = false;
 
+      const attrTokens = Array.from(
+        new Set(
+          `${brandOrText} ${itemTypeEn} ${primaryColor} ${secondaryColor} ${materialPattern} ${cutDetails}`
+            .toLowerCase()
+            .split(/[\s,/+-]+/)
+            .filter((t) => t.length >= 3)
+        )
+      );
+      const brandLow = brandOrText.toLowerCase();
+
+      const computeAttrBonus = (item: any): number => {
+        const hay = `${item?.name || ''} ${item?.subBrand || ''} ${item?.categoryName || ''} ${item?.sku || ''}`.toLowerCase();
+        let bonus = 0;
+        if (brandLow && brandLow.length >= 2) {
+          if (hay.includes(brandLow)) bonus += 95;
+        }
+        if (primaryColor && hay.includes(primaryColor)) bonus += 24;
+        if (secondaryColor && hay.includes(secondaryColor)) bonus += 12;
+        let matchedAttr = 0;
+        for (const tk of attrTokens) {
+          if (hay.includes(tk)) matchedAttr++;
+        }
+        bonus += Math.min(60, matchedAttr * 10);
+        return bonus;
+      };
+
       primaryRuns.forEach((run, runIdx) => {
         if (run.status !== 'fulfilled') return;
+        const meta = primaryTierQueries[runIdx];
         if (run.value.hasMore) anyHasMore = true;
-        const baseWeight = runIdx === 0 ? 120 : 105;
         (run.value.suggestions || []).forEach((s) => {
           const cleanS = cleanStr(s, 48);
           if (cleanS) suggestionSet.add(cleanS);
@@ -2053,18 +2157,33 @@ async function startServer() {
         (run.value.items || []).forEach((item, itemIdx) => {
           if (!item || !item.goodsId) return;
           const prev = scoreMap.get(item.goodsId);
-          const addScore = baseWeight - Math.min(55, itemIdx);
+          const posScore = meta.weight - Math.min(58, itemIdx * 1.4);
           if (prev) {
-            prev.score += addScore + 65; // Strongly boost items matched by both Arabic and English visual queries
+            prev.score += posScore + 55; // Strong multi-query consensus boost
+            prev.hitCount += 1;
+            if (meta.tier === 'exact') prev.hitExact = true;
           } else {
-            scoreMap.set(item.goodsId, { item, score: addScore });
+            const spuKey = String(item.sku || '').slice(0, 14);
+            if (spuKey && seenSpus.has(spuKey) && scoreMap.size > 40) return;
+            if (spuKey) seenSpus.add(spuKey);
+            scoreMap.set(item.goodsId, {
+              item,
+              score: posScore + computeAttrBonus(item),
+              hitExact: meta.tier === 'exact' && itemIdx < 16,
+              hitCount: 1,
+            });
           }
         });
       });
 
-      if (scoreMap.size < 24 && broadQueryAr && !activeQueries.includes(broadQueryAr)) {
+      // Stage 3 broad fill for similar alternatives when exact/medium hits are sparse
+      if (
+        scoreMap.size < 28 &&
+        broadQueryEn &&
+        !seenQ.has(broadQueryEn.toLowerCase())
+      ) {
         try {
-          const broadRes = await searchSheinLive(broadQueryAr, visualSearchSort, 1, {
+          const broadRes = await searchSheinLive(broadQueryEn, visualSearchSort, 1, {
             limit: 44,
             skipSuggestions: true,
           });
@@ -2075,35 +2194,114 @@ async function startServer() {
           });
           (broadRes.items || []).forEach((item, itemIdx) => {
             if (!item || !item.goodsId || scoreMap.has(item.goodsId)) return;
-            scoreMap.set(item.goodsId, { item, score: 55 - Math.min(45, itemIdx) });
+            scoreMap.set(item.goodsId, {
+              item,
+              score: 60 - Math.min(48, itemIdx) + Math.min(25, computeAttrBonus(item)),
+              hitExact: false,
+              hitCount: 1,
+            });
           });
         } catch {
           // Keep primary matches if fallback broad search fails
         }
       }
 
-      const rankedItems = Array.from(scoreMap.values())
+      let rankedEntries = Array.from(scoreMap.values())
         .sort((a, b) => b.score - a.score)
-        .map((entry) => entry.item)
         .slice(0, 120);
 
-      const syncedItems = await verifyItemsLiveStockFast(rankedItems, 2200);
+      // Optional fast text-only rerank of top 14 candidates (quota-safe fallback to attribute ranking on 429/timeout)
+      if (rankedEntries.length >= 4) {
+        try {
+          const topSlice = rankedEntries.slice(0, 14);
+          const candidateLines = topSlice.map((e, idx) => ({
+            i: idx,
+            id: String(e.item.goodsId),
+            t: String(e.item.name || '').slice(0, 90),
+            b: String(e.item.subBrand || ''),
+          }));
+          const rerankPrompt =
+            `Target product: ${itemTypeEn} | Brand/text: ${brandOrText || 'none'} | Colors: ${primaryColor} ${secondaryColor} | Pattern/material: ${materialPattern} | Details: ${cutDetails}. ` +
+            `Return the indices ordered best-match-first based on exact item type, brand, color, and details. Candidates: ${JSON.stringify(candidateLines)}`;
+          const rerankPromise = ai.interactions.create({
+            model: usedModel,
+            store: false,
+            system_instruction: 'Return ONLY JSON { "order": [indices] } ordering closest matching products first.',
+            input: rerankPrompt,
+            generation_config: {
+              thinking_level: usedModel === 'gemini-3.5-flash-lite' ? 'minimal' : 'low',
+            },
+            response_format: {
+              type: 'text',
+              mime_type: 'application/json',
+              schema: {
+                type: 'object',
+                properties: {
+                  order: {
+                    type: 'array',
+                    items: { type: 'integer' },
+                  },
+                },
+                required: ['order'],
+              },
+            },
+          });
+          const rerankOut = await Promise.race([
+            rerankPromise,
+            new Promise<null>((resolve) => setTimeout(() => resolve(null), 3200)),
+          ]);
+          if (rerankOut && rerankOut.output_text) {
+            const rJson = JSON.parse(rerankOut.output_text.trim()) as { order?: number[] };
+            if (Array.isArray(rJson.order) && rJson.order.length > 0) {
+              const pickedIdx = new Set<number>();
+              const reorderedTop: typeof rankedEntries = [];
+              for (const idx of rJson.order) {
+                if (Number.isInteger(idx) && idx >= 0 && idx < topSlice.length && !pickedIdx.has(idx)) {
+                  pickedIdx.add(idx);
+                  reorderedTop.push(topSlice[idx]);
+                }
+              }
+              for (let idx = 0; idx < topSlice.length; idx++) {
+                if (!pickedIdx.has(idx)) reorderedTop.push(topSlice[idx]);
+              }
+              rankedEntries = [...reorderedTop, ...rankedEntries.slice(14)];
+            }
+          }
+        } catch {
+          // Graceful instant fallback to deterministic attribute-match ranking
+        }
+      }
+
+      // Mark top closest matches vs similar alternatives cleanly
+      const exactThreshold = rankedEntries[0] ? Math.max(155, rankedEntries[0].score * 0.68) : 160;
+      const taggedItems = rankedEntries.map((e, idx) => ({
+        ...e.item,
+        matchTier:
+          (idx < 12 && (e.hitExact || e.hitCount >= 2 || e.score >= exactThreshold))
+            ? 'exact'
+            : 'similar',
+      }));
+
+      const syncedItems = await verifyItemsLiveStockFast(taggedItems, 2200);
+      const exactCount = syncedItems.filter((it: any) => it.matchTier === 'exact').length;
 
       const alternativeQueries = Array.from(
-        new Set([primaryQueryAr, broadQueryAr, ...Array.from(suggestionSet)].filter(Boolean))
+        new Set([primaryQueryAr, mediumQueryEn, broadQueryEn, ...Array.from(suggestionSet)].filter(Boolean))
       ).slice(0, 6);
 
       const searchQueries = Array.from(
-        new Set([primaryQueryAr, secondaryQueryEn, broadQueryAr].filter(Boolean))
+        new Set([exactQueryEn, mediumQueryEn, primaryQueryAr, broadQueryEn].filter(Boolean))
       ).slice(0, 3);
 
       const responsePayload = {
         summary: arabicSummary,
-        primaryQuery: primaryQueryAr || broadQueryAr || secondaryQueryEn,
+        primaryQuery: exactQueryEn || primaryQueryAr || mediumQueryEn || broadQueryEn,
+        brandDetected: brandOrText || '',
         searchQueries,
         alternativeQueries,
         attributes,
         categoryId,
+        exactCount,
         items: syncedItems,
         totalFound: syncedItems.length,
         hasMore: anyHasMore && searchQueries.length > 0,
