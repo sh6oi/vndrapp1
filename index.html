@@ -18636,13 +18636,14 @@
             var saleIqd = itemUnitIqd(product);
             var origIqd = itemOrigUnitIqd(product);
             var imgSrc = safeImgUrl(product.image);
-            var hoverSrc = safeImgUrl(product.hoverImage);
+            var skipHoverImg = isTouchOnlyDevice() || isSlowOrDataSaver();
+            var hoverSrc = skipHoverImg ? '' : safeImgUrl(product.hoverImage);
             var cleanName = brandClean(product.name);
             var cleanCat = brandClean(product.categoryName || 'فندر');
             var productBrand = extractProductBrand(product);
             var isSoldOut = product.inStock === false;
             var isClothing = isClothingItem(product);
-            var isAboveFold = cardIdx < 8;
+            var isAboveFold = cardIdx < 4;
 
             var cardSavingsIqd =
               origIqd && origIqd > saleIqd ? Math.round(origIqd - saleIqd) : 0;
@@ -18869,12 +18870,55 @@
         }
 
         var inflightClientPrefetches = {};
+        var inflightDetailPrefetches = {};
         var warmedThumbnailUrls = {};
         var FAST_CATALOG_SNAPSHOT_KEY = 'vndr_fast_catalog_v2_m15';
 
+        function getConnectionInfo() {
+          try {
+            return navigator.connection || navigator.mozConnection || navigator.webkitConnection || null;
+          } catch (e) {
+            return null;
+          }
+        }
+
+        function isSlowOrDataSaver() {
+          var conn = getConnectionInfo();
+          if (!conn) return false;
+          if (conn.saveData) return true;
+          var eff = String(conn.effectiveType || '').toLowerCase();
+          if (eff === 'slow-2g' || eff === '2g' || eff === '3g') return true;
+          if (typeof conn.downlink === 'number' && conn.downlink > 0 && conn.downlink < 2.2) return true;
+          return false;
+        }
+
+        function isVerySlowOrDataSaver() {
+          var conn = getConnectionInfo();
+          if (!conn) return false;
+          if (conn.saveData) return true;
+          var eff = String(conn.effectiveType || '').toLowerCase();
+          return eff === 'slow-2g' || eff === '2g';
+        }
+
+        var _cachedTouchOnly = null;
+        function isTouchOnlyDevice() {
+          if (_cachedTouchOnly !== null) return _cachedTouchOnly;
+          try {
+            _cachedTouchOnly = Boolean(
+              window.matchMedia &&
+              window.matchMedia('(hover: none) and (pointer: coarse)').matches
+            );
+          } catch (e) {
+            _cachedTouchOnly = false;
+          }
+          return _cachedTouchOnly;
+        }
+
         function warmCatalogThumbnails(items) {
           if (!Array.isArray(items) || items.length === 0) return;
-          var limit = Math.min(items.length, 10);
+          if (isVerySlowOrDataSaver()) return;
+          var maxWarm = isSlowOrDataSaver() ? 4 : 10;
+          var limit = Math.min(items.length, maxWarm);
           for (var i = 0; i < limit; i++) {
             var src = safeImgUrl(items[i] && items[i].image);
             if (!src || warmedThumbnailUrls[src]) continue;
@@ -18923,7 +18967,7 @@
               parsed &&
               parsed.sort === 'smart' &&
               typeof parsed.ts === 'number' &&
-              Date.now() - parsed.ts < 30 * 60 * 1000 &&
+              Date.now() - parsed.ts < 120 * 60 * 1000 &&
               Array.isArray(parsed.items) &&
               parsed.items.length > 0
             ) {
@@ -19008,21 +19052,48 @@
         }
 
         function scheduleIdleCategoryPrefetch() {
-          var priorityChannels = ['electronics', 'women', 'home', 'beauty', 'toys', 'men'];
+          if (isVerySlowOrDataSaver()) return;
+          var slowMode = isSlowOrDataSaver();
+          var priorityChannels = slowMode
+            ? ['beauty', 'women']
+            : ['beauty', 'women', 'modest', 'men', 'electronics', 'home'];
+          var delayStep = slowMode ? 1800 : 650;
           var idx = 0;
           function nextStep() {
             if (idx >= priorityChannels.length) return;
             var ch = priorityChannels[idx++];
-            prefetchChannelPage(ch, '', '', 1, 'cheap-diverse');
-            setTimeout(nextStep, 450);
+            prefetchChannelPage(ch, '', '', 1, 'default');
+            setTimeout(nextStep, delayStep);
           }
           if (typeof window.requestIdleCallback === 'function') {
             window.requestIdleCallback(function () {
-              setTimeout(nextStep, 400);
+              setTimeout(nextStep, slowMode ? 1600 : 450);
             });
           } else {
-            setTimeout(nextStep, 900);
+            setTimeout(nextStep, slowMode ? 2200 : 900);
           }
+        }
+
+        function prefetchProductDetail(goodsId) {
+          var gid = String(goodsId || '').trim();
+          if (!state.hasLiveApi || !/^\d{4,20}$/.test(gid)) return;
+          if (isVerySlowOrDataSaver()) return;
+          if (getCachedClientEntry(clientDetailCache, gid)) return;
+          if (inflightDetailPrefetches[gid]) return;
+          var p = fetch('./api/vndr/product/' + encodeURIComponent(gid))
+            .then(function (r) {
+              return r.ok ? r.json() : null;
+            })
+            .then(function (data) {
+              if (data && data.goodsId) {
+                setCachedClientEntry(clientDetailCache, gid, data, CLIENT_DETAIL_CACHE_TTL_MS, 80);
+              }
+            })
+            .catch(function () {})
+            .finally(function () {
+              delete inflightDetailPrefetches[gid];
+            });
+          inflightDetailPrefetches[gid] = p;
         }
 
         var activeCatalogAbortCtrl = null;
@@ -20686,7 +20757,8 @@
         }
 
         var CLIENT_STOCK_CACHE_TTL_MS = 180000; // 3-minute browse stock cache (verified live on checkout)
-        var CLIENT_CATALOG_CACHE_TTL_MS = 120000; // 2 min client RAM cache
+        var CLIENT_CATALOG_CACHE_TTL_MS = 600000; // 10 min client RAM cache for instant browsing
+        var CLIENT_DETAIL_CACHE_TTL_MS = 600000; // 10 min detail RAM cache (stock still verified live on open)
         var CLIENT_REVIEWS_CACHE_TTL_MS = 600000;
         var clientLiveStockCache = {};
         var clientDetailCache = {};
@@ -21245,12 +21317,24 @@
           state.detailError = null;
           renderProductModal();
 
-          fetch('./api/vndr/product/' + encodeURIComponent(goodsId), { cache: 'no-store' })
-            .then(function (res) {
-              return res.json().then(function (data) {
-                return { ok: res.ok, status: res.status, data: data };
+          var inflightP = inflightDetailPrefetches[goodsId];
+          var detailFetchPromise = inflightP
+            ? inflightP.then(function () {
+                var ready = getCachedClientEntry(clientDetailCache, goodsId);
+                if (ready) return { ok: true, status: 200, data: ready };
+                return fetch('./api/vndr/product/' + encodeURIComponent(goodsId)).then(function (res) {
+                  return res.json().then(function (data) {
+                    return { ok: res.ok, status: res.status, data: data };
+                  });
+                });
+              })
+            : fetch('./api/vndr/product/' + encodeURIComponent(goodsId)).then(function (res) {
+                return res.json().then(function (data) {
+                  return { ok: res.ok, status: res.status, data: data };
+                });
               });
-            })
+
+          detailFetchPromise
             .then(function (result) {
               if (state.activeGoodsId !== goodsId) return;
               if (!result.ok) {
@@ -21258,7 +21342,7 @@
                   result.data.error || 'تعذر تحميل تفاصيل المنتج من متجر فندر.'
                 );
               }
-              setCachedClientEntry(clientDetailCache, goodsId, result.data, CLIENT_CATALOG_CACHE_TTL_MS, 60);
+              setCachedClientEntry(clientDetailCache, goodsId, result.data, CLIENT_DETAIL_CACHE_TTL_MS, 80);
               applyLoadedProductDetail(goodsId, result.data);
               // Fetch live sibling color stock badges immediately (without being short-circuited by an incomplete cache entry)
               pollActiveModalLiveStock(true);
@@ -31403,14 +31487,31 @@
             }
           }
         });
-        // Hover / touch prefetch for instant category switching
+        // Hover / touch prefetch for instant category switching & instant product modal opening
         function handleChannelPrefetchHint(ev) {
+          if (isVerySlowOrDataSaver()) return;
           var btn = ev.target && ev.target.closest ? ev.target.closest('[data-channel]') : null;
           if (!btn) return;
           var ch = btn.getAttribute('data-channel');
           if (ch && ch !== state.activeChannel) {
-            prefetchChannelPage(ch, '', '');
+            prefetchChannelPage(ch, '', '', 1, ch === 'all' ? 'smart' : 'default');
           }
+        }
+        var _productPrefetchTimer = null;
+        function handleProductPrefetchHint(ev) {
+          if (isVerySlowOrDataSaver()) return;
+          var btn = ev.target && ev.target.closest ? ev.target.closest('[data-goods-id]') : null;
+          if (!btn) return;
+          var gid = btn.getAttribute('data-goods-id');
+          if (!gid) return;
+          if (ev.type === 'touchstart' || ev.type === 'pointerdown') {
+            prefetchProductDetail(gid);
+            return;
+          }
+          if (_productPrefetchTimer) clearTimeout(_productPrefetchTimer);
+          _productPrefetchTimer = setTimeout(function () {
+            prefetchProductDetail(gid);
+          }, 110);
         }
         if (els.departmentsStrip) {
           els.departmentsStrip.addEventListener('pointerenter', handleChannelPrefetchHint, true);
@@ -31419,6 +31520,11 @@
         if (els.heroShowcase) {
           els.heroShowcase.addEventListener('pointerenter', handleChannelPrefetchHint, true);
           els.heroShowcase.addEventListener('touchstart', handleChannelPrefetchHint, { passive: true });
+        }
+        if (els.productGrid) {
+          els.productGrid.addEventListener('pointerenter', handleProductPrefetchHint, true);
+          els.productGrid.addEventListener('pointerdown', handleProductPrefetchHint, { passive: true });
+          els.productGrid.addEventListener('touchstart', handleProductPrefetchHint, { passive: true });
         }
         els.sortSelect.addEventListener('change', function () {
           applySortMode(els.sortSelect.value);

@@ -1404,7 +1404,7 @@ async function startServer() {
     try {
       const data = await fetchSheinCatalogPage({ channel, sub, brand, sort, page });
       data.items = applySyncedStockToItems(data.items);
-      res.setHeader('Cache-Control', 'public, max-age=10, stale-while-revalidate=20');
+      res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
       res.json(data);
     } catch {
       res.status(502).json({
@@ -1420,9 +1420,14 @@ async function startServer() {
       return;
     }
 
+    const forceLiveStock = req.query.liveStock === '1';
     try {
-      res.setHeader('Cache-Control', 'no-store');
-      const detail = await fetchSheinProductDetail(goodsId, true, true);
+      // Return fresh cached product detail instantly; client immediately verifies live stock & sibling colors via /api/check-stock
+      res.setHeader(
+        'Cache-Control',
+        forceLiveStock ? 'no-store' : 'public, max-age=30, stale-while-revalidate=120'
+      );
+      const detail = await fetchSheinProductDetail(goodsId, true, forceLiveStock);
       res.json(detail);
     } catch {
       res.status(502).json({
@@ -1480,7 +1485,7 @@ async function startServer() {
 
     try {
       const result = await searchSheinLive(q, sort, page);
-      res.setHeader('Cache-Control', 'public, max-age=10, stale-while-revalidate=20');
+      res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=180');
       res.json(result);
     } catch {
       res.status(502).json({
@@ -2955,21 +2960,21 @@ async function startServer() {
       startSilentStockSyncScheduler([]);
     }
 
-    // Silently pre-warm primary landing + top tabs sequentially (no bursts) so opening and scrolling are instant
+    // Silently pre-warm primary landing + top categories using the actual default sort ('default') sequentially (no bursts)
     const gentleWarmTimer = setTimeout(async () => {
       try {
         await Promise.allSettled([
           fetchSheinTrendTabs(),
           fetchSheinCatalogPage({ channel: 'all', sort: 'smart', page: 1 }),
         ]);
-        for (const topCh of ['electronics', 'women', 'home']) {
-          await new Promise((r) => setTimeout(r, 1_100));
-          await fetchSheinCatalogPage({ channel: topCh, sort: 'smart', page: 1 }).catch(() => null);
+        for (const topCh of ['beauty', 'women', 'modest', 'men', 'bags', 'shoes', 'electronics', 'home']) {
+          await new Promise((r) => setTimeout(r, 1_200));
+          await fetchSheinCatalogPage({ channel: topCh, sort: 'default', page: 1 }).catch(() => null);
         }
       } catch {
         // ignore startup warm-up error
       }
-    }, 1_800);
+    }, 1_500);
     if (typeof gentleWarmTimer.unref === 'function') {
       gentleWarmTimer.unref();
     }
