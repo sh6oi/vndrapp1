@@ -19248,12 +19248,10 @@
         }
 
         function scheduleIdleCategoryPrefetch() {
-          if (isVerySlowOrDataSaver()) return;
-          var slowMode = isSlowOrDataSaver();
-          var priorityChannels = slowMode
-            ? ['beauty', 'women', 'men']
-            : ['beauty', 'women', 'modest', 'men', 'kids', 'shoes_women', 'shoes_men', 'bags', 'glasses', 'electronics', 'phone_cases', 'home', 'toys'];
-          var delayStep = slowMode ? 1400 : 450;
+          if (isSlowOrDataSaver()) return;
+          // Limit background prefetch to top 3 categories calmly to prevent request storms under heavy traffic
+          var priorityChannels = ['beauty', 'women', 'men'];
+          var delayStep = 1800;
           var idx = 0;
           function nextStep() {
             if (idx >= priorityChannels.length) return;
@@ -19263,10 +19261,10 @@
           }
           if (typeof window.requestIdleCallback === 'function') {
             window.requestIdleCallback(function () {
-              setTimeout(nextStep, slowMode ? 1100 : 250);
+              setTimeout(nextStep, 3500);
             });
           } else {
-            setTimeout(nextStep, slowMode ? 1500 : 500);
+            setTimeout(nextStep, 4000);
           }
         }
 
@@ -19305,19 +19303,25 @@
           var effectiveBrand = brandId !== undefined ? brandId : state.activeBrand;
           var effectiveSort = state.sortMode || 'smart';
           if (!state.hasLiveApi) {
-            var allMatched = getStaticFilteredItems(
-              channel,
-              '',
-              effectiveSub,
-              effectiveBrand
-            );
+            var fastSnap =
+              channel === 'all' && !effectiveSub && !effectiveBrand && targetPage === 1 && effectiveSort === 'smart'
+                ? readFastLandingSnapshot()
+                : null;
+            var allMatched = fastSnap
+              ? fastSnap
+              : getStaticFilteredItems(
+                  channel,
+                  '',
+                  effectiveSub,
+                  effectiveBrand
+                );
             var pageSize = 60;
             var slice = allMatched.slice(0, targetPage * pageSize);
             state.products = slice;
             state.page = targetPage;
-            state.hasMore = slice.length < allMatched.length;
+            state.hasMore = fastSnap ? true : slice.length < allMatched.length;
             state.loadingInitial = false;
-            state.refreshingChannel = false;
+            state.refreshingChannel = Boolean(fastSnap);
             state.loadingMore = false;
             state.catalogError = null;
             renderCatalog();
@@ -19476,13 +19480,12 @@
               }
               state.page = targetPage;
               state.hasMore = Boolean(result.data.hasMore);
-              setTimeout(runStorefrontMinuteStockCheck, 250);
               if (state.hasMore && targetPage < 5000) {
                 setTimeout(function () {
                   if (reqId === state.reqId) {
                     prefetchChannelPage(channel, effectiveSub, effectiveBrand, targetPage + 1, effectiveSort);
                   }
-                }, 90);
+                }, 400);
               }
               if (!replace && addedLiveCount === 0 && state.hasMore && skipDepth < 4) {
                 fetchChannelPage(channel, targetPage + 1, false, effectiveSub, effectiveBrand, skipDepth + 1);
@@ -21049,10 +21052,11 @@
             });
           }
           if (storefrontStockSyncTimer) return;
-          setTimeout(runStorefrontMinuteStockCheck, 600);
+          // Calm 60s background stock sync (never competes with launch or floods server under heavy traffic)
+          setTimeout(runStorefrontMinuteStockCheck, 25000);
           storefrontStockSyncTimer = setInterval(function () {
             runStorefrontMinuteStockCheck();
-          }, 5000);
+          }, 60000);
         }
 
         function getCachedClientEntry(store, key) {
@@ -29304,7 +29308,7 @@
           }
         }
 
-        // Fast non-blocking splash screen lifecycle (450ms total for rapid site entry)
+        // Ultra-fast non-blocking splash screen lifecycle (320ms total for instant entry)
         var splashDone = false;
         function finishSplash() {
           if (splashDone) return;
@@ -29313,12 +29317,12 @@
           setTimeout(function () {
             els.splash.classList.add('hidden');
             scheduleWelcomePopupCheck();
-          }, 220);
+          }, 180);
         }
         setTimeout(function () {
           if (!splashDone) els.splash.classList.add('exiting');
-        }, 250);
-        setTimeout(finishSplash, 450);
+        }, 180);
+        setTimeout(finishSplash, 320);
         els.splashSkip.addEventListener('click', finishSplash);
 
         // Dismissible holiday greeting strip + Master Festive Theme, Lightweight Canvas Snow & Burst
@@ -32071,6 +32075,9 @@
                 32
               );
               registerCatalogItems(catData.items);
+              if ((state.sortMode || 'smart') === 'smart') {
+                saveFastLandingSnapshot(catData.items);
+              }
               if (
                 state.activeChannel === 'all' &&
                 !state.activeSearchQuery &&
@@ -32081,6 +32088,7 @@
                 state.products = catData.items;
                 state.hasMore = Boolean(catData.hasMore);
                 state.loadingInitial = false;
+                state.refreshingChannel = false;
                 state.catalogError = null;
                 renderCatalog();
               }

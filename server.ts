@@ -1364,40 +1364,165 @@ async function startServer() {
     next();
   });
 
-  const handleChannels = async (_req: Request, res: Response) => {
-    const mapDept = (c: (typeof CORE_SHEIN_CHANNELS)[number]) => ({
-      id: c.id,
-      label: c.label,
-      kind: c.kind,
-      subcategories: (c.subcategories || []).map((s) => ({
-        id: s.id,
-        label: s.label,
-        keyword: s.keyword,
-      })),
-      brands: (c.brands || []).map((b) => ({
-        id: b.id,
-        label: b.label,
-        keyword: b.keyword,
-      })),
-    });
+  const mapDept = (c: (typeof CORE_SHEIN_CHANNELS)[number]) => ({
+    id: c.id,
+    label: c.label,
+    kind: c.kind,
+    subcategories: (c.subcategories || []).map((s) => ({
+      id: s.id,
+      label: s.label,
+      keyword: s.keyword,
+    })),
+    brands: (c.brands || []).map((b) => ({
+      id: b.id,
+      label: b.label,
+      keyword: b.keyword,
+    })),
+  });
+
+  const handleChannels = async (req: Request, res: Response) => {
     try {
-      res.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=600');
-      const trends = await fetchSheinTrendTabs();
-      res.json({
-        departments: CORE_SHEIN_CHANNELS.map(mapDept),
-        trends: trends.map((t) => ({
-          id: t.id,
-          label: t.label,
-          kind: t.kind,
-        })),
+      const payload = await getOrComputeHttpPayload({
+        cacheKey: 'channels::v1',
+        freshMs: 300_000,
+        staleMs: 1_200_000,
+        maxEntries: 8,
+        compute: async () => {
+          const trends = await fetchSheinTrendTabs();
+          return {
+            departments: CORE_SHEIN_CHANNELS.map(mapDept),
+            trends: trends.map((t) => ({
+              id: t.id,
+              label: t.label,
+              kind: t.kind,
+            })),
+          };
+        },
       });
+      res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=600, stale-while-revalidate=1200');
+      sendPrecompressedJson(req, res, payload);
     } catch {
+      res.setHeader('Cache-Control', 'public, max-age=60');
       res.json({
         departments: CORE_SHEIN_CHANNELS.map(mapDept),
         trends: [],
       });
     }
   };
+
+  interface CachedHttpPayload {
+    raw: Buffer;
+    gzip: Buffer;
+    etag: string;
+    freshUntil: number;
+    staleUntil: number;
+    isFallback?: boolean;
+  }
+
+  const httpResponseCache = new Map<string, CachedHttpPayload>();
+  const inflightHttpPayloads = new Map<string, Promise<CachedHttpPayload>>();
+  const MAX_HTTP_RESPONSE_CACHE = 260;
+
+  function buildHttpPayload(
+    data: unknown,
+    freshMs: number,
+    staleMs: number,
+    isFallback = false
+  ): CachedHttpPayload {
+    const raw = Buffer.from(JSON.stringify(data), 'utf8');
+    const gzip = raw.length >= 1024 ? zlib.gzipSync(raw, { level: 5 }) : raw;
+    const etag = `W/"${crypto.createHash('sha1').update(raw).digest('hex').slice(0, 16)}"`;
+    const now = Date.now();
+    return {
+      raw,
+      gzip,
+      etag,
+      freshUntil: now + freshMs,
+      staleUntil: now + Math.max(freshMs, staleMs),
+      isFallback,
+    };
+  }
+
+  function storeHttpPayload(key: string, payload: CachedHttpPayload): void {
+    if (payload.isFallback) return;
+    if (httpResponseCache.has(key)) {
+      httpResponseCache.delete(key);
+    } else if (httpResponseCache.size >= MAX_HTTP_RESPONSE_CACHE) {
+      const oldestKey = httpResponseCache.keys().next().value;
+      if (oldestKey !== undefined) httpResponseCache.delete(oldestKey);
+    }
+    httpResponseCache.set(key, payload);
+  }
+
+  async function getOrComputeHttpPayload(opts: {
+    cacheKey: string;
+    freshMs: number;
+    staleMs: number;
+    maxEntries: number;
+    compute: () => Promise<unknown>;
+    isCacheable?: (data: unknown) => boolean;
+  }): Promise<CachedHttpPayload> {
+    const now = Date.now();
+    const cached = httpResponseCache.get(opts.cacheKey);
+    if (cached && now < cached.staleUntil) {
+      if (now >= cached.freshUntil && !inflightHttpPayloads.has(opts.cacheKey)) {
+        const bgPromise = opts
+          .compute()
+          .then((data) => {
+            const cacheable = opts.isCacheable ? opts.isCacheable(data) : true;
+            const built = buildHttpPayload(data, opts.freshMs, opts.staleMs, !cacheable);
+            if (cacheable) storeHttpPayload(opts.cacheKey, built);
+            return built;
+          })
+          .catch(() => cached)
+          .finally(() => {
+            if (inflightHttpPayloads.get(opts.cacheKey) === bgPromise) {
+              inflightHttpPayloads.delete(opts.cacheKey);
+            }
+          });
+        inflightHttpPayloads.set(opts.cacheKey, bgPromise);
+      }
+      return cached;
+    }
+
+    const existing = inflightHttpPayloads.get(opts.cacheKey);
+    if (existing) return existing;
+
+    const work = opts
+      .compute()
+      .then((data) => {
+        const cacheable = opts.isCacheable ? opts.isCacheable(data) : true;
+        const built = buildHttpPayload(data, opts.freshMs, opts.staleMs, !cacheable);
+        if (cacheable) storeHttpPayload(opts.cacheKey, built);
+        return built;
+      })
+      .finally(() => {
+        if (inflightHttpPayloads.get(opts.cacheKey) === work) {
+          inflightHttpPayloads.delete(opts.cacheKey);
+        }
+      });
+    inflightHttpPayloads.set(opts.cacheKey, work);
+    return work;
+  }
+
+  function sendPrecompressedJson(req: Request, res: Response, payload: CachedHttpPayload): void {
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('ETag', payload.etag);
+    if (req.headers['if-none-match'] === payload.etag) {
+      res.status(304).end();
+      return;
+    }
+    const acceptEncoding = String(req.headers['accept-encoding'] || '');
+    if (payload.gzip !== payload.raw && acceptEncoding.includes('gzip')) {
+      res.setHeader('Content-Encoding', 'gzip');
+      res.setHeader('Vary', 'Accept-Encoding');
+      res.setHeader('Content-Length', String(payload.gzip.length));
+      res.status(200).end(payload.gzip);
+      return;
+    }
+    res.setHeader('Content-Length', String(payload.raw.length));
+    res.status(200).end(payload.raw);
+  }
 
   const handleCatalog = async (req: Request, res: Response) => {
     const channel =
@@ -1417,12 +1542,23 @@ async function startServer() {
         ? req.query.sort.trim().slice(0, 24)
         : 'smart';
     const page = Number.parseInt(String(req.query.page ?? '1'), 10) || 1;
+    const cacheKey = `cat::${channel}::${sub}::${brand.toLowerCase()}::${sort}::${page}`;
 
     try {
-      const data = await fetchSheinCatalogPage({ channel, sub, brand, sort, page });
-      data.items = applySyncedStockToItems(data.items);
-      res.setHeader('Cache-Control', 'public, max-age=120, stale-while-revalidate=600');
-      res.json(data);
+      const payload = await getOrComputeHttpPayload({
+        cacheKey,
+        freshMs: 60_000,
+        staleMs: 360_000,
+        maxEntries: 120,
+        compute: async () => {
+          const data = await fetchSheinCatalogPage({ channel, sub, brand, sort, page });
+          data.items = applySyncedStockToItems(data.items);
+          return data;
+        },
+        isCacheable: (d) => Boolean(d && typeof d === 'object' && Array.isArray((d as { items?: unknown[] }).items) && (d as { items: unknown[] }).items.length > 0),
+      });
+      res.setHeader('Cache-Control', 'public, max-age=120, s-maxage=180, stale-while-revalidate=600');
+      sendPrecompressedJson(req, res, payload);
     } catch {
       res.status(502).json({
         error: 'تعذر تحميل المنتجات من متجر فندر حالياً. يرجى المحاولة مرة أخرى.',
@@ -1440,14 +1576,27 @@ async function startServer() {
     const forceLiveStock = req.query.liveStock === '1';
     const bypassCache = req.query.fresh === '1';
     try {
+      if (!forceLiveStock && !bypassCache) {
+        const payload = await getOrComputeHttpPayload({
+          cacheKey: `prod::${goodsId}`,
+          freshMs: 45_000,
+          staleMs: 120_000,
+          maxEntries: 100,
+          compute: () => fetchSheinProductDetail(goodsId, true, false, false),
+          isCacheable: (d) => Boolean(d && typeof d === 'object' && !(d as { isFallback?: boolean }).isFallback),
+        });
+        if (payload.isFallback) {
+          res.setHeader('Cache-Control', 'no-store');
+        } else {
+          res.setHeader('Cache-Control', 'public, max-age=30, s-maxage=60, stale-while-revalidate=180');
+        }
+        sendPrecompressedJson(req, res, payload);
+        return;
+      }
+
       const detail = await fetchSheinProductDetail(goodsId, true, forceLiveStock, bypassCache);
       // Never cache fallback responses or live-refresh responses in HTTP/browser caches
-      res.setHeader(
-        'Cache-Control',
-        forceLiveStock || bypassCache || detail.isFallback
-          ? 'no-store'
-          : 'public, max-age=30, stale-while-revalidate=120'
-      );
+      res.setHeader('Cache-Control', 'no-store');
       res.json(detail);
     } catch {
       res.setHeader('Cache-Control', 'no-store');
@@ -1476,7 +1625,7 @@ async function startServer() {
     try {
       const data = await fetchSheinProductPhotoReviews(goodsId, siblingIds);
       if (Array.isArray(data.reviews) && data.reviews.length > 0) {
-        res.setHeader('Cache-Control', 'public, max-age=600, stale-while-revalidate=1200');
+        res.setHeader('Cache-Control', 'public, max-age=600, s-maxage=900, stale-while-revalidate=1200');
       } else {
         res.setHeader('Cache-Control', 'no-store');
       }
@@ -1504,10 +1653,18 @@ async function startServer() {
       return;
     }
 
+    const cacheKey = `srch::${q.toLowerCase()}::${sort}::${page}`;
     try {
-      const result = await searchSheinLive(q, sort, page);
-      res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=180');
-      res.json(result);
+      const payload = await getOrComputeHttpPayload({
+        cacheKey,
+        freshMs: 60_000,
+        staleMs: 240_000,
+        maxEntries: 100,
+        compute: () => searchSheinLive(q, sort, page),
+        isCacheable: (d) => Boolean(d && typeof d === 'object' && Array.isArray((d as { items?: unknown[] }).items) && (d as { items: unknown[] }).items.length > 0),
+      });
+      res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=120, stale-while-revalidate=300');
+      sendPrecompressedJson(req, res, payload);
     } catch {
       res.status(502).json({
         error: 'تعذر البحث في منتجات فندر حالياً. يرجى المحاولة مرة أخرى.',
@@ -3036,28 +3193,54 @@ async function startServer() {
     // Start lightweight background stock verification without reading 2.2MB source HTML on boot
     startSilentStockSyncScheduler([]);
 
-    // Lightweight non-blocking home-feed warm-up only (other channels load on-demand + 90m SWR cache)
+    // Lightweight non-blocking home-feed warm-up only (also primes pre-gzipped HTTP response cache)
     const runGentleCatalogWarm = async () => {
       try {
         if (isSheinCooldownActive()) return;
-        if (!hasFreshCatalogPageCache({ channel: 'all', sort: 'smart', page: 1 })) {
-          await fetchSheinCatalogPage({
-            channel: 'all',
-            sort: 'smart',
-            page: 1,
-            skipPrefetch: true,
-          }).catch(() => null);
-        }
-        if (isSheinCooldownActive()) return;
-        await fetchSheinTrendTabs().catch(() => null);
+        const warmHome = await getOrComputeHttpPayload({
+          cacheKey: 'cat::all::::::smart::1',
+          freshMs: 60_000,
+          staleMs: 360_000,
+          maxEntries: 120,
+          compute: async () => {
+            const data = await fetchSheinCatalogPage({
+              channel: 'all',
+              sort: 'smart',
+              page: 1,
+              skipPrefetch: true,
+            });
+            data.items = applySyncedStockToItems(data.items);
+            return data;
+          },
+          isCacheable: (d) =>
+            Boolean(d && typeof d === 'object' && Array.isArray((d as { items?: unknown[] }).items) && (d as { items: unknown[] }).items.length > 0),
+        }).catch(() => null);
+        if (!warmHome || isSheinCooldownActive()) return;
+        await getOrComputeHttpPayload({
+          cacheKey: 'channels::v1',
+          freshMs: 300_000,
+          staleMs: 1_200_000,
+          maxEntries: 8,
+          compute: async () => {
+            const trends = await fetchSheinTrendTabs();
+            return {
+              departments: CORE_SHEIN_CHANNELS.map(mapDept),
+              trends: trends.map((t) => ({
+                id: t.id,
+                label: t.label,
+                kind: t.kind,
+              })),
+            };
+          },
+        }).catch(() => null);
       } catch {
         // ignore startup warm-up error
       }
     };
-    // Defer warm-up by 15s so Render health checks & initial visitors get 100% CPU immediately
+    // Warm home feed + channels quickly after boot so first visitor hits pre-gzipped RAM cache
     const gentleWarmTimer = setTimeout(() => {
       void runGentleCatalogWarm();
-    }, 15_000);
+    }, 3_500);
     if (typeof gentleWarmTimer.unref === 'function') {
       gentleWarmTimer.unref();
     }

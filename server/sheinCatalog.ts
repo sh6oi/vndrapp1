@@ -2574,6 +2574,8 @@ function cleanTrendTabName(rawName: string): string {
     .trim();
 }
 
+let inflightTrendTabsPromise: Promise<SheinChannelConfig[]> | null = null;
+
 export async function fetchSheinTrendTabs(): Promise<SheinChannelConfig[]> {
   if (
     trendTabsCache.tabs.length > 0 &&
@@ -2586,53 +2588,63 @@ export async function fetchSheinTrendTabs(): Promise<SheinChannelConfig[]> {
     return trendTabsCache.tabs;
   }
 
-  try {
-    const session = await getSheinUaeSession();
-    const res = await fetchWithTimeout(
-      'https://m.shein.com/ar/bff-api/category-api/trending_channel/filter_tab?_ver=1.1.8&_lang=ar',
-      {
-        method: 'GET',
-        headers: buildApiHeaders(session),
-      }
-    );
-    const json = parseJsonResponseSafely<{
-      code?: string;
-      info?: {
-        tabList?: {
-          tabId?: string;
-          tabName?: string;
-          tabType?: string;
-        }[];
-      };
-    }>(await res.text(), res.status);
-
-    const rawTabs = Array.isArray(json.info?.tabList) ? json.info.tabList : [];
-    const parsed: SheinChannelConfig[] = [];
-    const seen = new Set<string>();
-
-    for (const tab of rawTabs) {
-      const tabId = String(tab.tabId ?? '').trim();
-      const tabType = String(tab.tabType ?? '').trim();
-      const label = cleanTrendTabName(String(tab.tabName ?? ''));
-      if (!tabId || tabType !== 'trend' || !label || seen.has(tabId)) continue;
-      seen.add(tabId);
-      parsed.push({
-        id: `trend-${tabId}`,
-        label,
-        kind: 'trend',
-        trendId: tabId,
-        tabType: 'trend',
-      });
-    }
-
-    if (parsed.length > 0) {
-      trendTabsCache.tabs = parsed;
-      trendTabsCache.expiresAt = Date.now() + 20 * 60 * 1000;
-    }
-    return trendTabsCache.tabs;
-  } catch {
-    return trendTabsCache.tabs;
+  if (inflightTrendTabsPromise) {
+    return inflightTrendTabsPromise;
   }
+
+  inflightTrendTabsPromise = (async () => {
+    try {
+      const session = await getSheinUaeSession();
+      const res = await fetchWithTimeout(
+        'https://m.shein.com/ar/bff-api/category-api/trending_channel/filter_tab?_ver=1.1.8&_lang=ar',
+        {
+          method: 'GET',
+          headers: buildApiHeaders(session),
+        }
+      );
+      const json = parseJsonResponseSafely<{
+        code?: string;
+        info?: {
+          tabList?: {
+            tabId?: string;
+            tabName?: string;
+            tabType?: string;
+          }[];
+        };
+      }>(await res.text(), res.status);
+
+      const rawTabs = Array.isArray(json.info?.tabList) ? json.info.tabList : [];
+      const parsed: SheinChannelConfig[] = [];
+      const seen = new Set<string>();
+
+      for (const tab of rawTabs) {
+        const tabId = String(tab.tabId ?? '').trim();
+        const tabType = String(tab.tabType ?? '').trim();
+        const label = cleanTrendTabName(String(tab.tabName ?? ''));
+        if (!tabId || tabType !== 'trend' || !label || seen.has(tabId)) continue;
+        seen.add(tabId);
+        parsed.push({
+          id: `trend-${tabId}`,
+          label,
+          kind: 'trend',
+          trendId: tabId,
+          tabType: 'trend',
+        });
+      }
+
+      if (parsed.length > 0) {
+        trendTabsCache.tabs = parsed;
+        trendTabsCache.expiresAt = Date.now() + 20 * 60 * 1000;
+      }
+      return trendTabsCache.tabs;
+    } catch {
+      return trendTabsCache.tabs;
+    } finally {
+      inflightTrendTabsPromise = null;
+    }
+  })();
+
+  return inflightTrendTabsPromise;
 }
 
 function getEffectiveItemPriceUsd(item: LiveSheinCatalogItem): number {
@@ -4291,7 +4303,43 @@ async function fetchSheinDetailEndpointJson(
   }
 }
 
+const inflightDetailRequests = new Map<string, Promise<LiveSheinProductDetail>>();
+
 export async function fetchSheinProductDetail(
+  goodsId: string,
+  retry = true,
+  forceLiveStock = true,
+  bypassCache = false
+): Promise<LiveSheinProductDetail> {
+  const cleanId = goodsId.trim();
+  if (!/^\d{4,20}$/.test(cleanId)) {
+    throw new Error('INVALID_GOODS_ID');
+  }
+
+  // Fast RAM cache return for default opens (prevents upstream call on hot products)
+  const quickCached = detailCache.get(cleanId);
+  if (!bypassCache && !forceLiveStock && quickCached && !quickCached.value.isFallback && Date.now() < quickCached.expiresAt) {
+    return quickCached.value;
+  }
+
+  const inflightKey = `${cleanId}:${forceLiveStock ? 1 : 0}:${bypassCache ? 1 : 0}`;
+  const existing = inflightDetailRequests.get(inflightKey);
+  if (existing) {
+    return existing;
+  }
+
+  const reqPromise = fetchSheinProductDetailUncoalesced(cleanId, retry, forceLiveStock, bypassCache);
+  inflightDetailRequests.set(inflightKey, reqPromise);
+  try {
+    return await reqPromise;
+  } finally {
+    if (inflightDetailRequests.get(inflightKey) === reqPromise) {
+      inflightDetailRequests.delete(inflightKey);
+    }
+  }
+}
+
+async function fetchSheinProductDetailUncoalesced(
   goodsId: string,
   retry = true,
   forceLiveStock = true,
