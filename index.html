@@ -9422,7 +9422,7 @@
           id="delivery-confirm-reminder-slot"
           class="hidden"
           role="region"
-          aria-label="تنبيه تأكيد استلام الطلب للحصول على الكاش باك"
+          aria-label="تنبيه تأكيد استلام الطلب"
         ></div>
       </div>
 
@@ -9881,11 +9881,13 @@
 
         var USD_TO_IQD = 1560;
         var PROFIT_MARGIN_RATE = 0.15;
+        var GLOBAL_PRICE_MULTIPLIER = 0.90;
         var ROUND_STEP_IQD = 250;
 
         var PRICING_CONFIG = deepFreeze({
           USD_TO_IQD: USD_TO_IQD,
           PROFIT_MARGIN_RATE: PROFIT_MARGIN_RATE,
+          GLOBAL_PRICE_MULTIPLIER: GLOBAL_PRICE_MULTIPLIER,
           ROUND_STEP_IQD: ROUND_STEP_IQD,
           DEFAULT_KWD_TO_USD: 3.25,
           SHEIN_REGION: {
@@ -9921,7 +9923,7 @@
         var REFERRAL_REWARD_THRESHOLD_IQD = 100000;
         var REFERRAL_REWARD_IQD = 3000;
         var REFERRAL_MIN_ORDER_IQD = 0;
-        var CASHBACK_PERCENT = 2;
+        var CASHBACK_PERCENT = 0;
         var CASHBACK_EXPIRY_DAYS = 14;
         var CASHBACK_EXPIRY_MS = CASHBACK_EXPIRY_DAYS * 24 * 60 * 60 * 1000;
         var MAX_ACTIVE_CASHBACK_GRANTS = 20;
@@ -10982,7 +10984,11 @@
               ? extraSurchargeRate
               : 0;
           var baseCostIqd = usd * PRICING_CONFIG.USD_TO_IQD;
-          var rawTotalIqd = baseCostIqd * (1 + PRICING_CONFIG.PROFIT_MARGIN_RATE) * (1 + extra);
+          var rawTotalIqd =
+            baseCostIqd *
+            (1 + PRICING_CONFIG.PROFIT_MARGIN_RATE) *
+            (1 + extra) *
+            PRICING_CONFIG.GLOBAL_PRICE_MULTIPLIER;
           var profitIqd = rawTotalIqd - baseCostIqd;
           var finalIqd = roundUpTo250Iqd(rawTotalIqd, PRICING_CONFIG.ROUND_STEP_IQD);
           return {
@@ -11093,7 +11099,7 @@
         function rawItemUnitIqd(it) {
           if (!it) return 0;
           if (it.priceIqdDirect != null && Number(it.priceIqdDirect) > 0) {
-            return roundUpTo250Iqd(applyPriceIncreaseIqd(it.priceIqdDirect));
+            return roundUpTo250Iqd(applyPriceIncreaseIqd(it.priceIqdDirect) * GLOBAL_PRICE_MULTIPLIER);
           }
           if (it.priceUsd != null && Number(it.priceUsd) > 0) {
             return calculateIqdPrice(it.priceUsd, getCategoryExtraSurchargeRate(it));
@@ -11108,7 +11114,9 @@
           if (!it) return null;
           var saleIqd = rawItemUnitIqd(it);
           if (it.originalPriceIqdDirect != null && Number(it.originalPriceIqdDirect) > 0) {
-            var directOrig = roundUpTo250Iqd(applyPriceIncreaseIqd(it.originalPriceIqdDirect));
+            var directOrig = roundUpTo250Iqd(
+              applyPriceIncreaseIqd(it.originalPriceIqdDirect) * GLOBAL_PRICE_MULTIPLIER
+            );
             return directOrig > saleIqd ? directOrig : null;
           }
           if (it.originalPriceUsd != null && Number(it.originalPriceUsd) > 0) {
@@ -15808,7 +15816,7 @@
           if (status === 'shipped' || elapsedDays >= 16) {
             activeStep = 4;
             badgeLabel = ORDER_ROUTE_STAGES[3].title;
-            hint = 'الشحنة في مرحلة التوصيل المباشر إلى محافظتك — فور استلامها اضغط على زر «تم التسليم» بالأسفل لإضافة الكاش باك (2%) إلى محفظتك فوراً.';
+            hint = 'الشحنة في مرحلة التوصيل المباشر إلى محافظتك — فور استلامها اضغط على زر «تم التسليم» بالأسفل لتأكيد الاستلام.';
             badgeCls = 'order-status-confirmed';
           } else if (elapsedDays >= 11) {
             activeStep = 3;
@@ -15863,30 +15871,17 @@
             slot.classList.add('hidden');
             return;
           }
-          var totalPendingCbIqd = 0;
-          for (var i = 0; i < pendingList.length; i++) {
-            if (!pendingList[i].cashbackCredited) {
-              totalPendingCbIqd += computeCashbackIqd(
-                computeOrderCashbackEligibleBaseIqd(pendingList[i])
-              );
-            }
-          }
           var countText =
             pendingList.length === 1
               ? 'لديك طلب وصل إلى مرحلة التوصيل المباشر بانتظار الضغط على «تم التسليم»'
               : 'لديك ' + pendingList.length + ' طلبات في مرحلة التوصيل المباشر بانتظار الضغط على «تم التسليم»';
-          var subText =
-            totalPendingCbIqd > 0
-              ? 'بعد استلامك الطلب اضغط على زر «تم التسليم» لإضافة كاش باك 2% بقيمة ' +
-                formatIqd(totalPendingCbIqd) +
-                ' إلى محفظتك فوراً (صالح لمدة 14 يوم).'
-              : 'بعد استلامك الطلب اضغط على زر «تم التسليم» داخل طلباتي لإتمام الطلب.';
+          var subText = 'بعد استلامك الطلب اضغط على زر «تم التسليم» داخل طلباتي لإتمام الطلب.';
 
           slot.innerHTML =
             '<div class="delivery-confirm-reminder-banner">' +
             '<div class="delivery-confirm-reminder-copy">' +
             '<span class="delivery-confirm-reminder-icon" aria-hidden="true">' +
-            icon('wallet', 18) +
+            icon('truck', 18) +
             '</span>' +
             '<div style="min-width:0;">' +
             '<div style="font-size:13px;font-weight:800;color:#facc15;line-height:1.4;">' +
@@ -15926,15 +15921,7 @@
             if (res.alreadyDelivered && cbIqd <= 0) {
               showToast('تم تأكيد استلام هذا الطلب مسبقاً.');
             } else {
-              showToast(
-                cbIqd > 0
-                  ? 'تم تأكيد استلام الطلب #' +
-                      orderId +
-                      ' وإضافة كاش باك ' +
-                      formatIqd(cbIqd) +
-                      ' إلى محفظتك (صالح لمدة 14 يوم)!'
-                  : 'تم تأكيد استلام الطلب #' + orderId + ' بنجاح!'
-              );
+              showToast('تم تأكيد استلام الطلب #' + orderId + ' بنجاح!');
             }
           } catch (error) {
             var msg =
@@ -16301,7 +16288,7 @@
             'يتم فحص القطع وتغليفها وتجهيزها للشحن الجوي داخل مستودعات فندر.',
             'غادرت الشحنة مستودعات التجهيز وهي في طريقها جواً إلى مطار أبو ظبي الدولي.',
             'وصلت الشحنة الأجواء العراقية باتجاه مطار بغداد الدولي وإجراءات التخليص الجمركي.',
-            'وصلت الشحنة إلى ' + govName + ' وهي الآن في التوصيل المباشر إليك — فور استلامها اضغط على زر «تم التسليم» للحصول على الكاش باك (2%).',
+            'وصلت الشحنة إلى ' + govName + ' وهي الآن في التوصيل المباشر إليك — فور استلامها اضغط على زر «تم التسليم» لتأكيد الاستلام.',
             'تم تأكيد استلام الشحنة بنجاح إلى عنوانك في ' + govName + '.',
           ];
 
@@ -16791,12 +16778,6 @@
               '<p style="margin:0;font-size:12px;color:#d4d4ce;line-height:1.6;">يمكنك استثمار هذا الرصيد مباشرة للدفع أو تقليل قيمة أي طلب داخل متجر فندر فقط. <strong>ملاحظة:</strong> رصيد المحفظة غير قابل للسحب النقدي أو التحويل الخارجي.</p>' +
               '</div>' +
               activeCbGrantsHtml +
-              '<div class="cart-card" style="padding:14px 16px;display:flex;flex-direction:column;gap:6px;background:#f8fbff;border-color:#bfdbfe;">' +
-              '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
-              '<h3 style="margin:0;font-size:14px;font-weight:800;color:#0f172a;">خدمة الكاش باك الفوري (2%)</h3>' +
-              '<span style="font-size:11px;font-weight:700;color:#1565d8;">صالح 14 يوم</span></div>' +
-              '<p style="margin:0;font-size:12px;color:#334155;line-height:1.6;">عند وصول طلبك إلى مرحلة التوصيل المباشر واستلامه، اضغط على زر <strong>«تم التسليم»</strong> تحت طلبك في قسم طلباتي، وسينزل في محفظتك تلقائياً <strong>كاش باك بقيمة 2%</strong> من قيمة طلبك! يكون مبلغ الكاش باك صالحاً لمدة <strong>14 يوماً</strong> للاستخدام في طلبك القادم، وإذا لم يُستخدم خلال هذه المدة يُحذف تلقائياً من حسابك.</p>' +
-              '</div>' +
               '<div class="cart-card" style="padding:16px;display:flex;flex-direction:column;gap:12px;">' +
               '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
               '<h3 style="margin:0;font-size:14.5px;font-weight:700;">كود الدعوة الخاص بك (3% لأي طلب · ربح 1,500 إلى 3,000 د.ع)</h3>' +
@@ -16831,7 +16812,7 @@
               '</div></div>' +
               (Array.isArray(state.walletLogs) && state.walletLogs.length > 0
                 ? '<div class="cart-card" style="padding:16px;display:flex;flex-direction:column;gap:10px;">' +
-                  '<div style="font-size:13.5px;font-weight:700;">سجل حركات وإضافات وكاش باك المحفظة</div>' +
+                  '<div style="font-size:13.5px;font-weight:700;">سجل حركات وإضافات المحفظة</div>' +
                   state.walletLogs
                     .slice(0, 20)
                     .map(function (lg) {
@@ -16847,7 +16828,7 @@
                           : isRefund
                             ? 'استرجاع من طلب ملغى'
                             : isCbLog
-                              ? 'كاش باك 2% على الطلب'
+                              ? 'رصيد سابق'
                               : lg.kind === 'compensation'
                                 ? 'تعويض مباشر'
                                 : lg.kind === 'referral_reward'
@@ -16928,32 +16909,16 @@
             } else {
               var ordersTopAlertHtml = '';
               if (pendingDeliveryList.length > 0) {
-                var modalPendingCbTotal = 0;
-                for (var pci = 0; pci < pendingDeliveryList.length; pci++) {
-                  if (!pendingDeliveryList[pci].cashbackCredited) {
-                    modalPendingCbTotal += computeCashbackIqd(
-                      computeOrderCashbackEligibleBaseIqd(pendingDeliveryList[pci])
-                    );
-                  }
-                }
                 ordersTopAlertHtml =
                   '<div style="padding:13px 15px;border-radius:16px;background:linear-gradient(135deg,#111111 0%,#1f1b0d 100%);border:1.5px solid #facc15;color:#ffffff;display:flex;align-items:flex-start;gap:10px;">' +
                   '<span style="width:34px;height:34px;border-radius:10px;background:#facc15;color:#0d0d0d;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">' +
-                  icon('wallet', 17) +
+                  icon('truck', 17) +
                   '</span>' +
                   '<div style="font-size:12px;line-height:1.6;">' +
-                  '<div style="font-weight:800;color:#facc15;font-size:13px;">تذكير هام: لا تنسَ الضغط على «تم التسليم» للحصول على الكاش باك!</div>' +
-                  '<div style="color:#e4e4dc;margin-top:2px;">' +
-                  (modalPendingCbTotal > 0
-                    ? 'لديك <strong>' +
-                      pendingDeliveryList.length +
-                      '</strong> طلب بانتظار تأكيد الاستلام — فور استلامك الطلب اضغط على زر <strong>«تم التسليم»</strong> بالأسفل لإضافة <strong>' +
-                      escapeHtml(formatIqd(modalPendingCbTotal)) +
-                      '</strong> (كاش باك 2% صالح لمدة 14 يوم) إلى محفظتك فوراً.'
-                    : 'لديك <strong>' +
-                      pendingDeliveryList.length +
-                      '</strong> طلب بانتظار تأكيد الاستلام — فور استلامك الطلب اضغط على زر <strong>«تم التسليم»</strong> أسفل الطلب.') +
-                  '</div></div></div>';
+                  '<div style="font-weight:800;color:#facc15;font-size:13px;">تذكير: يرجى الضغط على «تم التسليم» بعد استلام طلبك</div>' +
+                  '<div style="color:#e4e4dc;margin-top:2px;">لديك <strong>' +
+                  pendingDeliveryList.length +
+                  '</strong> طلب بانتظار تأكيد الاستلام — فور استلامك الطلب اضغط على زر <strong>«تم التسليم»</strong> أسفل الطلب.</div></div></div>';
               }
               tabBody = '<div style="display:flex;flex-direction:column;gap:16px;">' + ordersTopAlertHtml;
               state.orders.forEach(function (ord) {
@@ -17226,13 +17191,10 @@
                   // 4. Ordered Items List
                   itemsSectionHtml +
 
-                  // 5. Customer Delivery Confirmation Button & 2% Cashback Claim (Active when in Direct Delivery to Governorate)
+                  // 5. Customer Delivery Confirmation Button
                   (function () {
                     if (!isOrderReadyForCustomerDeliveryConfirm(ord)) return '';
                     var isConfirmingThis = state.confirmingDeliveryOrderId === ord.orderId;
-                    var cbReadyAmt = !ord.cashbackCredited
-                      ? computeCashbackIqd(computeOrderCashbackEligibleBaseIqd(ord))
-                      : 0;
                     var govLabel = ord.governorate || 'محافظتك';
                     return (
                       '<div class="cust-delivery-confirm-box">' +
@@ -17244,11 +17206,7 @@
                       '<div style="font-weight:800;font-size:13px;color:#0d0d0d;">طلبك في مرحلة التوصيل المباشر إلى ' +
                       escapeHtml(govLabel) +
                       '</div>' +
-                      (cbReadyAmt > 0
-                        ? '<div style="margin-top:2px;">بعد استلامك الطلب من المندوب، اضغط على زر <strong>«تم التسليم»</strong> أدناه لإضافة كاش باك <strong>2% (' +
-                          escapeHtml(formatIqd(cbReadyAmt)) +
-                          ')</strong> إلى محفظتك فوراً (صالح لمدة 14 يوم).</div>'
-                        : '<div style="margin-top:2px;">بعد استلامك الطلب من المندوب، اضغط على زر <strong>«تم التسليم»</strong> أدناه لتأكيد الاستلام.</div>') +
+                      '<div style="margin-top:2px;">بعد استلامك الطلب من المندوب، اضغط على زر <strong>«تم التسليم»</strong> أدناه لتأكيد الاستلام.</div>' +
                       '</div></div>' +
                       '<button type="button" class="cust-delivery-confirm-btn" data-customer-confirm-delivery="' +
                       escapeHtml(ord.orderId) +
@@ -17257,11 +17215,7 @@
                       '>' +
                       (isConfirmingThis ? icon('loader', 16) : icon('check', 16)) +
                       '<span>' +
-                      (isConfirmingThis
-                        ? 'جاري تأكيد الاستلام وإضافة الكاش باك...'
-                        : cbReadyAmt > 0
-                          ? 'تم التسليم — استلام الكاش باك (+' + formatIqd(cbReadyAmt) + ')'
-                          : 'تم التسليم') +
+                      (isConfirmingThis ? 'جاري تأكيد الاستلام...' : 'تم التسليم') +
                       '</span></button></div>'
                     );
                   })() +
@@ -22711,7 +22665,7 @@
           var qty = state.detailQuantity;
           var rawSizeUnitIqd =
             state.selectedSize && state.selectedSize.priceIqdDirect > 0
-              ? roundUpTo250Iqd(applyPriceIncreaseIqd(state.selectedSize.priceIqdDirect))
+              ? roundUpTo250Iqd(applyPriceIncreaseIqd(state.selectedSize.priceIqdDirect) * GLOBAL_PRICE_MULTIPLIER)
               : state.selectedSize && state.selectedSize.priceUsd > 0
                 ? calculateIqdPrice(state.selectedSize.priceUsd, modalExtraRate)
                 : rawItemUnitIqd(itemForPricing);
@@ -22722,7 +22676,7 @@
           var lineIqd = unitIqd * qty;
           var baseOrigUnitIqd =
             state.selectedSize && state.selectedSize.originalPriceIqdDirect > 0
-              ? roundUpTo250Iqd(applyPriceIncreaseIqd(state.selectedSize.originalPriceIqdDirect))
+              ? roundUpTo250Iqd(applyPriceIncreaseIqd(state.selectedSize.originalPriceIqdDirect) * GLOBAL_PRICE_MULTIPLIER)
               : state.selectedSize && state.selectedSize.originalPriceUsd > 0
                 ? calculateOriginalIqdPrice(
                     state.selectedSize.originalPriceUsd,
@@ -22919,7 +22873,7 @@
               if (sz.priceIqdDirect > 0 || (sz.priceUsd && sz.priceUsd > 0)) {
                 var rawSzIqd =
                   sz.priceIqdDirect > 0
-                    ? roundUpTo250Iqd(applyPriceIncreaseIqd(sz.priceIqdDirect))
+                    ? roundUpTo250Iqd(applyPriceIncreaseIqd(sz.priceIqdDirect) * GLOBAL_PRICE_MULTIPLIER)
                     : calculateIqdPrice(sz.priceUsd, modalExtraRate);
                 var effSzIqd =
                   CLOTHING_DISCOUNT_PERCENT > 0 && itemIsClothing
@@ -23285,7 +23239,7 @@
 
           var rawSizeUnitIqd =
             state.selectedSize && state.selectedSize.priceIqdDirect > 0
-              ? roundUpTo250Iqd(applyPriceIncreaseIqd(state.selectedSize.priceIqdDirect))
+              ? roundUpTo250Iqd(applyPriceIncreaseIqd(state.selectedSize.priceIqdDirect) * GLOBAL_PRICE_MULTIPLIER)
               : state.selectedSize && state.selectedSize.priceUsd > 0
                 ? calculateIqdPrice(state.selectedSize.priceUsd, modalExtraRate)
                 : rawItemUnitIqd(itemForPricing);
@@ -23296,7 +23250,7 @@
           var lineIqd = unitIqd * qty;
           var baseOrigUnitIqd =
             state.selectedSize && state.selectedSize.originalPriceIqdDirect > 0
-              ? roundUpTo250Iqd(applyPriceIncreaseIqd(state.selectedSize.originalPriceIqdDirect))
+              ? roundUpTo250Iqd(applyPriceIncreaseIqd(state.selectedSize.originalPriceIqdDirect) * GLOBAL_PRICE_MULTIPLIER)
               : state.selectedSize && state.selectedSize.originalPriceUsd > 0
                 ? calculateOriginalIqdPrice(
                     state.selectedSize.originalPriceUsd,
@@ -25908,9 +25862,7 @@
                   ? 'تمت إضافة مكافأة الدعوة (' +
                       formatIqd(refAwarded) +
                       ') لمحفظة صاحب الكود'
-                  : cbAwarded > 0
-                    ? 'تم تسليم الطلب #' + orderId + ' وإضافة كاش باك ' + formatIqd(cbAwarded) + ' لمحفظة الزبون'
-                    : 'تم تحديث حالة الطلب #' + orderId + ' إلى تم التسليم'
+                  : 'تم تحديث حالة الطلب #' + orderId + ' إلى تم التسليم'
               );
               return;
             }

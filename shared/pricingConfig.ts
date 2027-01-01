@@ -5,6 +5,7 @@
 
 export const USD_TO_IQD = 1560;
 export const PROFIT_MARGIN_RATE = 0.15;
+export const GLOBAL_PRICE_MULTIPLIER = 0.90; // 10% reduction across all products
 export const ROUND_STEP_IQD = 250;
 
 export const MIN_ORDER_ITEMS = 5;
@@ -29,6 +30,7 @@ export const FREE_DELIVERY_CONFIG = {
 export const PRICING_CONFIG = {
   USD_TO_IQD,
   PROFIT_MARGIN_RATE,
+  GLOBAL_PRICE_MULTIPLIER,
   ROUND_STEP_IQD,
   DEFAULT_KWD_TO_USD: 3.25,
   SHEIN_REGION: {
@@ -382,7 +384,10 @@ export function calculateIqdBreakdown(
       : 0;
   const baseCostIqd = usd * PRICING_CONFIG.USD_TO_IQD;
   const rawTotalIqd =
-    baseCostIqd * (1 + PRICING_CONFIG.PROFIT_MARGIN_RATE) * (1 + extra);
+    baseCostIqd *
+    (1 + PRICING_CONFIG.PROFIT_MARGIN_RATE) *
+    (1 + extra) *
+    PRICING_CONFIG.GLOBAL_PRICE_MULTIPLIER;
   const profitIqd = rawTotalIqd - baseCostIqd;
   const finalIqd = roundUpToIqdStep(rawTotalIqd, PRICING_CONFIG.ROUND_STEP_IQD);
 

@@ -18,6 +18,7 @@ import {
 } from './sheinCatalog.ts';
 import {
   USD_TO_IQD,
+  GLOBAL_PRICE_MULTIPLIER,
   MIN_ORDER_ITEMS,
   MIN_ORDER_SUBTOTAL_IQD,
   VNDR_COUPON_CODE,
@@ -54,7 +55,7 @@ const REFERRAL_PERCENT = 3;
 const REFERRAL_REWARD_LOW_IQD = 1500;
 const REFERRAL_REWARD_HIGH_IQD = 3000;
 const REFERRAL_REWARD_THRESHOLD_IQD = 100000;
-const CASHBACK_PERCENT = 2;
+const CASHBACK_PERCENT = 0;
 const CASHBACK_EXPIRY_MS = 14 * 24 * 60 * 60 * 1000;
 const CANCEL_CASHBACK_RESTORE_MIN_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_ACTIVE_CASHBACK_GRANTS = 20;
@@ -1459,10 +1460,15 @@ export function registerWalletAndOrderRoutes(app: Express, deps: WalletAndOrderD
               });
             }
             const pData = cSnap.data() as Record<string, unknown>;
-            unitSaleIqd = roundUpTo250Server(Math.max(250, Math.round(Number(pData.priceIqd) || 0)));
+            unitSaleIqd = roundUpTo250Server(
+              Math.max(250, Math.round((Number(pData.priceIqd) || 0) * GLOBAL_PRICE_MULTIPLIER))
+            );
             const pOrig =
-              pData.originalPriceIqd != null && Number(pData.originalPriceIqd) > unitSaleIqd
-                ? roundUpTo250Server(Math.round(Number(pData.originalPriceIqd)))
+              pData.originalPriceIqd != null &&
+              Math.round((Number(pData.originalPriceIqd) || 0) * GLOBAL_PRICE_MULTIPLIER) > unitSaleIqd
+                ? roundUpTo250Server(
+                    Math.round((Number(pData.originalPriceIqd) || 0) * GLOBAL_PRICE_MULTIPLIER)
+                  )
                 : null;
             unitOrigIqd =
               calculateCompareAtPrice(it.goodsId, unitSaleIqd, pOrig) ??
@@ -2056,6 +2062,7 @@ export function registerWalletAndOrderRoutes(app: Express, deps: WalletAndOrderD
         let cashbackExpiresAtMs = 0;
         const cbLogMissing = Boolean(cbLogSnap && !cbLogSnap.exists);
         const shouldCreditCashback =
+          CASHBACK_PERCENT > 0 &&
           Boolean(buyerSnap && buyerSnap.exists && cbLogMissing && cbAmountToCredit > 0) &&
           (!ord.cashbackCredited || (toMillisCompat(ord.cashbackExpiresAt) > nowMs));
 
