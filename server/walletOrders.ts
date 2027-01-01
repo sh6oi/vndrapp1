@@ -27,6 +27,7 @@ import {
   calculateCompareAtPrice,
   calculateIqdPrice,
   calculateOriginalIqdPrice,
+  getCategoryExtraSurchargeRate,
   computeShippingFeeIqd as computeSharedShippingFeeIqd,
   evaluateVndrCoupon,
 } from '../shared/pricingConfig.ts';
@@ -1508,8 +1509,14 @@ export function registerWalletAndOrderRoutes(app: Express, deps: WalletAndOrderD
                 : srvP.originalPriceUsd != null && Number(srvP.originalPriceUsd) > 0
                   ? Number(srvP.originalPriceUsd)
                   : null;
-            unitSaleIqd = calculateIqdPrice(itemPriceUsd);
-            const calcOrig = calculateOriginalIqdPrice(itemOrigUsd, unitSaleIqd);
+            const itemExtraRate = getCategoryExtraSurchargeRate({
+              catId: (srvP as { catId?: string }).catId,
+              categoryName: (srvP as { categoryName?: string }).categoryName,
+              name: (srvP as { name?: string }).name || it.name,
+              extraSurchargeRate: (srvP as { extraSurchargeRate?: number }).extraSurchargeRate,
+            });
+            unitSaleIqd = calculateIqdPrice(itemPriceUsd, itemExtraRate);
+            const calcOrig = calculateOriginalIqdPrice(itemOrigUsd, unitSaleIqd, itemExtraRate);
             unitOrigIqd =
               calculateCompareAtPrice(it.goodsId, unitSaleIqd, calcOrig) ??
               (calcOrig && calcOrig > unitSaleIqd ? calcOrig : unitSaleIqd);

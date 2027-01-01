@@ -30,6 +30,8 @@ import {
   fetchSheinProductPhotoReviews,
   fetchSheinTrendTabs,
   getIndexedCatalogItemPrice,
+  hasFreshCatalogPageCache,
+  isSheinCooldownActive,
   searchSheinLive,
   startSilentStockSyncScheduler,
   syncBatchLiveStock,
@@ -40,6 +42,7 @@ import {
   calculateIqdPrice,
   calculateDiscountInfo,
   convertCurrencyAmountToUsd,
+  getCategoryExtraSurchargeRate,
 } from './shared/pricingConfig.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -654,7 +657,14 @@ function normalizeProduct(raw: RawSheinProduct, index: number, available: boolea
 
   const originalPriceUsd = retailPrice > unitPrice + 0.005 ? retailPrice : null;
   const safeGoodsId = /^\d+$/.test(goodsId) ? goodsId : '';
-  const discInfo = calculateDiscountInfo(unitPrice, originalPriceUsd, safeGoodsId || skuCode || goodsId);
+  const cleanRawName = typeof raw.goods_name === 'string' ? raw.goods_name.trim() : '';
+  const normExtraRate = getCategoryExtraSurchargeRate({ name: cleanRawName });
+  const discInfo = calculateDiscountInfo(
+    unitPrice,
+    originalPriceUsd,
+    safeGoodsId || skuCode || goodsId,
+    normExtraRate
+  );
 
   return {
     id: `${goodsId || 'item'}-${skuCode || index}`,
@@ -1404,7 +1414,7 @@ async function startServer() {
     try {
       const data = await fetchSheinCatalogPage({ channel, sub, brand, sort, page });
       data.items = applySyncedStockToItems(data.items);
-      res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
+      res.setHeader('Cache-Control', 'public, max-age=120, stale-while-revalidate=600');
       res.json(data);
     } catch {
       res.status(502).json({
@@ -1421,15 +1431,19 @@ async function startServer() {
     }
 
     const forceLiveStock = req.query.liveStock === '1';
+    const bypassCache = req.query.fresh === '1';
     try {
-      // Return fresh cached product detail instantly; client immediately verifies live stock & sibling colors via /api/check-stock
+      const detail = await fetchSheinProductDetail(goodsId, true, forceLiveStock, bypassCache);
+      // Never cache fallback responses or live-refresh responses in HTTP/browser caches
       res.setHeader(
         'Cache-Control',
-        forceLiveStock ? 'no-store' : 'public, max-age=30, stale-while-revalidate=120'
+        forceLiveStock || bypassCache || detail.isFallback
+          ? 'no-store'
+          : 'public, max-age=30, stale-while-revalidate=120'
       );
-      const detail = await fetchSheinProductDetail(goodsId, true, forceLiveStock);
       res.json(detail);
     } catch {
+      res.setHeader('Cache-Control', 'no-store');
       res.status(502).json({
         error: 'تعذر تحميل تفاصيل المنتج من متجر فندر حالياً. يرجى المحاولة مجدداً.',
       });
@@ -2548,7 +2562,18 @@ async function startServer() {
         missingIds.slice(0, 12).map(async (gid) => {
           const detail = await fetchSheinProductDetail(gid, true, true);
           if (detail && detail.priceUsd > 0) {
-            const disc = calculateDiscountInfo(detail.priceUsd, detail.originalPriceUsd, gid);
+            const extraRate = getCategoryExtraSurchargeRate({
+              catId: detail.catId,
+              categoryName: detail.categoryName,
+              name: detail.name,
+              extraSurchargeRate: detail.extraSurchargeRate,
+            });
+            const disc = calculateDiscountInfo(
+              detail.priceUsd,
+              detail.originalPriceUsd,
+              gid,
+              extraRate
+            );
             prices[gid] = {
               priceUsd: detail.priceUsd,
               originalPriceUsd: detail.originalPriceUsd,
@@ -2731,10 +2756,17 @@ async function startServer() {
         Array.isArray(detail.colors) && detail.colors[0]?.name
           ? detail.colors[0].name
           : '';
+      const resolveExtraRate = getCategoryExtraSurchargeRate({
+        catId: detail.catId,
+        categoryName: detail.categoryName,
+        name: detail.name,
+        extraSurchargeRate: detail.extraSurchargeRate,
+      });
       const disc = calculateDiscountInfo(
         Number(detail.priceUsd || 0),
         detail.originalPriceUsd ?? null,
-        goodsId
+        goodsId,
+        resolveExtraRate
       );
 
       res.json({
@@ -2792,7 +2824,13 @@ async function startServer() {
     let subtotalOriginalIqd = 0;
     let totalAfterDiscountIqd = 0;
     for (const item of items) {
-      const disc = calculateDiscountInfo(item.priceUsd, item.originalPriceUsd, item.goodsId || item.sku || '');
+      const shareExtraRate = getCategoryExtraSurchargeRate({ name: item.name });
+      const disc = calculateDiscountInfo(
+        item.priceUsd,
+        item.originalPriceUsd,
+        item.goodsId || item.sku || '',
+        shareExtraRate
+      );
       const unitOrig = disc.originalPriceIqd ?? disc.priceIqd;
       subtotalOriginalIqd += unitOrig * item.quantity;
       totalAfterDiscountIqd += disc.priceIqd * item.quantity;
@@ -2960,23 +2998,71 @@ async function startServer() {
       startSilentStockSyncScheduler([]);
     }
 
-    // Silently pre-warm primary landing + top categories using the actual default sort ('default') sequentially (no bursts)
-    const gentleWarmTimer = setTimeout(async () => {
+    // Silently pre-warm ALL categories sequentially (only cold ones, no page-2 fan-out, stops on cooldown)
+    const runGentleCatalogWarm = async () => {
       try {
-        await Promise.allSettled([
-          fetchSheinTrendTabs(),
-          fetchSheinCatalogPage({ channel: 'all', sort: 'smart', page: 1 }),
-        ]);
-        for (const topCh of ['beauty', 'women', 'modest', 'men', 'bags', 'shoes', 'electronics', 'home']) {
-          await new Promise((r) => setTimeout(r, 1_200));
-          await fetchSheinCatalogPage({ channel: topCh, sort: 'default', page: 1 }).catch(() => null);
+        if (isSheinCooldownActive()) return;
+        if (!hasFreshCatalogPageCache({ channel: 'all', sort: 'smart', page: 1 })) {
+          await fetchSheinCatalogPage({
+            channel: 'all',
+            sort: 'smart',
+            page: 1,
+            skipPrefetch: true,
+          }).catch(() => null);
+        }
+        await fetchSheinTrendTabs().catch(() => null);
+        const priorityOrder = [
+          'beauty',
+          'women',
+          'modest',
+          'men',
+          'kids',
+          'shoes_women',
+          'shoes_men',
+          'bags',
+          'glasses',
+          'electronics',
+          'phone_cases',
+          'home',
+          'home_decor',
+          'appliances',
+          'toys',
+          'watches_jewelry',
+          'sports',
+          'plussize',
+          'auto',
+          'office',
+          'pets',
+        ];
+        for (const ch of priorityOrder) {
+          if (isSheinCooldownActive()) break;
+          if (!hasFreshCatalogPageCache({ channel: ch, sort: 'smart', page: 1 })) {
+            await new Promise((r) => setTimeout(r, 1_800));
+            if (isSheinCooldownActive()) break;
+            await fetchSheinCatalogPage({
+              channel: ch,
+              sort: 'smart',
+              page: 1,
+              skipPrefetch: true,
+            }).catch(() => null);
+          }
         }
       } catch {
         // ignore startup warm-up error
       }
-    }, 1_500);
+    };
+    const gentleWarmTimer = setTimeout(() => {
+      void runGentleCatalogWarm();
+    }, 2_000);
     if (typeof gentleWarmTimer.unref === 'function') {
       gentleWarmTimer.unref();
+    }
+    // Keep all category caches warm every 12 minutes (before the 15-min fresh window expires)
+    const keepWarmInterval = setInterval(() => {
+      void runGentleCatalogWarm();
+    }, 12 * 60 * 1000);
+    if (typeof keepWarmInterval.unref === 'function') {
+      keepWarmInterval.unref();
     }
   });
 }

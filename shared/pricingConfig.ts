@@ -279,13 +279,91 @@ export function convertCurrencyAmountToUsd(
   return Math.round(num * 100) / 100;
 }
 
+export const EXTRA_SURCHARGE_RATE = 0.10; // +10% additional markup ONLY for electronics & phone_cases
+
+export const EXTRA_SURCHARGE_CHANNELS = new Set<string>([
+  'electronics',
+  'phone_cases',
+]);
+
+export const EXTRA_SURCHARGE_CAT_IDS = new Set<string>([
+  // Electronics catIds
+  '3338', '3306', '3305', '8965', '2289', '3311', '3706', '2284', '9704', '3333', '2282', '3328', '3331', '3314', '12758',
+  // Phone cases & covers catIds
+  '1925', '13520', '2276', '8954', '8955', '8956', '8957', '12755',
+]);
+
+const EXTRA_SURCHARGE_INCLUDE_RE =
+  /(حافظة\s*هاتف|حافظات\s*هاتف|حافظات\s*الهاتف|أغلفة\s*الهواتف|اغلفه\s*الهواتف|غلاف\s*هاتف|غطاء\s*هاتف|أغطية\s*هواتف|اغطيه\s*هواتف|كفر\s*هاتف|كفر\s*جوال|كفر\s*ايفون|كفر\s*آيفون|كفرات\s*هواتف|جراب\s*هاتف|جراب\s*جوال|حالة\s*الهاتف|سماعة\s*بلوتوث|سماعات\s*بلوتوث|سماعة\s*لاسلكية|سماعات\s*لاسلكية|سماعة\s*أذن|سماعات\s*أذن|سماعات\s*اذن|ايربودز|شاحن\s*سريع|شاحن\s*لاسلكي|شواحن|باور\s*بانك|كابل\s*شحن|كابلات\s*الشحن|واقي\s*كابل|حماية\s*الكابلات|واقي\s*شاشة|واقيات\s*شاشة|ساعة\s*ذكية|ساعات\s*ذكية|سوار\s*ذكي|كيبورد|لوحة\s*مفاتيح|ميكروفون|رينج\s*لايت|مكبر\s*صوت|سبيكر\s*بلوتوث|فلاش\s*ميموري|محول\s*usb|محولات\s*كابل|تخزين\s*الكابلات|phone\s*case|mobile\s*case|iphone\s*case|samsung\s*case|phone\s*cover|magsafe|screen\s*protector|earbud|earphone|headphone|headset|airpod|wireless\s*charg|fast\s*charg|power\s*bank|charging\s*cable|usb\s*cable|cable\s*protector|smart\s*watch|smartwatch|bluetooth\s*speaker|mechanical\s*keyboard|gaming\s*mouse|usb\s*hub|\botg\b|tws)/i;
+
+const EXTRA_SURCHARGE_EXCLUDE_RE =
+  /(فستان|فساتين|بلوزة|بلوزه|بنطلون|جينز|تنورة|تنوره|عباية|عبايه|حجاب|بيجامة|بيجامه|مكياج|أحمر\s*شفاه|ظلال\s*عيون|فرش\s*مكياج|مناكير|سيروم|شامبو|عطر|مزهرية|وسادة|بطانية|سجادة|ستارة|سكين\s*مطبخ|خلاط|مطحنة|مكنسة|مكواة|قلاية|حذاء|أحذية|احذيه|سنيكرز|صندل|صنادل|كعب|نعال|شبشب|حقيبة\s*يد|شنطة\s*يد|قطط|كلاب|لعبة\s*أطفال|سيارة\s*تحكم|للسيارة|شاحن\s*سيارة|حامل.*سيارة|car\s*mount|car\s*charger|dress|blouse|skirt|abaya|pajama|lipstick|eyeshadow|serum|shampoo|perfume|shoe|sandal|slipper|sneaker|high\s*heel|handbag|blender|vacuum)/i;
+
+export interface PricingCategoryMeta {
+  channelHint?: string | null;
+  channel?: string | null;
+  catId?: string | number | null;
+  categoryName?: string | null;
+  name?: string | null;
+  extraSurchargeRate?: number | null;
+}
+
 /**
- * Flat 15% profit margin pricing formula:
+ * Determines whether a product belongs to `electronics` or `phone_cases`,
+ * which carry an extra +10% surcharge on top of the standard 15% profit margin.
+ * Works consistently across catalog cards, search, PDP modals, shared carts, and orders.
+ */
+export function getCategoryExtraSurchargeRate(
+  meta?: PricingCategoryMeta | string | null
+): number {
+  if (!meta) return 0;
+  if (typeof meta === 'string') {
+    const clean = meta.trim().toLowerCase();
+    return EXTRA_SURCHARGE_CHANNELS.has(clean) ? EXTRA_SURCHARGE_RATE : 0;
+  }
+  if (
+    typeof meta.extraSurchargeRate === 'number' &&
+    Number.isFinite(meta.extraSurchargeRate) &&
+    meta.extraSurchargeRate >= 0
+  ) {
+    return meta.extraSurchargeRate;
+  }
+  const ch = String(meta.channelHint || meta.channel || '').trim().toLowerCase();
+  if (EXTRA_SURCHARGE_CHANNELS.has(ch)) {
+    return EXTRA_SURCHARGE_RATE;
+  }
+  const catId = String(meta.catId ?? '').trim();
+  if (catId) {
+    if (EXTRA_SURCHARGE_CAT_IDS.has(catId)) {
+      return EXTRA_SURCHARGE_RATE;
+    }
+    // If a known non-electronics/non-phone_cases catId is present, trust it
+    return 0;
+  }
+  if (ch && ch !== 'all' && ch !== 'search' && !ch.startsWith('trend-')) {
+    return 0;
+  }
+  const combined = `${String(meta.categoryName || '')} ${String(meta.name || '')}`.trim();
+  if (
+    combined &&
+    EXTRA_SURCHARGE_INCLUDE_RE.test(combined) &&
+    !EXTRA_SURCHARGE_EXCLUDE_RE.test(combined)
+  ) {
+    return EXTRA_SURCHARGE_RATE;
+  }
+  return 0;
+}
+
+/**
+ * Flat 15% profit margin pricing formula (+ optional 10% extra surcharge for electronics & phone_cases):
  * 1. baseCostIqd = usdPrice * USD_TO_IQD (1560)
- * 2. rawSellingPrice = baseCostIqd * (1 + PROFIT_MARGIN_RATE) (1.15)
+ * 2. rawSellingPrice = baseCostIqd * (1 + PROFIT_MARGIN_RATE) * (1 + extraSurchargeRate)
  * 3. finalIqd = Math.ceil(rawSellingPrice / 250) * 250
  */
-export function calculateIqdBreakdown(usdPrice: number): IqdPriceBreakdown {
+export function calculateIqdBreakdown(
+  usdPrice: number,
+  extraSurchargeRate = 0
+): IqdPriceBreakdown {
   const usd = Number(usdPrice);
   if (!Number.isFinite(usd) || usd <= 0) {
     return {
@@ -298,8 +376,13 @@ export function calculateIqdBreakdown(usdPrice: number): IqdPriceBreakdown {
     };
   }
 
+  const extra =
+    Number.isFinite(extraSurchargeRate) && extraSurchargeRate > 0
+      ? extraSurchargeRate
+      : 0;
   const baseCostIqd = usd * PRICING_CONFIG.USD_TO_IQD;
-  const rawTotalIqd = baseCostIqd * (1 + PRICING_CONFIG.PROFIT_MARGIN_RATE);
+  const rawTotalIqd =
+    baseCostIqd * (1 + PRICING_CONFIG.PROFIT_MARGIN_RATE) * (1 + extra);
   const profitIqd = rawTotalIqd - baseCostIqd;
   const finalIqd = roundUpToIqdStep(rawTotalIqd, PRICING_CONFIG.ROUND_STEP_IQD);
 
@@ -309,22 +392,26 @@ export function calculateIqdBreakdown(usdPrice: number): IqdPriceBreakdown {
     profitIqd,
     rawTotalIqd,
     finalIqd,
-    tierId: 'flat_15_percent',
+    tierId: extra > 0 ? 'flat_15_plus_10_surcharge' : 'flat_15_percent',
   };
 }
 
-export function calculateIqdPrice(usdPrice: number): number {
-  return calculateIqdBreakdown(usdPrice).finalIqd;
+export function calculateIqdPrice(
+  usdPrice: number,
+  extraSurchargeRate = 0
+): number {
+  return calculateIqdBreakdown(usdPrice, extraSurchargeRate).finalIqd;
 }
 
 export function calculateOriginalIqdPrice(
   originalUsdPrice: number | null | undefined,
-  salePriceIqd?: number
+  salePriceIqd?: number,
+  extraSurchargeRate = 0
 ): number | null {
   if (originalUsdPrice === null || originalUsdPrice === undefined) return null;
   const origUsd = Number(originalUsdPrice);
   if (!Number.isFinite(origUsd) || origUsd <= 0) return null;
-  const origIqd = calculateIqdPrice(origUsd);
+  const origIqd = calculateIqdPrice(origUsd, extraSurchargeRate);
   if (origIqd <= 0) return null;
   if (typeof salePriceIqd === 'number' && salePriceIqd > 0 && origIqd <= salePriceIqd) {
     return null;
@@ -335,20 +422,21 @@ export function calculateOriginalIqdPrice(
 export function calculateDiscountInfo(
   saleUsdPrice: number,
   originalUsdPrice: number | null | undefined,
-  productKeyOrGoodsId?: string | number | null
+  productKeyOrGoodsId?: string | number | null,
+  extraSurchargeRate = 0
 ): {
   priceIqd: number;
   originalPriceIqd: number | null;
   savingsIqd: number;
   discountPercent: number;
 } {
-  const priceIqd = calculateIqdPrice(saleUsdPrice);
+  const priceIqd = calculateIqdPrice(saleUsdPrice, extraSurchargeRate);
   const sheinOrigIqd =
     priceIqd > 0 &&
     originalUsdPrice !== null &&
     originalUsdPrice !== undefined &&
     Number(originalUsdPrice) > Number(saleUsdPrice) + 0.005
-      ? calculateOriginalIqdPrice(originalUsdPrice, priceIqd)
+      ? calculateOriginalIqdPrice(originalUsdPrice, priceIqd, extraSurchargeRate)
       : null;
 
   const originalPriceIqd = calculateCompareAtPrice(
