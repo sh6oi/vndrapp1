@@ -9154,6 +9154,267 @@
           bottom: 24px;
         }
       }
+
+      /* Clear-Cart Confirmation Overlay & Favorites UI */
+      .drawer-panel {
+        position: relative;
+      }
+
+      .cart-confirm-overlay {
+        position: absolute;
+        inset: 0;
+        z-index: 30;
+        background: rgba(15, 23, 42, 0.56);
+        -webkit-backdrop-filter: blur(2px);
+        backdrop-filter: blur(2px);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+      }
+
+      .cart-confirm-box {
+        width: 100%;
+        max-width: 340px;
+        background: #ffffff;
+        border: 1px solid rgba(15, 36, 25, 0.12);
+        border-radius: 18px;
+        padding: 22px 20px 18px;
+        box-shadow: 0 22px 48px rgba(15, 23, 42, 0.28);
+        text-align: center;
+      }
+
+      .cart-confirm-icon {
+        width: 46px;
+        height: 46px;
+        border-radius: 14px;
+        background: #fef2f2;
+        color: #b91c1c;
+        border: 1px solid #fecaca;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 12px;
+      }
+
+      .cart-confirm-title {
+        margin: 0 0 18px;
+        font-size: 16px;
+        font-weight: 800;
+        color: #0f2419;
+        line-height: 1.5;
+      }
+
+      .cart-confirm-actions {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .cart-confirm-yes {
+        flex: 1;
+        height: 42px;
+        border-radius: 11px;
+        border: 0;
+        background: #b91c1c;
+        color: #ffffff;
+        font-size: 14px;
+        font-weight: 800;
+        cursor: pointer;
+        transition: background-color 0.15s ease;
+      }
+
+      .cart-confirm-yes:hover {
+        background: #991b1b;
+      }
+
+      .cart-confirm-no {
+        flex: 1;
+        height: 42px;
+        border-radius: 11px;
+        border: 1px solid #d4d8d2;
+        background: #ffffff;
+        color: #0f2419;
+        font-size: 14px;
+        font-weight: 700;
+        cursor: pointer;
+        transition: background-color 0.15s ease;
+      }
+
+      .cart-confirm-no:hover {
+        background: #f3f5f2;
+      }
+
+      .detail-fav-btn {
+        width: 48px;
+        height: 48px;
+        flex-shrink: 0;
+        border-radius: 12px;
+        border: 1.5px solid #d4dbd3;
+        background: #ffffff;
+        color: #4c5c53;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: transform 0.15s ease, border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+      }
+
+      .detail-fav-btn:hover {
+        border-color: #e11d48;
+        color: #e11d48;
+        background: #fff1f2;
+      }
+
+      .detail-fav-btn:active {
+        transform: scale(0.94);
+      }
+
+      .detail-fav-btn.is-fav {
+        border-color: #e11d48;
+        background: #fff1f2;
+        color: #e11d48;
+      }
+
+      .mobile-sticky-cta .detail-fav-btn {
+        width: 44px;
+        height: 44px;
+        border-radius: 11px;
+      }
+
+      .fav-header-trigger {
+        position: relative;
+        height: 40px;
+        padding: 0 12px;
+        border-radius: 12px;
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        background: rgba(255, 255, 255, 0.08);
+        color: #ffffff;
+        font-size: 13px;
+        font-weight: 700;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        cursor: pointer;
+        white-space: nowrap;
+        flex-shrink: 0;
+        transition: background-color 0.15s ease, border-color 0.15s ease;
+      }
+
+      .fav-header-trigger:hover {
+        background: rgba(255, 255, 255, 0.16);
+        border-color: rgba(245, 200, 76, 0.55);
+      }
+
+      .fav-header-trigger.has-items #header-favorites-icon {
+        color: #fb7185;
+      }
+
+      .fav-header-badge {
+        min-width: 19px;
+        height: 19px;
+        padding: 0 5px;
+        border-radius: 6px;
+        background: #e11d48;
+        color: #ffffff;
+        font-size: 11px;
+        font-weight: 800;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      @media (max-width: 639px) {
+        .fav-header-trigger {
+          height: 36px;
+          padding: 0 9px;
+          border-radius: 10px;
+          gap: 4px;
+        }
+        .fav-header-label {
+          display: none;
+        }
+      }
+
+      .fav-list-card {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 10px;
+        background: #ffffff;
+        border: 1px solid rgba(15, 23, 42, 0.08);
+        border-radius: 14px;
+      }
+
+      .fav-list-open {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        border: 0;
+        background: transparent;
+        padding: 0;
+        text-align: right;
+        cursor: pointer;
+        color: inherit;
+        font: inherit;
+      }
+
+      .fav-list-thumb {
+        width: 64px;
+        height: 80px;
+        border-radius: 10px;
+        object-fit: cover;
+        background: #eef1ec;
+        flex-shrink: 0;
+      }
+
+      .fav-list-info {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+      }
+
+      .fav-list-title {
+        margin: 0;
+        font-size: 13px;
+        font-weight: 700;
+        color: #0f2419;
+        line-height: 1.45;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+      }
+
+      .fav-list-price {
+        font-size: 14px;
+        font-weight: 800;
+        color: #9f1b2c;
+      }
+
+      .fav-remove-btn {
+        width: 36px;
+        height: 36px;
+        flex-shrink: 0;
+        border-radius: 10px;
+        border: 1px solid #fecdd3;
+        background: #fff1f2;
+        color: #e11d48;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: background-color 0.15s ease;
+      }
+
+      .fav-remove-btn:hover {
+        background: #ffe4e6;
+      }
     </style>
   </head>
   <body>
@@ -9266,6 +9527,12 @@
           <button type="button" id="header-account-btn" class="account-trigger">
             <span id="header-account-avatar-wrap" style="display:flex;align-items:center;"></span>
             <span id="header-account-label">تسجيل الدخول</span>
+          </button>
+
+          <button type="button" id="header-favorites-btn" class="fav-header-trigger" aria-label="قائمة المفضلات" title="قائمة المفضلات">
+            <span id="header-favorites-icon" style="display:flex;align-items:center;"></span>
+            <span class="fav-header-label">المفضلات</span>
+            <span id="header-favorites-badge" class="fav-header-badge tabular-nums hidden">0</span>
           </button>
 
           <button type="button" id="header-cart-btn" class="cart-trigger">
@@ -9655,6 +9922,17 @@
       class="drawer-backdrop hidden animate-vndr-fade"
     >
       <div id="cart-drawer-panel" class="drawer-panel"></div>
+    </div>
+
+    <!-- Vndr Favorites Slide-Over Drawer -->
+    <div
+      id="favorites-drawer"
+      role="dialog"
+      aria-modal="true"
+      aria-label="قائمة المفضلات"
+      class="drawer-backdrop hidden animate-vndr-fade"
+    >
+      <div id="favorites-drawer-panel" class="drawer-panel"></div>
     </div>
 
     <!-- Auth / Customer Account & Iraqi Address Modal -->
@@ -11812,6 +12090,10 @@
           switch (name) {
             case 'bag':
               return '<svg ' + common + '><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>';
+            case 'heart':
+              return '<svg ' + common + '><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>';
+            case 'heartFilled':
+              return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="' + sw + '" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>';
             case 'search':
               return '<svg ' + common + '><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>';
             case 'x':
@@ -12711,6 +12993,9 @@
           photoReviewsLoading: false,
           visiblePhotoReviewsLimit: 24,
           userReviewsMap: {},
+          clearCartConfirmOpen: false,
+          favorites: [],
+          favoritesOpen: false,
           reviewModal: {
             open: false,
             orderId: '',
@@ -12737,6 +13022,9 @@
           headerAccountBtn: document.getElementById('header-account-btn'),
           headerAccountAvatarWrap: document.getElementById('header-account-avatar-wrap'),
           headerAccountLabel: document.getElementById('header-account-label'),
+          headerFavoritesBtn: document.getElementById('header-favorites-btn'),
+          headerFavoritesIcon: document.getElementById('header-favorites-icon'),
+          headerFavoritesBadge: document.getElementById('header-favorites-badge'),
           headerCartBtn: document.getElementById('header-cart-btn'),
           headerCartIcon: document.getElementById('header-cart-icon'),
           headerCartBadge: document.getElementById('header-cart-badge'),
@@ -12798,6 +13086,8 @@
           productModalContent: document.getElementById('product-modal-content'),
           cartDrawer: document.getElementById('cart-drawer'),
           cartDrawerPanel: document.getElementById('cart-drawer-panel'),
+          favoritesDrawer: document.getElementById('favorites-drawer'),
+          favoritesDrawerPanel: document.getElementById('favorites-drawer-panel'),
           authModal: document.getElementById('auth-modal'),
           authModalContent: document.getElementById('auth-modal-content'),
           supportModal: document.getElementById('support-modal'),
@@ -23201,6 +23491,17 @@
             '>' +
             ctaText +
             '</button>' +
+            '<button type="button" id="detail-fav-desktop" class="detail-fav-btn' +
+            (isProductFavorited(state.activeGoodsId || product.goodsId) ? ' is-fav' : '') +
+            '" data-fav-toggle="1" aria-pressed="' +
+            (isProductFavorited(state.activeGoodsId || product.goodsId) ? 'true' : 'false') +
+            '" aria-label="' +
+            (isProductFavorited(state.activeGoodsId || product.goodsId) ? 'إزالة من المفضلات' : 'إضافة إلى المفضلات') +
+            '" title="' +
+            (isProductFavorited(state.activeGoodsId || product.goodsId) ? 'إزالة من المفضلات' : 'إضافة إلى المفضلات') +
+            '">' +
+            icon(isProductFavorited(state.activeGoodsId || product.goodsId) ? 'heartFilled' : 'heart', 20) +
+            '</button>' +
             (state.detailJustAdded && !isSoldOut
               ? '<button type="button" id="detail-open-cart-desktop" class="secondary-cta">عرض سلة فندر</button>'
               : '') +
@@ -23220,6 +23521,17 @@
             (isSoldOut ? ' disabled' : '') +
             '>' +
             mobileCtaText +
+            '</button>' +
+            '<button type="button" id="detail-fav-mobile" class="detail-fav-btn' +
+            (isProductFavorited(state.activeGoodsId || product.goodsId) ? ' is-fav' : '') +
+            '" data-fav-toggle="1" aria-pressed="' +
+            (isProductFavorited(state.activeGoodsId || product.goodsId) ? 'true' : 'false') +
+            '" aria-label="' +
+            (isProductFavorited(state.activeGoodsId || product.goodsId) ? 'إزالة من المفضلات' : 'إضافة إلى المفضلات') +
+            '" title="' +
+            (isProductFavorited(state.activeGoodsId || product.goodsId) ? 'إزالة من المفضلات' : 'إضافة إلى المفضلات') +
+            '">' +
+            icon(isProductFavorited(state.activeGoodsId || product.goodsId) ? 'heartFilled' : 'heart', 19) +
             '</button>' +
             (state.detailJustAdded && !isSoldOut
               ? '<button type="button" id="detail-open-cart-mobile" class="secondary-cta" style="padding:0 14px;">السلة</button>'
@@ -23429,6 +23741,7 @@
           }
           var mobTotalEl = els.productModalContent.querySelector('.mobile-sticky-price-val');
           if (mobTotalEl) mobTotalEl.textContent = formatIqd(lineIqd);
+          syncDetailFavButtons(state.activeGoodsId || (product && product.goodsId));
 
           // 8. Swap main gallery image ONLY if explicitly requested & URL differs
           if (opts && opts.updateImage) {
@@ -23531,8 +23844,226 @@
           state.shareUrl = base + '#cart=' + encoded;
         }
 
+        var FAVORITES_STORAGE_KEY = 'vndr_favorites_v1';
+
+        function loadFavoritesFromStorage() {
+          try {
+            var raw = window.localStorage.getItem(FAVORITES_STORAGE_KEY);
+            if (!raw) return [];
+            var parsed = JSON.parse(raw);
+            if (!Array.isArray(parsed)) return [];
+            return parsed.filter(function (it) {
+              return it && typeof it === 'object' && String(it.goodsId || '').trim();
+            }).slice(0, 120);
+          } catch (e) {
+            return [];
+          }
+        }
+
+        function saveFavoritesToStorage(list) {
+          try {
+            window.localStorage.setItem(
+              FAVORITES_STORAGE_KEY,
+              JSON.stringify(Array.isArray(list) ? list.slice(0, 120) : [])
+            );
+          } catch (e) {}
+        }
+
+        function isProductFavorited(goodsId) {
+          var gid = String(goodsId || '').trim();
+          if (!gid || !Array.isArray(state.favorites)) return false;
+          for (var i = 0; i < state.favorites.length; i++) {
+            if (String(state.favorites[i].goodsId || '') === gid) return true;
+          }
+          return false;
+        }
+
+        function updateHeaderFavoritesBadge() {
+          var count = Array.isArray(state.favorites) ? state.favorites.length : 0;
+          if (els.headerFavoritesIcon) {
+            els.headerFavoritesIcon.innerHTML = icon(count > 0 ? 'heartFilled' : 'heart', 17);
+          }
+          if (els.headerFavoritesBtn) {
+            els.headerFavoritesBtn.classList.toggle('has-items', count > 0);
+          }
+          if (els.headerFavoritesBadge) {
+            if (count > 0) {
+              els.headerFavoritesBadge.textContent = String(count);
+              els.headerFavoritesBadge.classList.remove('hidden');
+            } else {
+              els.headerFavoritesBadge.textContent = '0';
+              els.headerFavoritesBadge.classList.add('hidden');
+            }
+          }
+        }
+
+        function syncDetailFavButtons(goodsId) {
+          var favNow = isProductFavorited(goodsId);
+          var deskFav = document.getElementById('detail-fav-desktop');
+          if (deskFav) {
+            deskFav.classList.toggle('is-fav', favNow);
+            deskFav.setAttribute('aria-pressed', favNow ? 'true' : 'false');
+            deskFav.setAttribute('aria-label', favNow ? 'إزالة من المفضلات' : 'إضافة إلى المفضلات');
+            deskFav.setAttribute('title', favNow ? 'إزالة من المفضلات' : 'إضافة إلى المفضلات');
+            deskFav.innerHTML = icon(favNow ? 'heartFilled' : 'heart', 20);
+          }
+          var mobFav = document.getElementById('detail-fav-mobile');
+          if (mobFav) {
+            mobFav.classList.toggle('is-fav', favNow);
+            mobFav.setAttribute('aria-pressed', favNow ? 'true' : 'false');
+            mobFav.setAttribute('aria-label', favNow ? 'إزالة من المفضلات' : 'إضافة إلى المفضلات');
+            mobFav.setAttribute('title', favNow ? 'إزالة من المفضلات' : 'إضافة إلى المفضلات');
+            mobFav.innerHTML = icon(favNow ? 'heartFilled' : 'heart', 19);
+          }
+        }
+
+        function toggleProductFavorite(product, detail) {
+          var gid = String((state.activeGoodsId || (detail && detail.goodsId) || (product && product.goodsId)) || '').trim();
+          if (!gid) return;
+          if (!Array.isArray(state.favorites)) state.favorites = [];
+          var existingIdx = -1;
+          for (var i = 0; i < state.favorites.length; i++) {
+            if (String(state.favorites[i].goodsId || '') === gid) {
+              existingIdx = i;
+              break;
+            }
+          }
+          if (existingIdx !== -1) {
+            state.favorites.splice(existingIdx, 1);
+            saveFavoritesToStorage(state.favorites);
+            updateHeaderFavoritesBadge();
+            syncDetailFavButtons(gid);
+            if (state.favoritesOpen) renderFavoritesDrawer();
+            showToast('تمت إزالة المنتج من المفضلات');
+            return;
+          }
+          var src = detail || product || {};
+          var fallbackSrc = product || {};
+          var imgs = detail && Array.isArray(detail.images) && detail.images.length > 0
+            ? detail.images
+            : [fallbackSrc.image].filter(Boolean);
+          var favEntry = {
+            goodsId: gid,
+            sku: src.sku || fallbackSrc.sku || '',
+            name: src.name || fallbackSrc.name || 'منتج فندر',
+            categoryName: src.categoryName || fallbackSrc.categoryName || '',
+            subBrand: src.subBrand || fallbackSrc.subBrand || '',
+            image: imgs[0] || fallbackSrc.image || '',
+            hoverImage: imgs[1] || fallbackSrc.hoverImage || null,
+            priceUsd: Number(src.priceUsd || fallbackSrc.priceUsd) || 0,
+            originalPriceUsd: src.originalPriceUsd || fallbackSrc.originalPriceUsd || null,
+            priceIqdDirect: src.priceIqdDirect || fallbackSrc.priceIqdDirect || null,
+            originalPriceIqdDirect: src.originalPriceIqdDirect || fallbackSrc.originalPriceIqdDirect || null,
+            discountPercent: src.discountPercent || fallbackSrc.discountPercent || 0,
+            rating: src.rating || fallbackSrc.rating || 0,
+            reviewCount: src.reviewCount || fallbackSrc.reviewCount || 0,
+            channelHint: fallbackSrc.channelHint || src.channelHint || 'all',
+            catId: src.catId || fallbackSrc.catId || '',
+            isCustom: Boolean(fallbackSrc.isCustom || src.isCustom),
+            addedAt: Date.now(),
+          };
+          state.favorites.unshift(favEntry);
+          if (state.favorites.length > 120) state.favorites = state.favorites.slice(0, 120);
+          saveFavoritesToStorage(state.favorites);
+          updateHeaderFavoritesBadge();
+          syncDetailFavButtons(gid);
+          if (state.favoritesOpen) renderFavoritesDrawer();
+          showToast('تمت إضافة المنتج إلى قائمة المفضلات');
+        }
+
+        function openFavoritesDrawer() {
+          if (!els.favoritesDrawer) return;
+          state.favoritesOpen = true;
+          els.favoritesDrawer.classList.remove('hidden');
+          document.body.style.overflow = 'hidden';
+          renderFavoritesDrawer();
+        }
+
+        function closeFavoritesDrawer() {
+          if (!els.favoritesDrawer) return;
+          state.favoritesOpen = false;
+          els.favoritesDrawer.classList.add('hidden');
+          if (!state.cartOpen && els.productModal.classList.contains('hidden')) {
+            document.body.style.overflow = '';
+          }
+        }
+
+        function renderFavoritesDrawer() {
+          if (!state.favoritesOpen || !els.favoritesDrawerPanel) return;
+          var list = Array.isArray(state.favorites) ? state.favorites : [];
+          var headerHtml =
+            '<div class="modal-top dark">' +
+            '<div style="display:flex;align-items:center;gap:10px;min-width:0;">' +
+            '<span style="color:#fb7185;display:flex;flex-shrink:0;">' +
+            icon('heartFilled', 19) +
+            '</span>' +
+            '<h2 style="margin:0;font-size:16px;font-weight:700;">قائمة المفضلات</h2>' +
+            '<span style="font-size:12px;color:#b8b8b0;" class="tabular-nums">(' +
+            list.length +
+            ')</span></div>' +
+            '<button type="button" id="close-favorites-btn" aria-label="إغلاق المفضلات" class="icon-close-btn dark">' +
+            icon('x', 16) +
+            '</button></div>';
+
+          if (list.length === 0) {
+            els.favoritesDrawerPanel.innerHTML =
+              headerHtml +
+              '<div style="flex:1;overflow-y:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:36px 22px;">' +
+              '<div style="width:64px;height:64px;border-radius:16px;background:#fff;border:1px solid #e5e5df;display:flex;align-items:center;justify-content:center;margin-bottom:16px;color:#e11d48;">' +
+              icon('heart', 28) +
+              '</div><h3 style="margin:0;font-size:16px;font-weight:700;">قائمة المفضلات فارغة حالياً</h3>' +
+              '<p style="margin:8px 0 22px;font-size:13px;color:#5e5e58;max-width:290px;line-height:1.6;">اضغط على علامة القلب بجانب زر الإضافة للسلة في أي منتج لحفظه والرجوع إليه بسهولة.</p>' +
+              '<button type="button" id="empty-fav-browse-btn" class="primary-cta" style="width:100%;max-width:240px;">تصفح المنتجات</button>' +
+              '</div>';
+            return;
+          }
+
+          var cardsHtml = list
+            .map(function (fav) {
+              var img = safeImgUrl(fav.image || '');
+              var title = brandClean(fav.name || 'منتج فندر');
+              var priceIqd = itemUnitIqd(fav);
+              return (
+                '<div class="fav-list-card">' +
+                '<button type="button" class="fav-list-open" data-fav-open-gid="' +
+                escapeHtml(fav.goodsId) +
+                '">' +
+                (img
+                  ? '<img class="fav-list-thumb" src="' +
+                    escapeHtml(img) +
+                    '" alt="' +
+                    escapeHtml(title) +
+                    '" loading="lazy" decoding="async" referrerpolicy="no-referrer" />'
+                  : '<div class="fav-list-thumb" style="display:flex;align-items:center;justify-content:center;color:#9a9a92;">' +
+                    icon('bag', 22) +
+                    '</div>') +
+                '<div class="fav-list-info">' +
+                '<h3 class="fav-list-title">' +
+                escapeHtml(title) +
+                '</h3>' +
+                (priceIqd > 0
+                  ? '<div class="fav-list-price tabular-nums">' + escapeHtml(formatIqd(priceIqd)) + '</div>'
+                  : '') +
+                '</div></button>' +
+                '<button type="button" class="fav-remove-btn" data-fav-remove-gid="' +
+                escapeHtml(fav.goodsId) +
+                '" aria-label="إزالة من المفضلات" title="إزالة من المفضلات">' +
+                icon('heartFilled', 16) +
+                '</button></div>'
+              );
+            })
+            .join('');
+
+          els.favoritesDrawerPanel.innerHTML =
+            headerHtml +
+            '<div class="modal-scroll" style="padding:16px;display:flex;flex-direction:column;gap:10px;">' +
+            cardsHtml +
+            '</div>';
+        }
+
         function openCartDrawer() {
           state.cartOpen = true;
+          state.clearCartConfirmOpen = false;
           state.orderActionError = null;
           els.cartDrawer.classList.remove('hidden');
           document.body.style.overflow = 'hidden';
@@ -23543,6 +24074,7 @@
 
         function closeCartDrawer() {
           state.cartOpen = false;
+          state.clearCartConfirmOpen = false;
           state.orderSentNotice = false;
           state.lastConfirmedOrderId = '';
           els.cartDrawer.classList.add('hidden');
@@ -24382,6 +24914,19 @@
             '<p style="margin:0;font-size:11px;text-align:center;color:#64748b;">عربون 10% والباقي عند الاستلام</p>' +
             '</div>';
 
+          var clearCartConfirmHtml = state.clearCartConfirmOpen
+            ? '<div id="clear-cart-confirm-overlay" class="cart-confirm-overlay" role="alertdialog" aria-modal="true" aria-labelledby="clear-cart-confirm-title">' +
+              '<div class="cart-confirm-box">' +
+              '<div class="cart-confirm-icon">' +
+              icon('trash', 22) +
+              '</div>' +
+              '<h3 id="clear-cart-confirm-title" class="cart-confirm-title">هل حقا تريد حذف المنتجات؟</h3>' +
+              '<div class="cart-confirm-actions">' +
+              '<button type="button" id="confirm-clear-cart-yes" class="cart-confirm-yes">نعم</button>' +
+              '<button type="button" id="confirm-clear-cart-no" class="cart-confirm-no">إلغاء</button>' +
+              '</div></div></div>'
+            : '';
+
           els.cartDrawerPanel.innerHTML =
             headerHtml +
             '<div class="modal-scroll" style="padding:16px;display:flex;flex-direction:column;gap:14px;">' +
@@ -24398,7 +24943,8 @@
             errorOrderHtml +
             noticeHtml +
             '</div>' +
-            footerCtaHtml;
+            footerCtaHtml +
+            clearCartConfirmHtml;
 
           els.cartDrawerPanel.setAttribute('data-order-message', orderMessage);
           if (savedCartScrollTop > 0) {
@@ -30263,6 +30809,12 @@
             updateSelectedVariantUI();
             return;
           }
+          if (target.closest('[data-fav-toggle]')) {
+            if (state.selectedProduct) {
+              toggleProductFavorite(state.selectedProduct, state.productDetail);
+            }
+            return;
+          }
           if (
             target.closest('#detail-add-desktop') ||
             target.closest('#detail-add-mobile')
@@ -30950,6 +31502,20 @@
             return;
           }
           if (target.closest('#clear-cart-btn')) {
+            state.clearCartConfirmOpen = true;
+            renderCartDrawer();
+            return;
+          }
+          if (
+            target.closest('#confirm-clear-cart-no') ||
+            target.id === 'clear-cart-confirm-overlay'
+          ) {
+            state.clearCartConfirmOpen = false;
+            renderCartDrawer();
+            return;
+          }
+          if (target.closest('#confirm-clear-cart-yes')) {
+            state.clearCartConfirmOpen = false;
             state.cartItems = [];
             state.appliedPromo = null;
             state.useWalletBalance = false;
@@ -31863,6 +32429,50 @@
             openAdminModal('orders');
           });
         }
+        if (els.headerFavoritesBtn) {
+          els.headerFavoritesBtn.addEventListener('click', openFavoritesDrawer);
+        }
+        if (els.favoritesDrawer) {
+          els.favoritesDrawer.addEventListener('click', function (e) {
+            if (e.target === els.favoritesDrawer) {
+              closeFavoritesDrawer();
+              return;
+            }
+            var t = e.target;
+            if (t.closest('#close-favorites-btn') || t.closest('#empty-fav-browse-btn')) {
+              closeFavoritesDrawer();
+              return;
+            }
+            var remBtn = t.closest('[data-fav-remove-gid]');
+            if (remBtn) {
+              var remGid = remBtn.getAttribute('data-fav-remove-gid') || '';
+              if (remGid) {
+                state.favorites = (state.favorites || []).filter(function (f) {
+                  return String(f.goodsId || '') !== remGid;
+                });
+                saveFavoritesToStorage(state.favorites);
+                updateHeaderFavoritesBadge();
+                if (state.activeGoodsId === remGid) {
+                  syncDetailFavButtons(remGid);
+                }
+                renderFavoritesDrawer();
+                showToast('تمت إزالة المنتج من المفضلات');
+              }
+              return;
+            }
+            var openBtn = t.closest('[data-fav-open-gid]');
+            if (openBtn) {
+              var openGid = openBtn.getAttribute('data-fav-open-gid') || '';
+              var favProd = (state.favorites || []).find(function (f) {
+                return String(f.goodsId || '') === openGid;
+              });
+              if (favProd) {
+                closeFavoritesDrawer();
+                openProductModal(favProd);
+              }
+            }
+          });
+        }
         els.headerCartBtn.addEventListener('click', openCartDrawer);
         els.footerCartBtn.addEventListener('click', openCartDrawer);
         els.toastOpenCartBtn.addEventListener('click', function () {
@@ -31981,8 +32591,16 @@
           else if (!els.authModal.classList.contains('hidden')) closeAuthModal();
           else if (!els.productModal.classList.contains('hidden'))
             closeProductModal();
-          else if (!els.cartDrawer.classList.contains('hidden'))
-            closeCartDrawer();
+          else if (els.favoritesDrawer && !els.favoritesDrawer.classList.contains('hidden'))
+            closeFavoritesDrawer();
+          else if (!els.cartDrawer.classList.contains('hidden')) {
+            if (state.clearCartConfirmOpen) {
+              state.clearCartConfirmOpen = false;
+              renderCartDrawer();
+            } else {
+              closeCartDrawer();
+            }
+          }
         });
 
         // 0. If opened from iPhone Home Screen shortcut into SFSafariViewController (?pwa_login=),
@@ -31992,6 +32610,8 @@
         }
 
         // 1. Immediate First Paint + Initialize Firebase
+        state.favorites = loadFavoritesFromStorage();
+        updateHeaderFavoritesBadge();
         updateAccountTriggersUI();
         updateHeaderCartBadge();
         initPwaSupport();
