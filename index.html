@@ -40,10 +40,9 @@
     <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin />
     <link rel="preconnect" href="https://securetoken.googleapis.com" crossorigin />
     <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Playfair+Display:ital,wght@1,500;1,600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
-      rel="stylesheet"
-    />
+    <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.4.0/firebase-app.js" crossorigin />
+    <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.4.0/firebase-auth.js" crossorigin />
+    <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js" crossorigin />
     <style>
       *,
       *::before,
@@ -239,6 +238,15 @@
         justify-content: space-between;
         padding: 40px 24px;
         transition: opacity 0.3s ease;
+        animation: splashAutoFade 0.35s ease 2.8s forwards;
+      }
+
+      @keyframes splashAutoFade {
+        to {
+          opacity: 0;
+          visibility: hidden;
+          pointer-events: none;
+        }
       }
 
       .splash-overlay.exiting {
@@ -9147,16 +9155,6 @@
         }
       }
     </style>
-    <script>
-      (function () {
-        try {
-          var cached = window.localStorage.getItem('vndr_festive_theme_cache');
-          if (cached === 'off') {
-            document.documentElement.setAttribute('data-festive', 'off');
-          }
-        } catch (e) {}
-      })();
-    </script>
   </head>
   <body>
     <!-- Lightweight Canvas Snowfall (pointer-events: none, respects reduced motion & user toggle) -->
@@ -9836,6 +9834,22 @@
 
       (function () {
         'use strict';
+
+        // Load Google Fonts asynchronously (non-render-blocking & 100% CSP-safe)
+        try {
+          var fontLink = document.createElement('link');
+          fontLink.rel = 'stylesheet';
+          fontLink.href =
+            'https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Playfair+Display:ital,wght@1,500;1,600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap';
+          document.head.appendChild(fontLink);
+        } catch (e) {}
+
+        // Apply cached festive theme preference immediately
+        try {
+          if (window.localStorage.getItem('vndr_festive_theme_cache') === 'off') {
+            document.documentElement.setAttribute('data-festive', 'off');
+          }
+        } catch (e) {}
 
         // Domain-lock anti-cloning safeguard (strictly locked to official Vndr domains & workspace preview)
         (function () {

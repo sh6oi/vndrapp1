@@ -1,4 +1,4 @@
-const CACHE_NAME = 'vndr-pwa-v2';
+const CACHE_NAME = 'vndr-pwa-v3';
 const CORE_ASSETS = [
   '/apple-touch-icon.png',
   '/pwa-192x192.png',

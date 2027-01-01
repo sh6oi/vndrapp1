@@ -14,8 +14,8 @@ import {
 } from 'firebase-admin/app';
 import { getAuth as getFirebaseAdminAuth } from 'firebase-admin/auth';
 import { registerWalletAndOrderRoutes } from './server/walletOrders.ts';
-import { createServer as createViteServer } from 'vite';
 import fs from 'node:fs';
+import zlib from 'node:zlib';
 import crypto from 'node:crypto';
 import compression from 'compression';
 import { GoogleGenAI } from '@google/genai';
@@ -1091,6 +1091,13 @@ async function startServer() {
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
   app.set('etag', 'weak');
+
+  // Ultra-fast health check for Render / Cloudflare before heavy middleware
+  app.get('/healthz', (_req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(200).json({ ok: true });
+  });
+
   app.use(compression({ threshold: 1024 }));
 
   // Security Headers (preserves existing passing headers, adds CSP + production HSTS + X-Frame-Options)
@@ -2952,6 +2959,7 @@ async function startServer() {
   });
 
   if (process.env.NODE_ENV !== 'production') {
+    const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',
@@ -2959,8 +2967,44 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distPath = path.resolve(__dirname, 'dist');
+    const indexHtmlPath = path.join(distPath, 'index.html');
+    let cachedIndexRaw: Buffer | null = null;
+    let cachedIndexGzip: Buffer | null = null;
+    let cachedIndexEtag = '';
+    try {
+      cachedIndexRaw = fs.readFileSync(indexHtmlPath);
+      cachedIndexGzip = zlib.gzipSync(cachedIndexRaw, { level: 6 });
+      cachedIndexEtag = `W/"${crypto.createHash('sha1').update(cachedIndexRaw).digest('hex').slice(0, 16)}"`;
+    } catch (err) {
+      console.error('Failed to preload dist/index.html into RAM:', err);
+    }
+
+    const sendProductionIndex = (req: Request, res: Response) => {
+      res.setHeader('Cache-Control', 'public, no-cache, must-revalidate');
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      if (cachedIndexRaw && cachedIndexGzip) {
+        if (cachedIndexEtag) {
+          res.setHeader('ETag', cachedIndexEtag);
+          if (req.headers['if-none-match'] === cachedIndexEtag) {
+            return res.status(304).end();
+          }
+        }
+        const acceptEncoding = String(req.headers['accept-encoding'] || '');
+        if (acceptEncoding.includes('gzip')) {
+          res.setHeader('Content-Encoding', 'gzip');
+          res.setHeader('Vary', 'Accept-Encoding');
+          res.setHeader('Content-Length', String(cachedIndexGzip.length));
+          return res.status(200).end(cachedIndexGzip);
+        }
+        res.setHeader('Content-Length', String(cachedIndexRaw.length));
+        return res.status(200).end(cachedIndexRaw);
+      }
+      return res.sendFile(indexHtmlPath);
+    };
+
     app.use(
       express.static(distPath, {
+        index: false,
         etag: true,
         lastModified: true,
         setHeaders: (res, filePath) => {
@@ -2978,27 +3022,21 @@ async function startServer() {
         },
       })
     );
-    app.get('*', (_req: Request, res: Response) => {
-      res.setHeader('Cache-Control', 'public, no-cache, must-revalidate');
-      res.sendFile(path.join(distPath, 'index.html'));
+    app.get('*', (req: Request, res: Response) => {
+      // Never return HTML for missing JS/CSS assets or API endpoints (prevents MIME blank screen)
+      if (req.path.startsWith('/assets/') || req.path.startsWith('/api/')) {
+        return res.status(404).end();
+      }
+      return sendProductionIndex(req, res);
     });
   }
 
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`Server listening on http://0.0.0.0:${PORT}`);
-    // Silently verify stock availability every 30 minutes in the background
-    try {
-      const htmlPath = path.resolve(__dirname, 'index.html');
-      const htmlRaw = fs.readFileSync(htmlPath, 'utf8');
-      const seedIds = Array.from(
-        new Set(Array.from(htmlRaw.matchAll(/"goodsId":"(\d{4,20})"/g)).map((m) => m[1]))
-      );
-      startSilentStockSyncScheduler(seedIds);
-    } catch {
-      startSilentStockSyncScheduler([]);
-    }
+    // Start lightweight background stock verification without reading 2.2MB source HTML on boot
+    startSilentStockSyncScheduler([]);
 
-    // Silently pre-warm ALL categories sequentially (only cold ones, no page-2 fan-out, stops on cooldown)
+    // Lightweight non-blocking home-feed warm-up only (other channels load on-demand + 90m SWR cache)
     const runGentleCatalogWarm = async () => {
       try {
         if (isSheinCooldownActive()) return;
@@ -3010,57 +3048,23 @@ async function startServer() {
             skipPrefetch: true,
           }).catch(() => null);
         }
+        if (isSheinCooldownActive()) return;
         await fetchSheinTrendTabs().catch(() => null);
-        const priorityOrder = [
-          'beauty',
-          'women',
-          'modest',
-          'men',
-          'kids',
-          'shoes_women',
-          'shoes_men',
-          'bags',
-          'glasses',
-          'electronics',
-          'phone_cases',
-          'home',
-          'home_decor',
-          'appliances',
-          'toys',
-          'watches_jewelry',
-          'sports',
-          'plussize',
-          'auto',
-          'office',
-          'pets',
-        ];
-        for (const ch of priorityOrder) {
-          if (isSheinCooldownActive()) break;
-          if (!hasFreshCatalogPageCache({ channel: ch, sort: 'smart', page: 1 })) {
-            await new Promise((r) => setTimeout(r, 1_800));
-            if (isSheinCooldownActive()) break;
-            await fetchSheinCatalogPage({
-              channel: ch,
-              sort: 'smart',
-              page: 1,
-              skipPrefetch: true,
-            }).catch(() => null);
-          }
-        }
       } catch {
         // ignore startup warm-up error
       }
     };
+    // Defer warm-up by 15s so Render health checks & initial visitors get 100% CPU immediately
     const gentleWarmTimer = setTimeout(() => {
       void runGentleCatalogWarm();
-    }, 2_000);
+    }, 15_000);
     if (typeof gentleWarmTimer.unref === 'function') {
       gentleWarmTimer.unref();
     }
-    // Keep all category caches warm every 12 minutes (before the 15-min fresh window expires)
+    // Keep home feed cache warm every 20 minutes without spiking memory or CPU
     const keepWarmInterval = setInterval(() => {
       void runGentleCatalogWarm();
-    }, 12 * 60 * 1000);
+    }, 20 * 60 * 1000);
     if (typeof keepWarmInterval.unref === 'function') {
       keepWarmInterval.unref();
     }

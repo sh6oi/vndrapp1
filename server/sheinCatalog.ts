@@ -28,18 +28,18 @@ const REAL_PRICE_TTL_MS = 30 * 60 * 1000;
 const REALTIME_STOCK_CACHE_TTL_MS = 12 * 1000; // 12s live stock cache to prevent SHEIN WAF burst limits
 const CHECK_STOCK_BROWSE_TTL_MS = 4 * 60 * 1000; // 4-minute cache during browsing
 const CHECK_STOCK_TIMEOUT_MS = 4600; // Enforce <= 5s live verification timeout
-const STOCK_SYNC_INTERVAL_MS = 15 * 1000; // Calm background stock check every 15s while clients are active
+const STOCK_SYNC_INTERVAL_MS = 60 * 1000; // Calm background stock check every 60s while clients are active
 const CLIENT_ACTIVITY_WINDOW_MS = 90 * 1000;
 const WAF_COOLDOWN_MS = 90 * 1000;
 const CACHE_SWEEP_INTERVAL_MS = 5 * 60 * 1000; // Auto-purge expired RAM cache entries every 5 minutes
 const STOCK_CACHE_FILE = '/tmp/vndr_stock_sync_v3.json';
 const CATALOG_INDEX_FILE = '/tmp/vndr_catalog_index_kw_v4_m15_e10.json';
-const MAX_PAGE_CACHE = 500;
-const MAX_DETAIL_CACHE = 320;
-const MAX_REALTIME_STOCK_CACHE = 4_000;
-const MAX_INDEX_SIZE = 25_000;
-const MAX_REAL_PRICE_CACHE = 25_000;
-const MAX_PHOTO_REVIEWS_CACHE = 320;
+const MAX_PAGE_CACHE = 180;
+const MAX_DETAIL_CACHE = 160;
+const MAX_REALTIME_STOCK_CACHE = 2_000;
+const MAX_INDEX_SIZE = 6_000;
+const MAX_REAL_PRICE_CACHE = 8_000;
+const MAX_PHOTO_REVIEWS_CACHE = 120;
 const PHOTO_REVIEWS_CACHE_TTL_MS = 20 * 60 * 1000;
 
 export interface SheinSubcategoryConfig {
@@ -1137,9 +1137,9 @@ function persistStockCacheSilently(): void {
     let count = 0;
     for (const [gid, entry] of stockSyncMap.entries()) {
       obj[gid] = entry;
-      if (++count >= 6000) break;
+      if (++count >= 3000) break;
     }
-    fs.writeFileSync(STOCK_CACHE_FILE, JSON.stringify(obj), 'utf8');
+    void fs.promises.writeFile(STOCK_CACHE_FILE, JSON.stringify(obj), 'utf8').catch(() => {});
   } catch {
     // Ignore disk write failure
   }
@@ -1306,12 +1306,12 @@ function scheduleCatalogIndexPersist(): void {
   catalogPersistTimer = setTimeout(() => {
     catalogPersistTimer = null;
     try {
-      const snapshot = Array.from(liveProductIndex.values()).slice(-15000);
-      fs.writeFileSync(CATALOG_INDEX_FILE, JSON.stringify(snapshot), 'utf8');
+      const snapshot = Array.from(liveProductIndex.values()).slice(-3000);
+      void fs.promises.writeFile(CATALOG_INDEX_FILE, JSON.stringify(snapshot), 'utf8').catch(() => {});
     } catch {
       // Ignore disk write failure
     }
-  }, 6000);
+  }, 10_000);
   if (typeof catalogPersistTimer.unref === 'function') catalogPersistTimer.unref();
 }
 
